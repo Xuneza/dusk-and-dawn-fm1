@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn: Darkpop Groovebox & Music Theory Synth for the M-VAVE FM-1
+ * Dusk & Dawn v2.0.0 — "The Hero Is Lost"
+ * Seed-Based Dark Ambient Generative Synthesizer for the M-VAVE FM-1
  * By Xuneza — built on hugelton/felucca-bsp.
  *
  * Hardware identities, flash chip contracts, panel control indices, and memory macros.
@@ -9,10 +10,10 @@
 
 /* ---- Firmware Identity (The Firmware Hub unique FM-1_ ID) ---- */
 #ifndef DUSKDAWN_ID
-#define DUSKDAWN_ID "FM-1_7390120"
+#define DUSKDAWN_ID "FM-1_7390200"
 #endif
 #ifndef DUSKDAWN_VER
-#define DUSKDAWN_VER "1.2.0"
+#define DUSKDAWN_VER "2.0.0"
 #endif
 #define DUSKDAWN_NAME "Dusk & Dawn"
 
@@ -74,12 +75,12 @@ enum {
 #define KEY_MIDI_BASE    53   /* F3 */
 #define KEY_LED(k)       (14u + (uint32_t)(k))
 
-/* The 16 white keys of the FM-1 keyboard (F3..G5) map 1-to-1 to Steps 1..16 in SEQ mode */
+/* The 16 white keys of the FM-1 keyboard (F3..G5) */
 static const uint8_t WHITE_KEY_IDX[16] = {
     0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26
 };
 
-/* Reverse lookup: key index 0..26 -> step 0..15, or -1 if black key */
+/* Reverse lookup: key index 0..26 -> white index 0..15, or -1 if black key */
 static const int8_t KEY_TO_STEP[27] = {
     0, -1, 1, -1, 2, -1, 3,
     4, -1, 5, -1, 6,
@@ -88,40 +89,53 @@ static const int8_t KEY_TO_STEP[27] = {
     14, -1, 15
 };
 
-/* First 4 black keys (F#3, G#3, A#3, C#4) act as Drum Lane selectors in SEQ mode */
-static const uint8_t BLACK_KEY_LANE[4] = { 1, 3, 5, 8 };
-
-/* ---- Application Tracks, Experience Levels & Modes ---- */
+/* ---- 4 Mixable Ambient Soundscape Layers (inspired by Ambient 0, AMB-1, GR!MM & Textura) ---- */
 enum {
-    TRK_DRUM  = 0,
-    TRK_BASS  = 1,
-    TRK_CHORD = 2,
-    TRK_LEAD  = 3,
-    TRK_COUNT = 4
+    LAY_DRONE = 0, /* Abyssal Sub, Reese Fog, Cathedral, Bowed Iron, Void Choir, Hollow Horn */
+    LAY_SHADE = 1, /* 3-Voice Polyphonic Ghost Choir, Dusk Pad, Crypt Organ, Glass Fog, Cello, Brass */
+    LAY_BELLS = 2, /* 3-Voice Modal/FM Ruin Bells, Glass Harp, Music Box, Crypt Pluck, Gong, Rhodes */
+    LAY_ATMOS = 3, /* Real-time Procedural World Environment: Wind, Rain, Rumble, Fire, Tape, Sonar */
+    LAY_COUNT = 4
 };
 
+#define ENGINES_PER_LAYER 6u
+#define REALM_COUNT       12u
+#define SCALE_COUNT       9u
+#define MAX_LOOP_STEPS    16u
+
+/* ---- Customizable UI Screens ---- */
 enum {
-    EXP_BEGINNER = 0, /* Patch-type + music-theory LED key guidance (never locks keys!) */
-    EXP_ADVANCED = 1  /* Clean full-control workflow with scale-swap LED highlights */
+    MODE_SPLASH = 0, /* Animated Dusk & Dawn lantern-in-the-mist opening */
+    MODE_WORLD  = 1, /* HOME: Living procedural "Lost Hero" landscape + Seed + Macro Sculpting */
+    MODE_SEED   = 2, /* SEQ:  Seed Lab, Turing/Marbles Deja Vu, Scale, Loop Lengths, Step Gates */
+    MODE_SOUND  = 3, /* ENV:  Deep 2-page per-layer Voice Designer (24 DSP engines + Env/LFO) */
+    MODE_FX     = 4, /* FX:   2-page Abyssal FX Rack (Cathedral Shimmer Reverb + Tape Echo + Freeze) */
+    MODE_CUSTOM = 5, /* GLO:  4-Stem Mixer, Visual Atmosphere Themes, LED Presets, Play & Save opts */
+    MODE_COUNT  = 6
 };
 
+/* ---- 4 Selectable Visual Atmosphere Themes ---- */
 enum {
-    MODE_SPLASH  = 0, /* Animated Dusk & Dawn sunrise-to-twilight boot screen */
-    MODE_WELCOME = 1, /* Beginner vs Advanced selector at boot */
-    MODE_JAM     = 2, /* Playable keyboard + patch-aware LED guide + scope */
-    MODE_SEQ     = 3, /* 16-step sequencer mapped to the 16 white keys */
-    MODE_TUTOR   = 4, /* Basic 3-step Sequencer & Darkpop Tutorial + Beginner/Adv toggle */
-    MODE_MIX     = 5, /* Track mixer, mutes, stereo dark delay & tape drive */
-    MODE_COUNT   = 6
+    THEME_LANTERN   = 0, /* Twilight indigo + warm golden hero lantern + pale moon */
+    THEME_BLOODMOON = 1, /* Obsidian + crimson eclipse + rising ash embers */
+    THEME_GHOSTMIST = 2, /* Deep glacial teal + spectral cyan fog + phantom wisps */
+    THEME_MOSSRUIN  = 3, /* Sunken emerald ruins + amber fireflies + ancient slate */
+    THEME_COUNT     = 4
 };
 
-/* Patch musical role categories (drives Beginner music-theory LED guidance!) */
+/* ---- 4 Selectable Physical LED Presets ---- */
 enum {
-    CAT_DRUM  = 0,
-    CAT_SUB   = 1,
-    CAT_BASS  = 2,
-    CAT_PAD   = 3,
-    CAT_SYNTH = 4,
-    CAT_PLUCK = 5,
-    CAT_LEAD  = 6
+    LED_LANTERN = 0, /* Living breathing glow synced to active voices & lantern pulse */
+    LED_THEORY  = 1, /* Music-theory scale & root guide across all 27 keys */
+    LED_NIGHT   = 2, /* Subtle dim ambient glow for dark studio sessions */
+    LED_STEALTH = 3, /* All LEDs off for pitch-black immersion */
+    LED_COUNT   = 4
+};
+
+/* ---- Momentary / Latchable Performance FX Flags ---- */
+enum {
+    PFX_FREEZE  = (1u << 0), /* Infinite cathedral reverb & tape echo smear freeze */
+    PFX_DEEPLP  = (1u << 1), /* Submerged dark underwater low-pass veil */
+    PFX_SHIMMER = (1u << 2), /* Boost ghostly octave/fifth shimmer surge */
+    PFX_DROP    = (1u << 3)  /* Tape slowdown / dark pitch sag */
 };

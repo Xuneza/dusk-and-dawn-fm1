@@ -1,726 +1,790 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn — 4-Track Darkpop Synthesizer & Stereo FX Engine (40 Curated Patches)
+ * Dusk & Dawn v2.0.0 — 4-Layer Dark Ambient & Cathedral Shimmer DSP Engine
  *
- * Tracks (10 patches each = 40 distinct procedural DSP presets):
- *   TRK_DRUM  (0) : 10 Darkpop Drum Kits (distinct Kicks, Gated/Clap/Vinyl Snares, Trap/Shimmer Hi-Hats, Perc)
- *   TRK_BASS  (1) : 4 Sub Basses [SUB] + 6 Darkpop Synth Basses [BAS] (Mono w/ glide & 2-pole SVF)
- *   TRK_CHORD (2) : 4 Lush Pads [PAD] + 3 Synths [SYN] + 3 Plucks [PLK] (3-voice stereo poly)
- *   TRK_LEAD  (3) : 4 Leads [LED] + 3 Synths [SYN] + 3 Plucks [PLK] (2-voice poly + vibrato LFO)
+ * 100% procedural real-time fixed-point DSP @ 44,117.647 Hz (zero samples, zero float):
+ *   Layer 0 (DRONE): 6 abyssal sub/reese/organ/bowed/choir/horn drone engines w/ slow glide & LFO
+ *   Layer 1 (SHADE): 3-voice stereo-spread haunting pad / ghost choir / crypt organ / cello / brass
+ *   Layer 2 (BELLS): 3-voice modal/FM ruin bells, glass harp, music box, crypt pluck, gong, rhodes
+ *   Layer 3 (ATMOS): 6 physical-model world textures (cold wind, black rain, rumble, dying fire, tape, sonar)
+ *   Master FX Rack : Stereo Modulated Tape Echo (64 KB) + 4-Line Hadamard Shimmer Cathedral Reverb
+ *                    with Infinite Freeze (64 KB) + Master Tilt Filter + Tape Drive
  *
- * Anti-Stuck-Note Design:
- *   - Every voice tracks its owner (VOICE_LIVE vs VOICE_SEQ) so sequencer playback and live
- *     keyboard presses never clobber each other's note-off events.
- *   - synth_release_all_live() guarantees zero stuck keys whenever all physical keys are up.
- *   - Pluck/percussive patches (sustain == 0) naturally decay to silence even while held.
- *   - Zero dynamic allocation, zero double-precision math, CPU.md-safe 64-bit multiplies.
+ * All 64-bit multiplies stay isolated inside dsp_math.h noinline helpers (CPU.md safe).
  */
 #pragma once
 #include <stdint.h>
 #include "nocturne_config.h"
 #include "dsp_math.h"
 
-#define PRESETS_PER_TRACK 10u
+#define SCOPE_LEN     64u
+#define DLY_BUF_LEN   16384u
+#define DLY_BUF_MASK  (DLY_BUF_LEN - 1u)
+#define VERB_LINE_LEN 8192u
+#define VERB_MASK     (VERB_LINE_LEN - 1u)
 
-/* ---- Drum Lane Indices ---- */
+/* Voice ownership prevents stuck notes between generative engine, live keys, and USB-MIDI */
 enum {
-    DRUM_KICK  = 0,
-    DRUM_SNARE = 1,
-    DRUM_HAT   = 2,
-    DRUM_PERC  = 3,
-    DRUM_LANES = 4
+    VOICE_OWNER_NONE = 0,
+    VOICE_OWNER_GEN  = 1,
+    VOICE_OWNER_LIVE = 2,
+    VOICE_OWNER_MIDI = 3
 };
 
-/* Voice ownership flags to prevent sequencer/keyboard note-off collisions */
-enum {
-    VOICE_OWNER_SEQ  = 0,
-    VOICE_OWNER_LIVE = 1,
-    VOICE_OWNER_MIDI = 2
+static const char *const LAYER_NAMES[LAY_COUNT] = {
+    "DRON", "SHAD", "BELL", "ATMO"
 };
 
-/* ---- Per-Track Parameters (editable via KNOB 1..4 + PRESETS + MIX) ---- */
+static const char *const ENGINE_NAMES[LAY_COUNT][ENGINES_PER_LAYER] = {
+    { "ABYSS SUB ", "REESE FOG ", "CATHEDRAL ", "BOWED IRON", "VOID CHOIR", "HOLLOW HRN" },
+    { "GHOST VOX ", "DUSK PAD  ", "CRYPT ORG ", "GLASS FOG ", "CELLO MIST", "ASH BRASS " },
+    { "RUIN BELL ", "GLASS HARP", "MUSIC BOX ", "CRYPT PLK ", "IRON GONG ", "WARM RHODE" },
+    { "COLD WIND ", "BLACK RAIN", "DEEP RMBL ", "DYING FIRE", "TAPE HISS ", "VOID PULSE" }
+};
+
+/* ---- Large Stereo Delay & 4-Line Cathedral Shimmer Reverb Buffers in .pool SRAM (128 KB) ---- */
+static int16_t synth_dly_l[DLY_BUF_LEN] NOCT_POOL;
+static int16_t synth_dly_r[DLY_BUF_LEN] NOCT_POOL;
+static int16_t synth_verb[4][VERB_LINE_LEN] NOCT_POOL;
+
+/* ---- Per-Layer Fully Customizable Parameters ---- */
 typedef struct {
-    uint8_t preset;     /* 0..9 curated darkpop preset */
-    uint8_t cutoff;     /* 0..127 -> KNOB 1: Brightness / Filter Cutoff / Hat & Kit Tone */
-    uint8_t fm_reso;    /* 0..127 -> KNOB 2: FM Depth / Resonance / Snare Snap & Punch */
-    uint8_t decay;      /* 0..127 -> KNOB 3: Envelope Decay / Release / Tail */
-    uint8_t delay_send; /* 0..127 -> KNOB 4: Stereo Dark Delay Send */
-    uint8_t level;      /* 0..127 -> Mixer Volume */
-    uint8_t mute;       /* 0 = active, 1 = muted */
-} track_params_t;
+    uint8_t engine;     /* 0..5 DSP engine */
+    uint8_t cutoff;     /* 0..127 filter darkness/brightness */
+    uint8_t timbre;     /* 0..127 FM index / resonance / harmonic / wind howl */
+    uint8_t attack;     /* 0..127 envelope attack / swell */
+    uint8_t decay;      /* 0..127 envelope decay / release */
+    uint8_t detune;     /* 0..127 stereo detune / inharmonicity / density */
+    uint8_t lfo_depth;  /* 0..127 breathing modulation depth */
+    uint8_t lfo_rate;   /* 0..127 glacial LFO speed */
+    uint8_t fx_send;    /* 0..127 send to Cathedral Verb + Tape Echo */
+    uint8_t level;      /* 0..127 layer mix level */
+    int8_t  octave;     /* -2..+2 per-layer octave offset */
+    uint8_t mute;       /* 0 or 1 */
+} layer_params_t;
 
+/* ---- Master FX Rack Parameters ---- */
 typedef struct {
-    const char *name;       /* <= 10 chars */
-    uint8_t cat;            /* CAT_DRUM / SUB / BASS / PAD / SYNTH / PLUCK / LEAD */
-    uint8_t cutoff;
-    uint8_t fm_reso;
-    uint8_t decay;
-    uint8_t delay_send;
-    uint8_t fm_ratio;       /* 1..6 harmonic ratio (or drum style selector on TRK_DRUM) */
-    uint8_t attack;         /* 0..127 attack slowness (or snare style on TRK_DRUM) */
-    uint8_t wave_mix;       /* 0..127 blend between FM/sub and saw/tri (or hat style on TRK_DRUM) */
-    uint8_t sustain;        /* 0 = percussive pluck/decay, 1 = sustained while key held */
-} darkpop_preset_t;
-
-static const char *const CAT_TAGS[7] = {
-    "DRM", "SUB", "BAS", "PAD", "SYN", "PLK", "LED"
-};
-
-static const char *const CAT_HINTS[7] = {
-    "F-B:KICK C-E:SNR F-B:HAT", /* CAT_DRUM  */
-    "LIT: ROOT & 5TH SUB KEYS", /* CAT_SUB   */
-    "LIT: DARKPOP BASS ROOTS",  /* CAT_BASS  */
-    "LIT: TRIAD CHORD TONES",   /* CAT_PAD   */
-    "LIT: CHORD & SCALE KEYS",  /* CAT_SYNTH */
-    "LIT: MELODIC HOOK TONES",  /* CAT_PLUCK */
-    "LIT: HOOK & TENSION KEYS"  /* CAT_LEAD  */
-};
-
-/* 40 Curated Dusk & Dawn Darkpop Patches (10 per track) */
-static const darkpop_preset_t TRACK_PRESETS[TRK_COUNT][PRESETS_PER_TRACK] = {
-    /* ==== TRK_DRUM: 10 Darkpop Drum Kits (varied Kicks, Snares & Hi-Hats!) ====
-     * fm_ratio = kick style (1=808, 2=punch, 3=electro, 4=sub-boom)
-     * attack   = snare style (0=tight, 1=gated-80s, 2=clap-snap, 3=vinyl-dust, 4=metallic)
-     * wave_mix = hat style (0..30=micro-tight, 31..65=trap-crisp, 66..95=sizzle-open, 96..127=shaker-airy) */
-    {
-        { "808 NOIR",   CAT_DRUM,  82,  76,  78, 20, 1, 0,  45, 0 },
-        { "GATED 84",   CAT_DRUM,  94,  88,  96, 36, 2, 1,  78, 0 },
-        { "TRAP HAT",   CAT_DRUM, 108,  84,  68, 18, 1, 2,  52, 0 },
-        { "VINYL SNAR", CAT_DRUM,  66,  64,  74, 24, 2, 3, 108, 0 },
-        { "CYBER CRSH", CAT_DRUM, 102, 104,  80, 30, 3, 4,  84, 0 },
-        { "SUB THUMP",  CAT_DRUM,  60,  96, 104, 14, 4, 0,  28, 0 },
-        { "NOIR CLAP",  CAT_DRUM,  90,  80,  72, 32, 2, 2,  58, 0 },
-        { "GOTH TOMS",  CAT_DRUM,  72,  90,  90, 42, 4, 4,  74, 0 },
-        { "DAWN POP",   CAT_DRUM, 104,  72,  66, 26, 2, 1, 100, 0 },
-        { "MINIMAL",    CAT_DRUM,  98,  56,  44, 16, 2, 0,  18, 0 },
-    },
-    /* ==== TRK_BASS: 4 Dedicated SUBs + 6 Darkpop Synth BASSes ==== */
-    {
-        { "808 DEEP",   CAT_SUB,   34,  32,  96,  6, 1,  2,  14, 1 },
-        { "VELVET SUB", CAT_SUB,   28,  20,  92,  8, 1,  8,   8, 1 },
-        { "DUSK SUB",   CAT_SUB,   42,  46,  86, 12, 2,  4,  28, 1 },
-        { "HEARTBEAT",  CAT_SUB,   38,  58,  62,  8, 1,  1,  22, 0 },
-        { "REESE SUB",  CAT_BASS,  48,  54,  78, 14, 1,  6,  94, 1 },
-        { "DARK SAW",   CAT_BASS,  66,  70,  60, 18, 2,  2, 114, 1 },
-        { "FM GROWL",   CAT_BASS,  76,  96,  64, 22, 3,  3,  66, 1 },
-        { "ACID PLK",   CAT_BASS,  56, 102,  46, 26, 1,  1, 118, 0 },
-        { "MOOG PLS",   CAT_BASS,  52,  64,  72, 14, 2,  4,  88, 1 },
-        { "NOIR DONK",  CAT_BASS,  72,  88,  48, 20, 4,  1,  36, 0 },
-    },
-    /* ==== TRK_CHORD: 4 Lush PADs + 3 Darkpop SYNTHs + 3 PLUCKs ==== */
-    {
-        { "VELVET PAD", CAT_PAD,   56,  34, 106, 66, 2, 42,  58, 1 },
-        { "DUSK FOG",   CAT_PAD,   42,  26, 114, 78, 1, 56,  72, 1 },
-        { "DAWN STR",   CAT_PAD,   78,  44, 102, 62, 2, 34,  96, 1 },
-        { "CHOIR FX",   CAT_PAD,   64,  62, 108, 76, 3, 46,  42, 1 },
-        { "NEON KEYS",  CAT_SYNTH, 74,  58,  74, 52, 2,  5,  44, 1 },
-        { "NOIR BRASS", CAT_SYNTH, 68,  46,  84, 48, 1, 22, 108, 1 },
-        { "POLY SAW",   CAT_SYNTH, 84,  52,  68, 56, 1,  4, 118, 1 },
-        { "GLASS PLK",  CAT_PLUCK, 92,  76,  52, 72, 3,  1,  18, 0 },
-        { "KALIMBA",    CAT_PLUCK, 76,  86,  46, 60, 4,  1,  12, 0 },
-        { "RAIN DROP",  CAT_PLUCK, 98,  64,  40, 86, 5,  1,  24, 0 },
-    },
-    /* ==== TRK_LEAD: 4 Expressive LEADs + 3 SYNTHs + 3 PLUCKs ==== */
-    {
-        { "NOIR SAW",   CAT_LEAD,  84,  64,  68, 62, 2,  4, 104, 1 },
-        { "CYBER FM",   CAT_LEAD,  96,  88,  64, 70, 3,  2,  34, 1 },
-        { "GHOST VOX",  CAT_LEAD,  62,  48,  94, 84, 3, 28,  40, 1 },
-        { "DAWN SINE",  CAT_LEAD,  72,  26,  82, 68, 1,  8,  10, 1 },
-        { "RETRO SQ",   CAT_SYNTH, 78,  70,  62, 54, 2,  3,  76, 1 },
-        { "HYPER ARP",  CAT_SYNTH, 94,  60,  42, 72, 2,  1,  92, 0 },
-        { "ACID LEAD",  CAT_SYNTH, 68, 108,  56, 58, 1,  2, 116, 1 },
-        { "CRYSTAL BL", CAT_PLUCK, 98,  84,  64, 80, 4,  1,  14, 0 },
-        { "DARK HARP",  CAT_PLUCK, 82,  74,  58, 74, 3,  1,  32, 0 },
-        { "NEON PLK",   CAT_PLUCK, 90,  66,  44, 66, 2,  1,  68, 0 },
-    }
-};
-
-static const char *const TRACK_NAMES[TRK_COUNT] = { "DRUM", "BASS", "CHRD", "LEAD" };
-static const char *const DRUM_LANE_NAMES[DRUM_LANES] = { "KICK", "SNAR", "HAT ", "PERC" };
+    uint8_t verb_size;    /* 0..127 cathedral decay feedback */
+    uint8_t verb_shimmer; /* 0..127 octave-up ghostly shimmer */
+    uint8_t verb_damp;    /* 0..127 darkness damping (higher = darker) */
+    uint8_t verb_mix;     /* 0..127 wet reverb amount */
+    uint8_t dly_time;     /* 0..127 tape echo time */
+    uint8_t dly_fb;       /* 0..127 tape echo feedback */
+    uint8_t tape_wow;     /* 0..127 tape pitch wow/flutter */
+    uint8_t tape_drive;   /* 0..127 warm analog saturation */
+    uint8_t master_filt;  /* 0..127 (<64 dark LP, 64 open, >64 cold HP) */
+    uint8_t freeze;       /* 0 or 1: latched cathedral freeze */
+    uint8_t perf_flags;   /* PFX_* live performance FX bitmask */
+} fx_params_t;
 
 /* ---- Voice State Structs ---- */
 typedef struct {
-    uint8_t  active;
-    uint32_t ph;
-    uint32_t ph2;
-    uint32_t inc;
-    int32_t  env;       /* Q24: 0..(1<<24) */
-    int32_t  p_env;     /* pitch / mod envelope Q24 */
-    int32_t  vel;       /* Q15 */
-    dsp_svf_t svf;
-} drum_voice_t;
+    uint32_t ph1, ph2, sub_ph, mod_ph;
+    uint32_t cur_inc, tgt_inc;
+    int32_t  env;         /* 0..32767 */
+    uint8_t  gate;
+    uint8_t  note;
+    uint8_t  vel;
+    uint8_t  owner;
+    dsp_svf_t svf1, svf2;
+} drone_voice_t;
 
 typedef struct {
-    uint8_t  active;
-    uint8_t  gate;
-    uint8_t  owner;     /* VOICE_OWNER_* */
-    uint8_t  note;
-    uint32_t ph1;
-    uint32_t ph2;
-    uint32_t sub_ph;
-    uint32_t cur_inc;
-    uint32_t tgt_inc;
-    int32_t  env;       /* Q24 */
-    int32_t  fenv;      /* Q24 */
-    int32_t  vel;       /* Q15 */
-    dsp_svf_t svf;
-} bass_voice_t;
-
-typedef struct {
-    uint8_t  active;
-    uint8_t  gate;
-    uint8_t  owner;     /* VOICE_OWNER_* */
-    uint8_t  note;
-    uint32_t car_ph;
-    uint32_t mod_ph;
-    uint32_t det_ph;
+    uint32_t ph1, ph2, mod_ph;
     uint32_t inc;
-    int32_t  env;       /* Q24 */
-    int32_t  fenv;      /* Q24 */
-    int32_t  vel;       /* Q15 */
+    int32_t  env;         /* 0..32767 */
+    int32_t  fenv;        /* 0..32767 */
+    uint8_t  gate;
+    uint8_t  note;
+    uint8_t  vel;
+    uint8_t  owner;
     dsp_svf_t svf;
 } poly_voice_t;
 
-#define CHORD_VOICES 3u
-#define LEAD_VOICES  2u
-
-/* Stereo Ping-Pong Delay Buffer: 16384 frames * 2 ch * 2 bytes = 64 KB in .pool SRAM */
-#define DELAY_MASK   16383u
-#define DELAY_LEN    16384u
-static int16_t synth_dly_l[DELAY_LEN] NOCT_POOL;
-static int16_t synth_dly_r[DELAY_LEN] NOCT_POOL;
-
-/* Live scope ring for the 240x240 UI waveform display (64 samples) */
-#define SCOPE_LEN 64u
-
 typedef struct {
-    track_params_t trk[TRK_COUNT];
-    uint8_t  delay_fb;      /* 0..127 stereo dark delay feedback */
-    uint8_t  delay_div;     /* 0 = 1/8D, 1 = 1/8, 2 = 1/4 */
-    uint8_t  tape_drive;    /* 0..127 master analog saturation */
-    uint8_t  master_vol;    /* 0..127 (driven by MASTER pot) */
-    int32_t  master_smooth; /* Q15 smoothed gain */
-    uint32_t delay_samples; /* synced to BPM */
-    uint32_t dly_idx;
-    int32_t  dly_lp_l;
-    int32_t  dly_lp_r;
-    uint32_t lfo_ph;        /* global slow vibrato / shimmer LFO */
+    int32_t   pink_b0, pink_b1, pink_b2;
+    dsp_svf_t svf_l, svf_r;
+    int32_t   drop_env_l, drop_env_r;
+    uint32_t  sonar_ph;
+    int32_t   sonar_env;
+    uint32_t  lfo_ph1, lfo_ph2;
+} atmos_state_t;
 
-    drum_voice_t drum[DRUM_LANES];
-    bass_voice_t bass;
-    poly_voice_t chord[CHORD_VOICES];
-    poly_voice_t lead[LEAD_VOICES];
+/* ---- Master Synth Instance ---- */
+typedef struct {
+    layer_params_t lay[LAY_COUNT];
+    fx_params_t    fx;
+    uint8_t        master_vol;   /* 0..127 */
+    int32_t        master_smooth;
 
-    /* UI metering (written by audio ISR, read by main loop) */
-    volatile int16_t  scope[SCOPE_LEN];
-    volatile uint16_t peak_l;
-    volatile uint16_t peak_r;
-    volatile uint32_t active_voices;
+    /* Live global macro offsets driven by HOME screen & Director Evolve (-48..+48) */
+    int8_t         evolve_dark;  /* modulates darkness slowly */
+    int8_t         evolve_space; /* modulates reverb/shimmer slowly */
+
+    drone_voice_t  drone;
+    poly_voice_t   shade[3];
+    poly_voice_t   bells[3];
+    atmos_state_t  atmos;
+    uint8_t        shade_rr;
+    uint8_t        bells_rr;
+
+    /* Slow LFOs for breathing ambience */
+    uint32_t       lfo_ph[LAY_COUNT];
+    uint32_t       wow_ph;
+    uint32_t       shim_ph;      /* double-speed shimmer read offset */
+
+    /* Delay & 4-line Cathedral Reverb states */
+    uint32_t       dly_wr;
+    int32_t        dly_lp_l, dly_lp_r;
+    uint32_t       verb_wr;
+    int32_t        verb_lp[4];
+    dsp_svf_t      master_svf_l, master_svf_r;
+
+    /* Visual & Animation Telemetry (read by ui.h @ 30 FPS) */
+    int16_t        scope[SCOPE_LEN];
+    int16_t        peak_l, peak_r;
+    uint8_t        lay_meter[LAY_COUNT]; /* 0..127 live visual glow per layer */
+    int16_t        drone_lfo_q15;        /* -32767..32767 drives Hero lantern breathing */
+    uint16_t       bell_flash;           /* spikes when a chime rings -> flares embers! */
 } synth_t;
 
 static synth_t g_synth;
 
-static inline const darkpop_preset_t *synth_cur_preset(const synth_t *s, uint32_t t)
+static void synth_clear_buffers(void)
 {
-    uint8_t p = s->trk[t % TRK_COUNT].preset % PRESETS_PER_TRACK;
-    return &TRACK_PRESETS[t % TRK_COUNT][p];
-}
-
-static void synth_apply_preset(synth_t *s, uint32_t t, uint8_t p)
-{
-    if (t >= TRK_COUNT) return;
-    p = (uint8_t)(p % PRESETS_PER_TRACK);
-    const darkpop_preset_t *pr = &TRACK_PRESETS[t][p];
-    s->trk[t].preset     = p;
-    s->trk[t].cutoff     = pr->cutoff;
-    s->trk[t].fm_reso    = pr->fm_reso;
-    s->trk[t].decay      = pr->decay;
-    s->trk[t].delay_send = pr->delay_send;
-}
-
-static void synth_set_bpm(synth_t *s, uint32_t bpm)
-{
-    if (bpm < 60u) bpm = 60u;
-    if (bpm > 180u) bpm = 180u;
-    uint32_t qtr = (NOCT_SAMPLE_RATE * 60u) / bpm;
-    uint32_t d;
-    if (s->delay_div == 0u)      d = (qtr * 3u) >> 2;
-    else if (s->delay_div == 1u) d = qtr >> 1;
-    else                         d = qtr;
-    if (d < 1024u) d = 1024u;
-    if (d > DELAY_LEN - 64u) d = DELAY_LEN - 64u;
-    s->delay_samples = d;
+    uint32_t i, l;
+    for (i = 0; i < DLY_BUF_LEN; i++) {
+        synth_dly_l[i] = 0;
+        synth_dly_r[i] = 0;
+    }
+    for (l = 0; l < 4u; l++) {
+        for (i = 0; i < VERB_LINE_LEN; i++) synth_verb[l][i] = 0;
+    }
 }
 
 static void synth_init(synth_t *s)
 {
     uint32_t i;
     for (i = 0; i < sizeof(*s); i++) ((uint8_t *)s)[i] = 0;
-    for (i = 0; i < DELAY_LEN; i++) {
-        synth_dly_l[i] = 0;
-        synth_dly_r[i] = 0;
+    synth_clear_buffers();
+
+    s->master_vol    = 108;
+    s->master_smooth = 27000;
+
+    /* Default haunting "Lost Path" layer defaults */
+    s->lay[LAY_DRONE] = (layer_params_t){ 0, 44, 52, 92, 112, 46, 58, 22, 74, 102, -1, 0 };
+    s->lay[LAY_SHADE] = (layer_params_t){ 0, 56, 62, 102, 114, 54, 48, 28, 106, 92,  0, 0 };
+    s->lay[LAY_BELLS] = (layer_params_t){ 0, 74, 58,  8,  98, 42, 32, 40, 116, 88,  0, 0 };
+    s->lay[LAY_ATMOS] = (layer_params_t){ 0, 48, 56, 60,  80, 44, 72, 18,  84, 58,  0, 0 };
+
+    s->fx.verb_size    = 104;
+    s->fx.verb_shimmer = 42;
+    s->fx.verb_damp    = 78;
+    s->fx.verb_mix     = 88;
+    s->fx.dly_time     = 84;
+    s->fx.dly_fb       = 68;
+    s->fx.tape_wow     = 36;
+    s->fx.tape_drive   = 38;
+    s->fx.master_filt  = 60;
+    s->fx.freeze       = 0;
+    s->fx.perf_flags   = 0;
+
+    s->drone.cur_inc   = dsp_midi_inc(38); /* D2 */
+    s->drone.tgt_inc   = s->drone.cur_inc;
+    s->drone.note      = 38;
+}
+
+/* ---- Note Triggering & Ownership-Safe Releases ---- */
+
+static void synth_note_on_ex(synth_t *s, uint8_t layer, uint8_t midi_note, uint8_t vel, uint8_t owner)
+{
+    if (layer >= LAY_COUNT) return;
+    int32_t shifted = (int32_t)midi_note + (int32_t)s->lay[layer].octave * 12;
+    if (shifted < 21) shifted = 21;
+    if (shifted > 108) shifted = 108;
+
+    if (layer == LAY_DRONE) {
+        if (shifted > 58) shifted -= 12; /* keep abyssal drone heavy and grounded */
+        uint32_t inc = dsp_midi_inc(shifted);
+        if (s->drone.cur_inc == 0u) s->drone.cur_inc = inc;
+        s->drone.tgt_inc = inc;
+        s->drone.note    = midi_note;
+        s->drone.vel     = vel;
+        s->drone.gate    = 1;
+        s->drone.owner   = owner;
+    } else if (layer == LAY_SHADE) {
+        uint32_t slot = s->shade_rr % 3u;
+        uint32_t i;
+        for (i = 0; i < 3u; i++) {
+            if (!s->shade[i].gate && s->shade[i].env < 300) { slot = i; break; }
+        }
+        s->shade_rr = (uint8_t)((slot + 1u) % 3u);
+        poly_voice_t *v = &s->shade[slot];
+        v->inc   = dsp_midi_inc(shifted);
+        v->note  = midi_note;
+        v->vel   = vel;
+        v->gate  = 1;
+        v->owner = owner;
+        v->fenv  = 32767;
+    } else if (layer == LAY_BELLS) {
+        uint32_t slot = s->bells_rr % 3u;
+        uint32_t i;
+        for (i = 0; i < 3u; i++) {
+            if (!s->bells[i].gate && s->bells[i].env < 300) { slot = i; break; }
+        }
+        s->bells_rr = (uint8_t)((slot + 1u) % 3u);
+        poly_voice_t *v = &s->bells[slot];
+        v->inc   = dsp_midi_inc(shifted);
+        v->ph1   = 0;
+        v->ph2   = 0;
+        v->mod_ph = 0;
+        v->note  = midi_note;
+        v->vel   = vel;
+        v->gate  = 1;
+        v->owner = owner;
+        v->env   = (s->lay[LAY_BELLS].attack < 24u) ? 28000 : 1200;
+        v->fenv  = 32767;
+        s->bell_flash = 32767;
+    } else {
+        /* LAY_ATMOS: playing keys triggers a subtle distant sonar/gust impulse */
+        s->atmos.sonar_ph  = 0;
+        s->atmos.sonar_env = 26000;
+        s->atmos.drop_env_l = 22000;
+        s->atmos.drop_env_r = 18000;
     }
-    s->trk[TRK_DRUM].level  = 112;
-    s->trk[TRK_BASS].level  = 108;
-    s->trk[TRK_CHORD].level = 88;
-    s->trk[TRK_LEAD].level  = 92;
-    synth_apply_preset(s, TRK_DRUM,  0); /* 808 NOIR */
-    synth_apply_preset(s, TRK_BASS,  4); /* REESE SUB */
-    synth_apply_preset(s, TRK_CHORD, 0); /* VELVET PAD */
-    synth_apply_preset(s, TRK_LEAD,  0); /* NOIR SAW */
-    s->delay_fb      = 66;
-    s->delay_div     = 0;
-    s->tape_drive    = 44;
-    s->master_vol    = 100;
-    s->master_smooth = 25600;
-    synth_set_bpm(s, 112u);
+}
+
+static void synth_note_on(synth_t *s, uint8_t layer, uint8_t midi_note, uint8_t vel)
+{
+    synth_note_on_ex(s, layer, midi_note, vel, VOICE_OWNER_LIVE);
+}
+
+static void synth_note_off_ex(synth_t *s, uint8_t layer, uint8_t midi_note, uint8_t owner)
+{
+    uint32_t i;
+    if (layer == LAY_DRONE) {
+        if (s->drone.gate && s->drone.note == midi_note &&
+            (owner == 0u || s->drone.owner == owner)) {
+            s->drone.gate = 0;
+        }
+    } else if (layer == LAY_SHADE) {
+        for (i = 0; i < 3u; i++) {
+            if (s->shade[i].gate && s->shade[i].note == midi_note &&
+                (owner == 0u || s->shade[i].owner == owner)) {
+                s->shade[i].gate = 0;
+            }
+        }
+    } else if (layer == LAY_BELLS) {
+        for (i = 0; i < 3u; i++) {
+            if (s->bells[i].gate && s->bells[i].note == midi_note &&
+                (owner == 0u || s->bells[i].owner == owner)) {
+                s->bells[i].gate = 0;
+            }
+        }
+    }
+}
+
+static void synth_release_owner(synth_t *s, uint8_t owner)
+{
+    uint32_t i;
+    if (s->drone.owner == owner) s->drone.gate = 0;
+    for (i = 0; i < 3u; i++) {
+        if (s->shade[i].owner == owner) s->shade[i].gate = 0;
+        if (s->bells[i].owner == owner) s->bells[i].gate = 0;
+    }
 }
 
 static void synth_all_notes_off(synth_t *s)
 {
     uint32_t i;
-    s->bass.gate = 0;
-    for (i = 0; i < CHORD_VOICES; i++) s->chord[i].gate = 0;
-    for (i = 0; i < LEAD_VOICES; i++)  s->lead[i].gate = 0;
-}
-
-/* Release ONLY voices owned by `owner` (prevents stuck live notes without cutting sequenced groove!) */
-static void synth_release_owner(synth_t *s, uint8_t owner)
-{
-    uint32_t i;
-    if (s->bass.owner == owner) s->bass.gate = 0;
-    for (i = 0; i < CHORD_VOICES; i++)
-        if (s->chord[i].owner == owner) s->chord[i].gate = 0;
-    for (i = 0; i < LEAD_VOICES; i++)
-        if (s->lead[i].owner == owner) s->lead[i].gate = 0;
-}
-
-static inline uint8_t synth_bass_clamp_note(uint8_t note)
-{
-    int32_t bn = (int32_t)note;
-    while (bn > 52) bn -= 12;
-    while (bn < 28) bn += 12;
-    return (uint8_t)bn;
-}
-
-/* ---- Trigger API ---- */
-
-static void synth_trig_drum(synth_t *s, uint8_t lane, uint8_t vel)
-{
-    if (lane >= DRUM_LANES || s->trk[TRK_DRUM].mute) return;
-    const darkpop_preset_t *pr = synth_cur_preset(s, TRK_DRUM);
-    drum_voice_t *v = &s->drum[lane];
-    v->active = 1;
-    v->ph     = 0;
-    v->ph2    = 0;
-    v->env    = (1 << 24) - 1;
-    v->p_env  = (1 << 24) - 1;
-    v->vel    = (int32_t)vel * 258;
-    v->svf.lp = 0;
-    v->svf.bp = 0;
-    if (lane == DRUM_KICK) {
-        /* Kit kick tuning: 808 deep vs punchy pop vs electro vs sub-boom */
-        uint8_t kn = (pr->fm_ratio == 4u) ? 28u : (pr->fm_ratio == 1u ? 30u : (pr->fm_ratio == 3u ? 34u : 32u));
-        v->inc = dsp_midi_inc(kn);
-    } else if (lane == DRUM_SNARE) {
-        uint8_t sn = (pr->attack == 3u) ? 50u : (pr->attack == 4u ? 60u : 55u);
-        v->inc = dsp_midi_inc(sn);
-    } else if (lane == DRUM_HAT) {
-        uint8_t hn = (pr->wave_mix < 35u) ? 102u : (pr->wave_mix < 70u ? 96u : 90u);
-        v->inc = dsp_midi_inc(hn);
-    } else {
-        v->inc = dsp_midi_inc(67u + (pr->fm_ratio & 3u) * 2u);
+    s->drone.gate = 0;
+    for (i = 0; i < 3u; i++) {
+        s->shade[i].gate = 0;
+        s->bells[i].gate = 0;
     }
 }
 
-static void synth_note_on_ex(synth_t *s, uint8_t trk, uint8_t note, uint8_t vel, uint8_t owner)
+/* ---- Helpers for Block-Rate Envelope & LFO Increments ---- */
+static inline int32_t synth_atk_step(uint8_t atk)
 {
-    uint32_t i;
-    if (trk >= TRK_COUNT || vel == 0u) return;
-    if (trk == TRK_DRUM) {
-        synth_trig_drum(s, note & 3u, vel);
-        return;
-    }
-    if (trk == TRK_BASS) {
-        bass_voice_t *b = &s->bass;
-        uint8_t bn = synth_bass_clamp_note(note);
-        uint32_t inc = dsp_midi_inc(bn);
-        if (!b->active || !b->gate) {
-            b->cur_inc = inc;
-            b->ph1 = 0;
-            b->ph2 = 0x20000000u;
-            b->sub_ph = 0;
-        }
-        b->tgt_inc = inc;
-        b->note    = bn;
-        b->owner   = owner;
-        b->active  = 1;
-        b->gate    = 1;
-        b->env     = (1 << 24) - 1;
-        b->fenv    = (1 << 24) - 1;
-        b->vel     = (int32_t)vel * 258;
-        return;
-    }
-    poly_voice_t *pool = (trk == TRK_CHORD) ? s->chord : s->lead;
-    uint32_t nvoices   = (trk == TRK_CHORD) ? CHORD_VOICES : LEAD_VOICES;
-    const darkpop_preset_t *pr = synth_cur_preset(s, trk);
-
-    uint32_t pick = 0;
-    int32_t  min_env = 0x7FFFFFFF;
-    for (i = 0; i < nvoices; i++) {
-        if (pool[i].active && pool[i].note == note && pool[i].owner == owner) { pick = i; break; }
-        if (!pool[i].active) { pick = i; break; }
-        if (pool[i].env < min_env) { min_env = pool[i].env; pick = i; }
-    }
-    poly_voice_t *v = &pool[pick];
-    v->active = 1;
-    v->gate   = 1;
-    v->owner  = owner;
-    v->note   = note;
-    v->inc    = dsp_midi_inc(note);
-    v->vel    = (int32_t)vel * 258;
-    v->fenv   = (1 << 24) - 1;
-    if (pr->attack <= 8u) {
-        v->env    = (1 << 24) - 1;
-        v->car_ph = 0;
-        v->mod_ph = 0;
-        v->det_ph = 0x40000000u;
-    }
+    /* 0 -> fast 4ms, 127 -> glacial ~3.5s swell (per-sample increment out of 32767) */
+    if (atk < 8u) return 240;
+    int32_t inv = 132 - (int32_t)atk;
+    int32_t st = (inv * inv) >> 7;
+    return st < 1 ? 1 : st;
 }
 
-static void synth_note_off_ex(synth_t *s, uint8_t trk, uint8_t note, uint8_t owner)
+static inline int32_t synth_rel_mul(uint8_t dec)
 {
-    uint32_t i;
-    if (trk == TRK_BASS) {
-        uint8_t bn = synth_bass_clamp_note(note);
-        if (s->bass.note == bn && s->bass.owner == owner) s->bass.gate = 0;
-        return;
-    }
-    if (trk == TRK_CHORD) {
-        for (i = 0; i < CHORD_VOICES; i++)
-            if (s->chord[i].note == note && s->chord[i].owner == owner) s->chord[i].gate = 0;
-    } else if (trk == TRK_LEAD) {
-        for (i = 0; i < LEAD_VOICES; i++)
-            if (s->lead[i].note == note && s->lead[i].owner == owner) s->lead[i].gate = 0;
-    }
+    /* Q15 per-sample decay factor (higher dec = longer tail, up to ~5s) */
+    int32_t r = 32765 - (((127 - (int32_t)dec) * (127 - (int32_t)dec)) >> 9);
+    if (r < 32400) r = 32400;
+    if (r > 32766) r = 32766;
+    return r;
 }
 
-/* Convenience wrappers defaulting to live owner */
-static void synth_note_on(synth_t *s, uint8_t trk, uint8_t note, uint8_t vel)
+static inline uint32_t synth_lfo_inc(uint8_t rate)
 {
-    synth_note_on_ex(s, trk, note, vel, VOICE_OWNER_LIVE);
-}
-static void synth_note_off(synth_t *s, uint8_t trk, uint8_t note)
-{
-    synth_note_off_ex(s, trk, note, VOICE_OWNER_LIVE);
+    /* 0..127 -> ~0.04 Hz .. 3.4 Hz @ 44118 Hz */
+    uint32_t r = (uint32_t)rate + 2u;
+    return 3600u + r * r * 20u;
 }
 
-/* ---- Core Real-Time Audio Block Renderer (called from ALNK0 ISR, 256 stereo frames) ---- */
+/* ---- Main Audio Render Block (256 Stereo Q23 Frames @ 44,117.647 Hz) ---- */
 static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
 {
-    uint32_t n, i;
-    const track_params_t *p_drum  = &s->trk[TRK_DRUM];
-    const track_params_t *p_bass  = &s->trk[TRK_BASS];
-    const track_params_t *p_chord = &s->trk[TRK_CHORD];
-    const track_params_t *p_lead  = &s->trk[TRK_LEAD];
+    const layer_params_t *pd = &s->lay[LAY_DRONE];
+    const layer_params_t *ps = &s->lay[LAY_SHADE];
+    const layer_params_t *pb = &s->lay[LAY_BELLS];
+    const layer_params_t *pa = &s->lay[LAY_ATMOS];
 
-    const darkpop_preset_t *pr_drum  = synth_cur_preset(s, TRK_DRUM);
-    const darkpop_preset_t *pr_bass  = synth_cur_preset(s, TRK_BASS);
-    const darkpop_preset_t *pr_chord = synth_cur_preset(s, TRK_CHORD);
-    const darkpop_preset_t *pr_lead  = synth_cur_preset(s, TRK_LEAD);
+    /* Block-rate LFO updates (advance by frames) */
+    uint32_t l;
+    int32_t lfo_val[LAY_COUNT];
+    for (l = 0; l < LAY_COUNT; l++) {
+        s->lfo_ph[l] += synth_lfo_inc(s->lay[l].lfo_rate) * frames;
+        lfo_val[l] = dsp_sin(s->lfo_ph[l]); /* -32767..32767 */
+    }
+    s->drone_lfo_q15 = (int16_t)lfo_val[LAY_DRONE];
+    if (s->bell_flash > 1800u) s->bell_flash -= 1800u;
+    else s->bell_flash = 0u;
 
-    /* Drum kit character tuned by kit style + K3 Decay */
-    int32_t kick_dec  = (pr_drum->fm_ratio == 4u ? 32740 : 32718) + ((int32_t)p_drum->decay >> 2);
-    int32_t snare_dec = (pr_drum->attack == 1u ? 32695 : 32625) + ((int32_t)p_drum->decay * 9 >> 4);
-    int32_t hat_dec   = (pr_drum->wave_mix > 65u ? 32540 : 32320) + ((int32_t)p_drum->decay * 2);
-    int32_t perc_dec  = 32550 + ((int32_t)p_drum->decay);
-    if (kick_dec  > 32763) kick_dec  = 32763;
-    if (snare_dec > 32758) snare_dec = 32758;
-    if (hat_dec   > 32748) hat_dec   = 32748;
-    if (perc_dec  > 32750) perc_dec  = 32750;
+    /* Apply slow Director Evolve & Live Performance FX modulation */
+    uint8_t pfx = s->fx.perf_flags;
+    uint8_t freeze_on = (s->fx.freeze || (pfx & PFX_FREEZE)) ? 1u : 0u;
+    int32_t pitch_drop_shift = (pfx & PFX_DROP) ? 1 : 0; /* tape half-speed sag! */
 
-    int32_t bass_rel  = 32675 + ((int32_t)p_bass->decay * 5 >> 3);
-    int32_t chord_rel = 32690 + ((int32_t)p_chord->decay * 9 >> 4);
-    int32_t lead_rel  = 32680 + ((int32_t)p_lead->decay * 9 >> 4);
-    if (bass_rel  > 32763) bass_rel  = 32763;
-    if (chord_rel > 32764) chord_rel = 32764;
-    if (lead_rel  > 32762) lead_rel  = 32762;
+    /* Precompute Drone block constants */
+    int32_t d_cut_idx = clamp_i32((int32_t)pd->cutoff + (int32_t)s->evolve_dark +
+                                  mul_q15(lfo_val[LAY_DRONE], (int32_t)pd->lfo_depth * 64) / 256, 4, 118);
+    int32_t d_f    = DSP_SVF_F[d_cut_idx];
+    int32_t d_qd   = clamp_i32(28000 - (int32_t)pd->timbre * 120, 11000, 30000);
+    int32_t d_atk  = synth_atk_step(pd->attack);
+    int32_t d_rel  = synth_rel_mul(pd->decay);
+    int32_t d_det  = (int32_t)pd->detune * 96 + 120;
+    int32_t d_lvl  = pd->mute ? 0 : ((int32_t)pd->level * 240);
+    int32_t d_snd  = (int32_t)pd->fx_send * 256;
 
-    int32_t bass_q  = 30000 - ((int32_t)p_bass->fm_reso * 150);
-    int32_t lead_q  = 30000 - ((int32_t)p_lead->fm_reso * 140);
-    int32_t chord_q = 28000 - ((int32_t)p_chord->fm_reso * 95);
-    if (bass_q  < 10500) bass_q  = 10500;
-    if (lead_q  < 11000) lead_q  = 11000;
-    if (chord_q < 13500) chord_q = 13500;
+    /* Precompute Shade block constants */
+    int32_t s_cut_idx = clamp_i32((int32_t)ps->cutoff + (int32_t)s->evolve_dark +
+                                  mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 64) / 256, 6, 120);
+    int32_t s_f    = DSP_SVF_F[s_cut_idx];
+    int32_t s_qd   = clamp_i32(29000 - (int32_t)ps->timbre * 95, 13000, 31000);
+    int32_t s_atk  = synth_atk_step(ps->attack);
+    int32_t s_rel  = synth_rel_mul(ps->decay);
+    int32_t s_lvl  = ps->mute ? 0 : ((int32_t)ps->level * 220);
+    int32_t s_snd  = (int32_t)ps->fx_send * 256;
+    int32_t s_vib  = mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 42);
 
-    int32_t dly_fb_q15 = (int32_t)s->delay_fb * 205;
-    int32_t drive_q15  = 32768 + ((int32_t)s->tape_drive * 220);
-    int32_t target_vol = (int32_t)s->master_vol * 258;
+    /* Precompute Bells block constants */
+    int32_t b_cut_idx = clamp_i32((int32_t)pb->cutoff + (int32_t)(s->evolve_dark >> 1), 10, 124);
+    int32_t b_f    = DSP_SVF_F[b_cut_idx];
+    int32_t b_atk  = synth_atk_step(pb->attack);
+    int32_t b_rel  = synth_rel_mul(pb->decay);
+    int32_t b_lvl  = pb->mute ? 0 : ((int32_t)pb->level * 235);
+    int32_t b_snd  = (int32_t)pb->fx_send * 256;
 
-    uint32_t dly_read_l = (s->dly_idx - s->delay_samples) & DELAY_MASK;
-    uint32_t dly_read_r = (s->dly_idx - ((s->delay_samples * 3u) >> 2)) & DELAY_MASK;
+    /* Precompute Atmos block constants */
+    int32_t a_lvl  = pa->mute ? 0 : ((int32_t)pa->level * 220);
+    int32_t a_snd  = (int32_t)pa->fx_send * 256;
+    int32_t a_cut_l = clamp_i32((int32_t)pa->cutoff + (lfo_val[LAY_ATMOS] >> 10), 6, 112);
+    int32_t a_cut_r = clamp_i32((int32_t)pa->cutoff - (lfo_val[LAY_ATMOS] >> 10) + 6, 6, 115);
+    int32_t a_f_l  = DSP_SVF_F[a_cut_l];
+    int32_t a_f_r  = DSP_SVF_F[a_cut_r];
+    int32_t a_qd   = clamp_i32(22000 - (int32_t)pa->timbre * 125, 4800, 26000);
 
-    uint16_t pk_l = 0, pk_r = 0;
-    uint32_t voices_on = 0;
+    /* Precompute Delay & 4-Line Cathedral Shimmer Reverb constants */
+    s->wow_ph += (12000u + (uint32_t)s->fx.tape_wow * 260u) * frames;
+    int32_t wow_off = mul_q15(dsp_sin(s->wow_ph), (int32_t)s->fx.tape_wow * 4); /* subtle pitch wobble */
+    uint32_t dly_len_l = 4200u + (uint32_t)s->fx.dly_time * 92u;
+    if (dly_len_l > DLY_BUF_LEN - 256u) dly_len_l = DLY_BUF_LEN - 256u;
+    uint32_t dly_len_r = (dly_len_l * 3u) >> 2;
+    int32_t  dly_fb_q15 = freeze_on ? 31900 : ((int32_t)s->fx.dly_fb * 235);
+
+    int32_t verb_fb_q15;
+    if (freeze_on) {
+        verb_fb_q15 = 32480; /* lush infinite cathedral hold */
+    } else {
+        int32_t vsz = clamp_i32((int32_t)s->fx.verb_size + (int32_t)s->evolve_space, 12, 125);
+        verb_fb_q15 = 16500 + vsz * 120; /* up to ~31500 (~96% long cavern decay!) */
+    }
+    int32_t verb_damp_q15 = 10000 + (int32_t)s->fx.verb_damp * 165; /* LP feedback darkening */
+    int32_t shim_amt_q15  = (pfx & PFX_SHIMMER) ? 14000 : ((int32_t)s->fx.verb_shimmer * 96);
+    int32_t verb_mix_q15  = clamp_i32(((int32_t)s->fx.verb_mix + (int32_t)s->evolve_space) * 240, 0, 31000);
+
+    /* Master tilt filter & tape saturation */
+    uint8_t mf = (pfx & PFX_DEEPLP) ? 20u : s->fx.master_filt;
+    int32_t m_is_lp = (mf < 60u) ? 1 : 0;
+    int32_t m_is_hp = (mf > 68u) ? 1 : 0;
+    int32_t m_f = m_is_lp ? DSP_SVF_F[14u + mf * 2u] : (m_is_hp ? DSP_SVF_F[(mf - 68u) * 2u] : 28000);
+    int32_t drv_gain = 32767 + (int32_t)s->fx.tape_drive * 180;
+    int32_t master_tgt = (int32_t)s->master_vol * 256;
+
+    /* Mutually prime cathedral tank lengths (< VERB_LINE_LEN = 8192) */
+    static const uint32_t VLEN[4] = { 2903u, 4111u, 5479u, 7213u };
+
+    int32_t pk_l = 0, pk_r = 0;
+    int32_t m_d = 0, m_s = 0, m_b = 0, m_a = 0;
+    uint32_t n;
 
     for (n = 0; n < frames; n++) {
-        int32_t mix_l = 0, mix_r = 0;
+        int32_t dry_l = 0, dry_r = 0;
         int32_t send_l = 0, send_r = 0;
 
-        s->lfo_ph += 506000u;
-        int32_t lfo = dsp_sin(s->lfo_ph);
-
-        /* ==== 1. DARKPOP DRUMS (10 distinct kits!) ==== */
-        if (!p_drum->mute) {
-            int32_t d_sum = 0;
-            if (s->drum[DRUM_KICK].active) {
-                drum_voice_t *k = &s->drum[DRUM_KICK];
-                uint32_t sw_mul = (pr_drum->fm_ratio == 3u) ? 2100u : (pr_drum->fm_ratio == 4u ? 1150u : 1500u);
-                k->ph += k->inc + (uint32_t)(k->p_env >> 10) * sw_mul;
-                int32_t body = dsp_sin(k->ph);
-                int32_t click = (k->p_env > (1 << 22)) ? (dsp_noise_q15() >> 2) : 0;
-                int32_t sig = soft_clip_q15(((body + click) * (96 + p_drum->fm_reso)) >> 6);
-                sig = mul_q15(sig, k->env >> 9);
-                d_sum += mul_q15(sig, k->vel);
-                k->env   = mul_q15(k->env, kick_dec);
-                k->p_env = mul_q15(k->p_env, 31900);
-                if (k->env < 512) k->active = 0;
-            }
-            if (s->drum[DRUM_SNARE].active) {
-                drum_voice_t *sn = &s->drum[DRUM_SNARE];
-                sn->ph += sn->inc + (uint32_t)(sn->p_env >> 11) * 420u;
-                int32_t body = dsp_sin(sn->ph);
-                /* Snare style variation: tight / gated-80s / clap-burst / vinyl-lo / metallic-FM */
-                int32_t cut_i = (pr_drum->attack == 3u) ? (28 + (p_drum->cutoff >> 2)) : (44 + (p_drum->cutoff >> 2));
-                if (cut_i > 120) cut_i = 120;
-                int32_t nz = dsp_svf_hp(&sn->svf, dsp_noise_q15(), DSP_SVF_F[cut_i], 22000);
-                int32_t env_s = sn->env >> 9;
-                if (pr_drum->attack == 1u && sn->env > (1 << 21)) {
-                    /* Gated 80s snare: holds bright plateau then drops sharply */
-                    env_s = 30000;
-                } else if (pr_drum->attack == 2u && sn->p_env > (1 << 21)) {
-                    /* Layered darkpop handclap multi-burst envelope */
-                    if ((sn->p_env >> 19) & 1u) nz = (nz * 3) >> 1;
-                } else if (pr_drum->attack == 4u) {
-                    /* Metallic FM snare overtone */
-                    sn->ph2 += sn->inc * 3u + 900000u;
-                    body = (body + dsp_sin(sn->ph2)) >> 1;
-                }
-                int32_t body_amt = mul_q15(body, sn->p_env >> 9);
-                int32_t sig = mul_q15((body_amt >> 1) + nz, env_s);
-                d_sum += mul_q15(sig, sn->vel);
-                sn->env   = mul_q15(sn->env, snare_dec);
-                sn->p_env = mul_q15(sn->p_env, 32300);
-                if (sn->env < 512) sn->active = 0;
-            }
-            if (s->drum[DRUM_HAT].active) {
-                drum_voice_t *h = &s->drum[DRUM_HAT];
-                h->ph  += h->inc;
-                h->ph2 += (h->inc >> 1) * 3u + 1700000u;
-                int32_t metal = (((h->ph ^ h->ph2) & 0x80000000u) ? 16384 : -16384);
-                int32_t nz = (pr_drum->wave_mix > 95u) ? dsp_noise_q15() : ((dsp_noise_q15() + metal) >> 1);
-                int32_t hcut = 86 + (p_drum->cutoff >> 2);
-                if (hcut > 125) hcut = 125;
-                int32_t hp = dsp_svf_hp(&h->svf, nz, DSP_SVF_F[hcut], 20000);
-                int32_t sig = mul_q15(hp, h->env >> 10);
-                d_sum += mul_q15(sig, h->vel);
-                h->env = mul_q15(h->env, hat_dec);
-                if (h->env < 512) h->active = 0;
-            }
-            if (s->drum[DRUM_PERC].active) {
-                drum_voice_t *pc = &s->drum[DRUM_PERC];
-                pc->ph2 += pc->inc * 3u;
-                int32_t mod = mul_q15(dsp_sin(pc->ph2), pc->p_env >> 9);
-                pc->ph  += pc->inc + (uint32_t)(mod * 9000);
-                int32_t sig = mul_q15(dsp_sin(pc->ph), pc->env >> 9);
-                d_sum += mul_q15(sig, pc->vel);
-                pc->env   = mul_q15(pc->env, perc_dec);
-                pc->p_env = mul_q15(pc->p_env, 32200);
-                if (pc->env < 512) pc->active = 0;
-            }
-            d_sum = (d_sum * (int32_t)p_drum->level) >> 7;
-            mix_l += d_sum;
-            mix_r += d_sum;
-            int32_t ds = (d_sum * (int32_t)p_drum->delay_send) >> 8;
-            send_l += ds;
-            send_r += ds;
-        }
-
-        /* ==== 2. DARKPOP SUB & SYNTH BASS ==== */
-        if (s->bass.active && !p_bass->mute) {
-            bass_voice_t *b = &s->bass;
-            if (b->cur_inc < b->tgt_inc)
-                b->cur_inc += ((b->tgt_inc - b->cur_inc) >> 9) + 1u;
-            else if (b->cur_inc > b->tgt_inc)
-                b->cur_inc -= ((b->cur_inc - b->tgt_inc) >> 9) + 1u;
-
-            uint32_t det = (pr_bass->cat == CAT_SUB) ? 2000u : ((b->cur_inc >> 7) + 18000u);
-            b->ph1    += b->cur_inc;
-            b->ph2    += b->cur_inc * (uint32_t)(pr_bass->fm_ratio > 1u ? pr_bass->fm_ratio : 1u) + det;
-            b->sub_ph += b->cur_inc >> 1;
-
-            int32_t raw;
-            if (pr_bass->cat == CAT_SUB) {
-                /* Dedicated pure SUB architecture: deep fundamental + soft warm harmonic */
-                int32_t sub = dsp_sin(b->ph1);
-                int32_t tri = dsp_tri(b->sub_ph);
-                raw = soft_clip_q15(((sub * 3) >> 2) + ((tri * (int32_t)pr_bass->wave_mix) >> 7));
-            } else if (pr_bass->fm_ratio >= 3u) {
-                /* Aggressive FM Growl / Donk bass */
-                int32_t fm_idx = ((int32_t)p_bass->fm_reso * (b->fenv >> 15)) >> 5;
-                int32_t mod = mul_q15(dsp_sin(b->ph2), fm_idx);
-                raw = soft_clip_q15(dsp_sin(b->ph1 + ((uint32_t)mod << 15)) + (dsp_sin(b->sub_ph) >> 1));
-            } else {
-                /* Detuned Reese / Dark Saw + -1 oct Sub */
-                int32_t s1  = dsp_saw(b->ph1);
-                int32_t s2  = dsp_saw(b->ph2);
-                int32_t sub = dsp_sin(b->sub_ph);
-                raw = soft_clip_q15((((s1 + s2) * (int32_t)pr_bass->wave_mix) >> 8) + ((sub * 3) >> 2));
+        /* ==================== LAYER 0: DRONE ==================== */
+        {
+            drone_voice_t *dv = &s->drone;
+            if (dv->gate) {
+                dv->env += d_atk;
+                if (dv->env > 32767) dv->env = 32767;
+            } else if (dv->env > 0) {
+                dv->env = mul_q15(dv->env, d_rel);
+                if (dv->env < 4) dv->env = 0;
             }
 
-            int32_t cut_idx = (int32_t)p_bass->cutoff + (b->fenv >> 19);
-            if (cut_idx > 122) cut_idx = 122;
-            int32_t filt = dsp_svf_lp(&b->svf, raw, DSP_SVF_F[cut_idx], bass_q);
-            int32_t sig  = mul_q15(filt, b->env >> 9);
-            sig = mul_q15(sig, b->vel);
-            sig = (sig * (int32_t)p_bass->level) >> 7;
+            if (dv->env > 0 && d_lvl > 0) {
+                /* Glacial dark pitch glide */
+                int32_t diff = (int32_t)(dv->tgt_inc - dv->cur_inc);
+                dv->cur_inc += (uint32_t)(diff >> 11);
+                uint32_t inc = dv->cur_inc >> pitch_drop_shift;
+                dv->ph1    += inc;
+                dv->ph2    += inc + (uint32_t)((inc >> 11) * (uint32_t)(d_det >> 6));
+                dv->sub_ph += inc >> 1;
+                dv->mod_ph += inc + (inc >> 1); /* 1.5x fifth harmonic */
 
-            mix_l += sig;
-            mix_r += sig;
-            int32_t bs = (sig * (int32_t)p_bass->delay_send) >> 8;
-            send_l += bs;
-            send_r += bs;
-
-            b->fenv = mul_q15(b->fenv, 32660);
-            if (b->gate && pr_bass->sustain) {
-                int32_t sus = (1 << 23) + (1 << 22);
-                if (b->env > sus) b->env = mul_q15(b->env, 32750);
-            } else {
-                b->env = mul_q15(b->env, bass_rel);
-                if (b->env < 512) { b->active = 0; b->gate = 0; }
-            }
-        }
-
-        /* ==== 3. VELVET PADS, SYNTHS & PLUCKS (3 Voices, Wide Stereo) ==== */
-        if (!p_chord->mute) {
-            int32_t ch_l = 0, ch_r = 0;
-            for (i = 0; i < CHORD_VOICES; i++) {
-                poly_voice_t *v = &s->chord[i];
-                if (!v->active) continue;
-                v->mod_ph += v->inc * (uint32_t)pr_chord->fm_ratio;
-                v->det_ph += v->inc + (v->inc >> 8) + 9000u;
-                int32_t fm_idx = ((int32_t)p_chord->fm_reso * (v->fenv >> 15)) >> 6;
-                int32_t mod = mul_q15(dsp_sin(v->mod_ph), fm_idx);
-                v->car_ph += v->inc;
-                int32_t fm_sig  = dsp_sin(v->car_ph + ((uint32_t)mod << 15));
-                int32_t pad_sig = (pr_chord->cat == CAT_SYNTH && pr_chord->wave_mix > 90u)
-                                  ? dsp_saw(v->det_ph) : dsp_tri(v->det_ph);
-                int32_t raw = (fm_sig + (((pad_sig - fm_sig) * (int32_t)pr_chord->wave_mix) >> 7)) >> 1;
-
-                int32_t cut_idx = (int32_t)p_chord->cutoff + (v->fenv >> 19);
-                if (cut_idx > 124) cut_idx = 124;
-                int32_t filt = dsp_svf_lp(&v->svf, raw, DSP_SVF_F[cut_idx], chord_q);
-                int32_t sig  = mul_q15(filt, v->env >> 9);
-                sig = mul_q15(sig, v->vel);
-
-                if (i == 0u)      { ch_l += sig; ch_r += (sig * 3) >> 2; }
-                else if (i == 1u) { ch_l += sig; ch_r += sig; }
-                else              { ch_l += (sig * 3) >> 2; ch_r += sig; }
-
-                v->fenv = mul_q15(v->fenv, pr_chord->sustain ? 32710 : 32620);
-                if (v->gate && pr_chord->sustain) {
-                    int32_t atk = (pr_chord->attack <= 4u) ? (1 << 21) : ((1 << 20) / (int32_t)pr_chord->attack);
-                    if (v->env < (1 << 24) - atk) v->env += atk;
-                    else v->env = (1 << 24) - 1;
+                int32_t raw = 0;
+                uint8_t eng = pd->engine % ENGINES_PER_LAYER;
+                if (eng == 0u) {
+                    /* ABYSS SUB: deep sub sine + fifth + warm fundamental */
+                    raw = (dsp_sin(dv->sub_ph) >> 1) + (dsp_sin(dv->ph1) >> 2) +
+                          mul_q15(dsp_sin(dv->mod_ph), (int32_t)pd->timbre * 128);
+                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
+                } else if (eng == 1u) {
+                    /* REESE FOG: thick beating dual saw + dark sub */
+                    raw = (dsp_saw(dv->ph1) >> 2) + (dsp_saw(dv->ph2) >> 2) + (dsp_sin(dv->sub_ph) >> 1);
+                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
+                } else if (eng == 2u) {
+                    /* CATHEDRAL: gothic pipe organ additive harmonics */
+                    raw = (dsp_sin(dv->sub_ph) >> 2) + (dsp_sin(dv->ph1) >> 2) +
+                          (dsp_sin(dv->mod_ph) >> 3) + (dsp_tri(dv->ph1 << 1) >> 3);
+                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, 24000);
+                } else if (eng == 3u) {
+                    /* BOWED IRON: eerie 2-op metallic FM monolith */
+                    int32_t fm = mul_q15(dsp_sin(dv->mod_ph), (int32_t)pd->timbre * 220);
+                    raw = (dsp_sin(dv->ph1 + ((uint32_t)fm << 15)) >> 1) + (dsp_sin(dv->sub_ph) >> 2);
+                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
+                } else if (eng == 4u) {
+                    /* VOID CHOIR: dual-formant dark vowel drone ("OO" <-> "AH") */
+                    int32_t src = (dsp_saw(dv->ph1) >> 1) + (dsp_saw(dv->ph2) >> 2);
+                    int32_t f1_i = clamp_i32(28 + ((int32_t)pd->timbre >> 2) + (lfo_val[LAY_DRONE] >> 12), 16, 68);
+                    int32_t f2_i = clamp_i32(46 + ((int32_t)pd->timbre >> 2), 34, 88);
+                    int32_t v1 = dsp_svf_bp(&dv->svf1, src, DSP_SVF_F[f1_i], 7500);
+                    int32_t v2 = dsp_svf_bp(&dv->svf2, src, DSP_SVF_F[f2_i], 9000);
+                    raw = clamp_q15((v1 + (v2 >> 1)) + (dsp_sin(dv->sub_ph) >> 2));
                 } else {
-                    v->env = mul_q15(v->env, chord_rel);
-                    if (v->env < 512) { v->active = 0; v->gate = 0; }
+                    /* HOLLOW HORN: dark foreboding brass swell */
+                    raw = soft_clip_q15((dsp_saw(dv->ph1) >> 1) + (dsp_tri(dv->sub_ph) >> 1));
+                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
                 }
+
+                int32_t out = mul_q15(mul_q15(raw, dv->env), d_lvl) >> 1;
+                int32_t abs_o = out < 0 ? -out : out;
+                if (abs_o > m_d) m_d = abs_o;
+                dry_l  += out;
+                dry_r  += out;
+                int32_t sd = mul_q15(out, d_snd);
+                send_l += sd;
+                send_r += sd;
             }
-            ch_l = (ch_l * (int32_t)p_chord->level) >> 8;
-            ch_r = (ch_r * (int32_t)p_chord->level) >> 8;
-            mix_l += ch_l;
-            mix_r += ch_r;
-            send_l += (ch_l * (int32_t)p_chord->delay_send) >> 7;
-            send_r += (ch_r * (int32_t)p_chord->delay_send) >> 7;
         }
 
-        /* ==== 4. NOIR LEADS, SYNTHS & PLUCKS (2 Voices + Vibrato) ==== */
-        if (!p_lead->mute) {
-            int32_t ld_sum = 0;
-            for (i = 0; i < LEAD_VOICES; i++) {
-                poly_voice_t *v = &s->lead[i];
-                if (!v->active) continue;
-                int32_t vib = (lfo * (int32_t)(v->inc >> 11)) >> 13;
-                uint32_t inc_v = (uint32_t)((int32_t)v->inc + vib);
-                v->mod_ph += inc_v * (uint32_t)pr_lead->fm_ratio;
-                v->car_ph += inc_v;
-                int32_t fm_idx = ((int32_t)p_lead->fm_reso * (v->fenv >> 15)) >> 5;
-                int32_t mod = mul_q15(dsp_sin(v->mod_ph), fm_idx);
-                int32_t fm_sig  = dsp_sin(v->car_ph + ((uint32_t)mod << 15));
-                int32_t saw_sig = dsp_saw(v->car_ph);
-                int32_t raw = fm_sig + (((saw_sig - fm_sig) * (int32_t)pr_lead->wave_mix) >> 7);
+        /* ==================== LAYER 1: SHADE (3-Voice Pad/Choir) ==================== */
+        if (s_lvl > 0) {
+            uint32_t i;
+            for (i = 0; i < 3u; i++) {
+                poly_voice_t *v = &s->shade[i];
+                if (v->gate) {
+                    v->env += s_atk;
+                    if (v->env > 32767) v->env = 32767;
+                } else if (v->env > 0) {
+                    v->env = mul_q15(v->env, s_rel);
+                    if (v->env < 4) v->env = 0;
+                }
+                if (v->env == 0) continue;
 
-                int32_t cut_idx = (int32_t)p_lead->cutoff + (v->fenv >> 19);
-                if (cut_idx > 125) cut_idx = 125;
-                int32_t filt = dsp_svf_lp(&v->svf, raw, DSP_SVF_F[cut_idx], lead_q);
-                int32_t sig  = mul_q15(filt, v->env >> 9);
-                ld_sum += mul_q15(sig, v->vel);
+                v->fenv = mul_q15(v->fenv, 32756);
+                uint32_t inc = (v->inc >> pitch_drop_shift) + ((uint32_t)s_vib << 4);
+                v->ph1    += inc;
+                v->ph2    += inc + (uint32_t)((inc >> 11) * ((uint32_t)ps->detune + 8u) >> 3);
+                v->mod_ph += inc << 1;
 
-                v->fenv = mul_q15(v->fenv, pr_lead->sustain ? 32680 : 32600);
-                if (v->gate && pr_lead->sustain) {
-                    int32_t atk = (pr_lead->attack <= 4u) ? (1 << 22) : ((1 << 20) / (int32_t)pr_lead->attack);
-                    if (v->env < (1 << 24) - atk) v->env += atk;
-                    else v->env = (1 << 24) - 1;
+                int32_t sig = 0;
+                uint8_t eng = ps->engine % ENGINES_PER_LAYER;
+                if (eng == 0u) {
+                    /* GHOST VOX: soft airy vowel pad */
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), (int32_t)ps->timbre * 90);
+                    sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) + (dsp_tri(v->ph2) >> 1);
+                    sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
+                } else if (eng == 1u) {
+                    /* DUSK PAD: warm detuned analog strings */
+                    sig = (dsp_saw(v->ph1) >> 2) + (dsp_saw(v->ph2) >> 2) + (dsp_tri(v->ph1 >> 1) >> 2);
+                    sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
+                } else if (eng == 2u) {
+                    /* CRYPT ORG: hollow dark cathedral organ */
+                    sig = (dsp_sin(v->ph1) >> 1) + (dsp_sin(v->ph1 * 3u) >> 3) + (dsp_tri(v->ph2 >> 1) >> 2);
+                    sig = dsp_svf_lp(&v->svf, sig, s_f, 25000);
+                } else if (eng == 3u) {
+                    /* GLASS FOG: icy FM shimmer haze */
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), (int32_t)ps->timbre * 180);
+                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 15));
+                    sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
+                } else if (eng == 4u) {
+                    /* CELLO MIST: expressive dark strings */
+                    sig = (dsp_saw(v->ph1) >> 1) + (dsp_tri(v->ph2) >> 2);
+                    sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
                 } else {
-                    v->env = mul_q15(v->env, lead_rel);
-                    if (v->env < 512) { v->active = 0; v->gate = 0; }
+                    /* ASH BRASS: foreboding dark swell */
+                    int32_t fsw = clamp_i32(s_f + (v->fenv >> 3), 200, 26000);
+                    sig = soft_clip_q15((dsp_saw(v->ph1) >> 1) + (dsp_saw(v->ph2) >> 1));
+                    sig = dsp_svf_lp(&v->svf, sig, fsw, s_qd);
                 }
+
+                int32_t out = mul_q15(mul_q15(sig, v->env), s_lvl) >> 2;
+                int32_t abs_o = out < 0 ? -out : out;
+                if (abs_o > m_s) m_s = abs_o;
+                int32_t ol = (i == 0u) ? out : ((i == 1u) ? ((out * 3) >> 2) : (out >> 1));
+                int32_t or_ = (i == 2u) ? out : ((i == 1u) ? ((out * 3) >> 2) : (out >> 1));
+                dry_l  += ol;
+                dry_r  += or_;
+                send_l += mul_q15(ol, s_snd);
+                send_r += mul_q15(or_, s_snd);
             }
-            ld_sum = (ld_sum * (int32_t)p_lead->level) >> 8;
-            mix_l += ld_sum;
-            mix_r += ld_sum;
-            send_l += (ld_sum * (int32_t)p_lead->delay_send) >> 7;
-            send_r += (ld_sum * (int32_t)p_lead->delay_send) >> 8;
         }
 
-        /* ==== 5. STEREO PING-PONG DARK TAPE DELAY ==== */
-        int32_t dl = synth_dly_l[dly_read_l];
-        int32_t dr = synth_dly_r[dly_read_r];
-        s->dly_lp_l += (dl - s->dly_lp_l) >> 2;
-        s->dly_lp_r += (dr - s->dly_lp_r) >> 2;
-        int32_t wl = clamp_q15(send_l + mul_q15(s->dly_lp_r, dly_fb_q15));
-        int32_t wr = clamp_q15(send_r + mul_q15(s->dly_lp_l, dly_fb_q15));
-        synth_dly_l[s->dly_idx] = (int16_t)wl;
-        synth_dly_r[s->dly_idx] = (int16_t)wr;
-        s->dly_idx = (s->dly_idx + 1u) & DELAY_MASK;
-        dly_read_l = (dly_read_l + 1u) & DELAY_MASK;
-        dly_read_r = (dly_read_r + 1u) & DELAY_MASK;
+        /* ==================== LAYER 2: BELLS (3-Voice Relics/Chimes) ==================== */
+        if (b_lvl > 0) {
+            uint32_t i;
+            for (i = 0; i < 3u; i++) {
+                poly_voice_t *v = &s->bells[i];
+                if (v->gate) {
+                    /* Percussive chimes naturally decay even if held, unless attack is slow */
+                    if (pb->attack >= 36u) {
+                        v->env += b_atk;
+                        if (v->env > 32767) v->env = 32767;
+                    } else {
+                        v->env = mul_q15(v->env, b_rel);
+                        if (v->env < 4) { v->env = 0; v->gate = 0; }
+                    }
+                } else if (v->env > 0) {
+                    v->env = mul_q15(v->env, b_rel);
+                    if (v->env < 4) v->env = 0;
+                }
+                if (v->env == 0) continue;
 
-        mix_l += (s->dly_lp_l * 3) >> 2;
-        mix_r += (s->dly_lp_r * 3) >> 2;
+                v->fenv = mul_q15(v->fenv, 32728);
+                uint32_t inc = v->inc >> pitch_drop_shift;
+                v->ph1 += inc;
+                uint8_t eng = pb->engine % ENGINES_PER_LAYER;
+                int32_t sig = 0;
+                if (eng == 0u) {
+                    /* RUIN BELL: eerie 2.75x inharmonic cathedral bell */
+                    v->mod_ph += (inc << 1) + (inc >> 1) + (inc >> 2);
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 240));
+                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 15));
+                } else if (eng == 1u) {
+                    /* GLASS HARP: crystalline sine + delicate 3x harmonic */
+                    v->mod_ph += inc * 3u;
+                    sig = (dsp_sin(v->ph1) >> 1) + mul_q15(dsp_sin(v->mod_ph), (v->fenv >> 2));
+                } else if (eng == 2u) {
+                    /* MUSIC BOX: antique detuned lost-childhood chime */
+                    v->ph2    += inc + (inc >> 8);
+                    v->mod_ph += inc << 2;
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, 12000));
+                    sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) + (dsp_sin(v->ph2) >> 2);
+                } else if (eng == 3u) {
+                    /* CRYPT PLK: dark resonant plucked string */
+                    sig = (dsp_saw(v->ph1) >> 1) + (dsp_tri(v->ph1) >> 1);
+                    int32_t pf = clamp_i32((b_f >> 2) + mul_q15(v->fenv, b_f), 220, 26000);
+                    sig = dsp_svf_lp(&v->svf, sig, pf, 18000);
+                } else if (eng == 4u) {
+                    /* IRON GONG: dark beating metallic bowl (1.41x ratio) */
+                    v->mod_ph += inc + (inc >> 2) + (inc >> 3) + (inc >> 5);
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, 24000));
+                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 15));
+                    sig = dsp_svf_lp(&v->svf, sig, b_f, 16000);
+                } else {
+                    /* WARM RHODE: melancholic dusty electric piano */
+                    v->mod_ph += inc << 1;
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 140));
+                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 14));
+                }
 
-        /* ==== 6. MASTER TAPE GLUE + SMOOTH VOLUME + Q23 OUTPUT ==== */
-        s->master_smooth += (target_vol - s->master_smooth) >> 6;
-        mix_l = soft_clip_q15(mul_q15(mix_l >> 1, drive_q15));
-        mix_r = soft_clip_q15(mul_q15(mix_r >> 1, drive_q15));
+                int32_t out = mul_q15(mul_q15(sig, v->env), b_lvl) >> 2;
+                int32_t abs_o = out < 0 ? -out : out;
+                if (abs_o > m_b) m_b = abs_o;
+                int32_t ol = (i == 0u) ? out : ((i == 1u) ? (out >> 1) : ((out * 3) >> 2));
+                int32_t or_ = (i == 1u) ? out : ((i == 0u) ? (out >> 1) : ((out * 3) >> 2));
+                dry_l  += ol;
+                dry_r  += or_;
+                send_l += mul_q15(ol, b_snd);
+                send_r += mul_q15(or_, b_snd);
+            }
+        }
+
+        /* ==================== LAYER 3: ATMOS (Procedural Environment) ==================== */
+        if (a_lvl > 0) {
+            atmos_state_t *at = &s->atmos;
+            int32_t wn = dsp_noise_q15();
+            /* Simple Paul Kellet-style 3-pole pink noise approximation (fast, zero float) */
+            at->pink_b0 = ((at->pink_b0 * 31) + wn) >> 5;
+            at->pink_b1 = ((at->pink_b1 * 15) + wn) >> 4;
+            at->pink_b2 = ((at->pink_b2 * 3)  + wn) >> 2;
+            int32_t pink = clamp_q15(at->pink_b0 + at->pink_b1 + (at->pink_b2 >> 1));
+
+            int32_t al = 0, ar = 0;
+            uint8_t eng = pa->engine % ENGINES_PER_LAYER;
+            if (eng == 0u) {
+                /* COLD WIND: howling stereo swept bandpass gusts */
+                al = dsp_svf_bp(&at->svf_l, pink, a_f_l, a_qd);
+                ar = dsp_svf_bp(&at->svf_r, pink, a_f_r, a_qd);
+            } else if (eng == 1u) {
+                /* BLACK RAIN: mist bed + stochastic stereo raindrop clicks */
+                uint32_t r = dsp_rand32();
+                uint32_t thresh = 1400000u + (uint32_t)pa->detune * 45000u;
+                if (r < thresh) {
+                    if (r & 1u) at->drop_env_l = 18000;
+                    else        at->drop_env_r = 18000;
+                }
+                at->drop_env_l = mul_q15(at->drop_env_l, 31900);
+                at->drop_env_r = mul_q15(at->drop_env_r, 31900);
+                int32_t bed = dsp_svf_lp(&at->svf_l, wn >> 2, a_f_l, 26000);
+                al = clamp_q15(bed + mul_q15(wn, at->drop_env_l));
+                ar = clamp_q15(bed + mul_q15(wn, at->drop_env_r));
+            } else if (eng == 2u) {
+                /* DEEP RUMBLE: subterranean cavern thunder & tectonic groans */
+                int32_t rum = dsp_svf_lp(&at->svf_l, pink, DSP_SVF_F[clamp_i32((int32_t)pa->cutoff >> 1, 2, 42)], 12000);
+                int32_t swl = 16384 + (lfo_val[LAY_ATMOS] >> 1);
+                al = mul_q15(rum, swl);
+                ar = mul_q15(rum, 32767 - (swl >> 1));
+            } else if (eng == 3u) {
+                /* DYING FIRE: low warm hearth + crisp stereo ember crackles */
+                uint32_t r = dsp_rand32();
+                if (r < (900000u + (uint32_t)pa->detune * 35000u)) {
+                    if (r & 1u) at->drop_env_l = 28000;
+                    else        at->drop_env_r = 28000;
+                }
+                at->drop_env_l = mul_q15(at->drop_env_l, 30600);
+                at->drop_env_r = mul_q15(at->drop_env_r, 30600);
+                int32_t glow = dsp_svf_lp(&at->svf_l, pink >> 1, 650, 22000);
+                al = clamp_q15(glow + mul_q15(wn, at->drop_env_l));
+                ar = clamp_q15(glow + mul_q15(wn, at->drop_env_r));
+            } else if (eng == 4u) {
+                /* TAPE HISS: nostalgic degraded cassette bed + dust ticks */
+                int32_t hiss = dsp_svf_hp(&at->svf_l, wn >> 3, 2400, 24000);
+                int32_t pop = (dsp_rand32() < 350000u) ? (wn >> 1) : 0;
+                al = clamp_q15(hiss + pop);
+                ar = clamp_q15(hiss - (pop >> 1));
+            } else {
+                /* VOID PULSE: distant abyssal sonar / dark heartbeat */
+                at->sonar_ph += dsp_midi_inc(50) >> 1;
+                if (at->sonar_env > 2) at->sonar_env = mul_q15(at->sonar_env, 32748);
+                else if (dsp_rand32() < 28000u) at->sonar_env = 22000;
+                int32_t p = mul_q15(dsp_sin(at->sonar_ph), at->sonar_env);
+                al = clamp_q15((p >> 1) + (pink >> 4));
+                ar = clamp_q15((p >> 1) - (pink >> 4));
+            }
+
+            al = mul_q15(al, a_lvl) >> 2;
+            ar = mul_q15(ar, a_lvl) >> 2;
+            int32_t abs_a = (al < 0 ? -al : al) + (ar < 0 ? -ar : ar);
+            if (abs_a > m_a) m_a = abs_a;
+            dry_l  += al;
+            dry_r  += ar;
+            send_l += mul_q15(al, a_snd);
+            send_r += mul_q15(ar, a_snd);
+        }
+
+        /* ==================== STAGE 1: STEREO MODULATED TAPE ECHO ==================== */
+        uint32_t dl_idx = (s->dly_wr - dly_len_l + (uint32_t)wow_off) & DLY_BUF_MASK;
+        uint32_t dr_idx = (s->dly_wr - dly_len_r - (uint32_t)wow_off) & DLY_BUF_MASK;
+        int32_t tap_l = synth_dly_l[dl_idx];
+        int32_t tap_r = synth_dly_r[dr_idx];
+        /* Dark analog tape low-pass in feedback loop */
+        s->dly_lp_l += (tap_l - s->dly_lp_l) >> 2;
+        s->dly_lp_r += (tap_r - s->dly_lp_r) >> 2;
+        int32_t dly_in_l = freeze_on ? 0 : (send_l >> 1);
+        int32_t dly_in_r = freeze_on ? 0 : (send_r >> 1);
+        synth_dly_l[s->dly_wr] = (int16_t)clamp_q15(dly_in_l + mul_q15(s->dly_lp_r, dly_fb_q15));
+        synth_dly_r[s->dly_wr] = (int16_t)clamp_q15(dly_in_r + mul_q15(s->dly_lp_l, dly_fb_q15));
+        s->dly_wr = (s->dly_wr + 1u) & DLY_BUF_MASK;
+
+        /* ==================== STAGE 2: 4-LINE HADAMARD SHIMMER CATHEDRAL REVERB ==================== */
+        int32_t vt[4];
+        uint32_t j;
+        for (j = 0; j < 4u; j++) {
+            uint32_t ridx = (s->verb_wr - VLEN[j]) & VERB_MASK;
+            int32_t raw_t = synth_verb[j][ridx];
+            /* Darkness damping inside each tank line */
+            s->verb_lp[j] = s->verb_lp[j] + mul_q15(raw_t - s->verb_lp[j], 32767 - verb_damp_q15);
+            vt[j] = s->verb_lp[j];
+        }
+        /* Ghostly octave-up Shimmer tap (reads line 0 & 2 at 2x speed with smooth crossfade!) */
+        s->shim_ph = (s->shim_ph + 2u) & VERB_MASK;
+        int32_t sh_a = synth_verb[0][s->shim_ph];
+        int32_t sh_b = synth_verb[2][(s->shim_ph + 4096u) & VERB_MASK];
+        int32_t shimmer = mul_q15((sh_a + sh_b) >> 1, shim_amt_q15);
+
+        /* Householder / Hadamard orthogonal 4x4 diffusion matrix: out[j] = 0.5*sum - vt[j] */
+        int32_t vsum = (vt[0] + vt[1] + vt[2] + vt[3]) >> 1;
+        int32_t vin_l = freeze_on ? 0 : ((send_l + (tap_l >> 1)) >> 1);
+        int32_t vin_r = freeze_on ? 0 : ((send_r + (tap_r >> 1)) >> 1);
+        for (j = 0; j < 4u; j++) {
+            int32_t fb = mul_q15(vsum - vt[j], verb_fb_q15);
+            int32_t inj = (j & 1u) ? vin_r : vin_l;
+            if (j == 0u || j == 3u) inj += shimmer;
+            synth_verb[j][s->verb_wr] = (int16_t)clamp_q15(fb + inj);
+        }
+        s->verb_wr = (s->verb_wr + 1u) & VERB_MASK;
+
+        int32_t verb_l = (vt[0] + vt[2]) >> 1;
+        int32_t verb_r = (vt[1] + vt[3]) >> 1;
+
+        /* ==================== STAGE 3: MASTER MIX, TILT FILTER & TAPE GLUE ==================== */
+        int32_t mix_l = dry_l + (tap_l >> 2) + mul_q15(verb_l, verb_mix_q15);
+        int32_t mix_r = dry_r + (tap_r >> 2) + mul_q15(verb_r, verb_mix_q15);
+
+        if (m_is_lp) {
+            mix_l = dsp_svf_lp(&s->master_svf_l, clamp_q15(mix_l), m_f, 22000);
+            mix_r = dsp_svf_lp(&s->master_svf_r, clamp_q15(mix_r), m_f, 22000);
+        } else if (m_is_hp) {
+            mix_l = dsp_svf_hp(&s->master_svf_l, clamp_q15(mix_l), m_f, 22000);
+            mix_r = dsp_svf_hp(&s->master_svf_r, clamp_q15(mix_r), m_f, 22000);
+        }
+
+        mix_l = soft_clip_q15(mul_q15(clamp_q15(mix_l), drv_gain));
+        mix_r = soft_clip_q15(mul_q15(clamp_q15(mix_r), drv_gain));
+
+        s->master_smooth += (master_tgt - s->master_smooth) >> 8;
         mix_l = mul_q15(mix_l, s->master_smooth);
         mix_r = mul_q15(mix_r, s->master_smooth);
 
-        if ((n & 3u) == 0u) s->scope[n >> 2] = (int16_t)((mix_l + mix_r) >> 1);
-        uint16_t al = (uint16_t)(mix_l < 0 ? -mix_l : mix_l);
-        uint16_t ar = (uint16_t)(mix_r < 0 ? -mix_r : mix_r);
-        if (al > pk_l) pk_l = al;
-        if (ar > pk_r) pk_r = ar;
+        if ((n & 3u) == 0u && (n >> 2) < SCOPE_LEN) {
+            s->scope[n >> 2] = (int16_t)((mix_l + mix_r) >> 1);
+        }
+        int32_t al_abs = mix_l < 0 ? -mix_l : mix_l;
+        int32_t ar_abs = mix_r < 0 ? -mix_r : mix_r;
+        if (al_abs > pk_l) pk_l = al_abs;
+        if (ar_abs > pk_r) pk_r = ar_abs;
 
+        /* Signed Q23 output with ~6 dB headroom (avoid << 7 on negative int32_t for UBSan!) */
         out_q23[n * 2u]      = mix_l * 128;
         out_q23[n * 2u + 1u] = mix_r * 128;
     }
 
-    for (i = 0; i < DRUM_LANES; i++)   if (s->drum[i].active)  voices_on++;
-    if (s->bass.active) voices_on++;
-    for (i = 0; i < CHORD_VOICES; i++) if (s->chord[i].active) voices_on++;
-    for (i = 0; i < LEAD_VOICES; i++)  if (s->lead[i].active)  voices_on++;
-    s->active_voices = voices_on;
-    s->peak_l = pk_l;
-    s->peak_r = pk_r;
+    s->peak_l = (int16_t)pk_l;
+    s->peak_r = (int16_t)pk_r;
+    s->lay_meter[LAY_DRONE] = (uint8_t)clamp_i32(m_d >> 7, 0, 127);
+    s->lay_meter[LAY_SHADE] = (uint8_t)clamp_i32(m_s >> 7, 0, 127);
+    s->lay_meter[LAY_BELLS] = (uint8_t)clamp_i32(m_b >> 7, 0, 127);
+    s->lay_meter[LAY_ATMOS] = (uint8_t)clamp_i32(m_a >> 7, 0, 127);
 }

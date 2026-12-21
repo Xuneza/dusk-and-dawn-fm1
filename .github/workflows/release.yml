@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 # Automated reproducible FM-1 .fwsc build & GitHub Release workflow.
-# Tag a release (e.g. git tag v1.2.0 && git push origin v1.2.0) to build, test,
+# Tag a release (e.g. git tag v2.0.0 && git push origin v2.0.0) to build, test,
 # and attach dusk-and-dawn-<version>.fwsc, SHA256SUMS, and Apache-2.0 license notice.
 name: Build and Release Dusk & Dawn
 
@@ -43,7 +43,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=1.2.0-dev" >> "$GITHUB_OUTPUT"
+            echo "version=2.0.0-dev" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run host tests, UI capture, firmware build & Firmware Hub checks

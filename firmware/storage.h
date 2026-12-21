@@ -1,162 +1,192 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn — Persistent Flash Storage (Dual-Bank Wear-Leveled + CRC32)
+ * Dusk & Dawn v2.0.0 — Dual-Bank Power-Loss-Safe Flash Storage (Magic DND3 / v3)
  *
- * Flash Map:
- *   0x000FC000 .. 0x000FCFFF  Bank 0 (4 KiB sector)
- *   0x000FD000 .. 0x000FDFFF  Bank 1 (4 KiB sector)
- *
- * Supports BOTH M-VAVE FM-1 1 MiB NOR flash chips:
- *   - Puya P25Q80  (JEDEC ID 0x856014) — original FM-1 units
- *   - UC25HQ80     (JEDEC ID 0xB36014) — autumn 2026+ FM-1 units
+ * Persists full customized World Seed, Realm, Scale, Root, all 4 Layers (24 engines,
+ * cutoff/timbre/env/LFO/send/level/oct/mute), loop lengths & step gates, Turing register,
+ * full Cathedral Verb & Tape FX rack, Visual Atmosphere Theme, and LED Preset across
+ * flash sectors 0xFC000 / 0xFD000 (supports both Puya P25Q80 0x856014 & UC25HQ80 0xB36014).
  */
 #pragma once
 #include <stdint.h>
 #include "nocturne_config.h"
 #include "synth.h"
-#include "sequencer.h"
-#include "coach.h"
+#include "gen_engine.h"
 
-#define STORE_BANK0_OFF 0x000FC000u
-#define STORE_BANK1_OFF 0x000FD000u
-#define STORE_MAGIC     0x32444E44u /* "DND2" (Dusk & Dawn v1.1) */
-#define STORE_VERSION   2u
+#define STORE_BANK0_OFF  0xFC000u
+#define STORE_BANK1_OFF  0xFD000u
+#define STORE_MAGIC      0x33444E44u /* "DND3" */
+#define STORE_VERSION    3u
 
-typedef struct {
-    uint32_t       magic;
-    uint32_t       version;
-    uint32_t       seq_num;
-    uint32_t       crc32;
-    uint8_t        cur_pat;
-    uint8_t        scale_lock;
-    uint8_t        chord_assist;
-    uint8_t        swing;
-    uint8_t        delay_fb;
-    uint8_t        delay_div;
-    uint8_t        tape_drive;
-    uint8_t        experience; /* EXP_BEGINNER or EXP_ADVANCED */
-    uint8_t        tutor_stars[TUTOR_LESSONS];
-    uint8_t        pad_align;
-    track_params_t trk[TRK_COUNT];
-    pattern_t      pat[PATTERN_COUNT];
-} duskdawn_save_t;
-
-static uint32_t store_crc32(const uint8_t *data, uint32_t len)
-{
-    uint32_t crc = 0xFFFFFFFFu, i, b;
-    for (i = 0; i < len; i++) {
-        crc ^= data[i];
-        for (b = 0; b < 8u; b++)
-            crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
-    }
-    return ~crc;
-}
-
-static uint32_t store_compute_crc(const duskdawn_save_t *sv)
-{
-    const uint8_t *p = (const uint8_t *)sv;
-    return store_crc32(p + 16u, (uint32_t)(sizeof(*sv) - 16u));
-}
-
-static int store_valid(const duskdawn_save_t *sv)
-{
-    return sv->magic == STORE_MAGIC &&
-           sv->version == STORE_VERSION &&
-           sv->crc32 == store_compute_crc(sv);
-}
-
-/* Platform flash hooks supplied by nocturne.c (hardware) or host_sim.c (host tests) */
+/* Platform flash hooks provided by nocturne.c (target) or host_sim.c (host test) */
 static int plat_flash_ok(void);
 static int plat_flash_read(uint32_t off, void *dst, uint32_t n);
 static int plat_flash_erase4k(uint32_t off);
 static int plat_flash_write(uint32_t off, const void *src, uint32_t n);
 
+typedef struct {
+    uint32_t magic;
+    uint32_t version;
+    uint32_t seq_num;
+
+    /* World & Generative State */
+    uint32_t seed;
+    uint8_t  realm;
+    uint8_t  scale;
+    uint8_t  root;
+    uint8_t  bpm;
+    uint8_t  density;
+    uint8_t  deja_vu;
+    uint8_t  drift;
+    uint8_t  evolve;
+    uint8_t  scale_lock;
+    uint8_t  chord_assist;
+    uint8_t  auto_play;
+    uint8_t  theme;
+    uint8_t  led_mode;
+    uint8_t  reserved[3];
+
+    uint8_t  loop_len[LAY_COUNT];
+    uint16_t gate_mask[LAY_COUNT];
+    uint8_t  turing_deg[MAX_LOOP_STEPS];
+    int8_t   turing_oct[MAX_LOOP_STEPS];
+
+    /* Sound Engine & Master FX Rack */
+    layer_params_t lay[LAY_COUNT];
+    fx_params_t    fx;
+
+    uint32_t crc32;
+} dusk_save_t;
+
 static uint32_t g_store_seq  = 0;
 static uint8_t  g_store_bank = 0;
-static duskdawn_save_t g_store_buf; /* in RAM (required by fm1_flash.h FL_RAM_OK) */
+static dusk_save_t g_store_buf;
+static dusk_save_t g_store_tmp;
 
-static int store_load(synth_t *sy, sequencer_t *sq, tutor_t *tu, uint8_t *exp_out)
+static uint32_t store_crc32(const void *data, uint32_t len)
+{
+    const uint8_t *p = (const uint8_t *)data;
+    uint32_t crc = 0xFFFFFFFFu, i, b;
+    for (i = 0; i < len; i++) {
+        crc ^= (uint32_t)p[i];
+        for (b = 0; b < 8u; b++) {
+            uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+            crc = (crc >> 1) ^ (0xEDB88320u & mask);
+        }
+    }
+    return ~crc;
+}
+
+static int store_valid(const dusk_save_t *st)
+{
+    if (st->magic != STORE_MAGIC || st->version != STORE_VERSION) return 0;
+    uint32_t expected = store_crc32(st, (uint32_t)(sizeof(*st) - sizeof(st->crc32)));
+    return (expected == st->crc32);
+}
+
+static int store_load(synth_t *sy, gen_engine_t *g, uint8_t *out_theme,
+                      uint8_t *out_led_mode, uint8_t *out_auto_play)
 {
     if (!plat_flash_ok()) return -1;
-
-    duskdawn_save_t *b0 = &g_store_buf;
-    int v0 = 0, v1 = 0;
-    uint32_t seq0 = 0, seq1 = 0;
-
-    if (plat_flash_read(STORE_BANK0_OFF, b0, (uint32_t)sizeof(*b0)) == 0 && store_valid(b0)) {
-        v0 = 1;
-        seq0 = b0->seq_num;
-    }
-    if (plat_flash_read(STORE_BANK1_OFF, b0, (uint32_t)sizeof(*b0)) == 0 && store_valid(b0)) {
-        v1 = 1;
-        seq1 = b0->seq_num;
-    }
-
+    int v0 = (plat_flash_read(STORE_BANK0_OFF, &g_store_buf, (uint32_t)sizeof(g_store_buf)) == 0) && store_valid(&g_store_buf);
+    int v1 = (plat_flash_read(STORE_BANK1_OFF, &g_store_tmp, (uint32_t)sizeof(g_store_tmp)) == 0) && store_valid(&g_store_tmp);
     if (!v0 && !v1) return -2;
 
-    uint32_t use_off = (v1 && (!v0 || seq1 >= seq0)) ? STORE_BANK1_OFF : STORE_BANK0_OFF;
-    if (plat_flash_read(use_off, b0, (uint32_t)sizeof(*b0)) != 0 || !store_valid(b0))
-        return -3;
+    const dusk_save_t *best;
+    if (v0 && v1) {
+        if (g_store_tmp.seq_num > g_store_buf.seq_num) { best = &g_store_tmp; g_store_bank = 1; }
+        else                                           { best = &g_store_buf; g_store_bank = 0; }
+    } else if (v1) {
+        best = &g_store_tmp; g_store_bank = 1;
+    } else {
+        best = &g_store_buf; g_store_bank = 0;
+    }
 
-    g_store_seq  = b0->seq_num;
-    g_store_bank = (use_off == STORE_BANK1_OFF) ? 1u : 0u;
+    g_store_seq = best->seq_num;
+
+    /* Rebuild landscape from saved seed first, then restore custom edits on top! */
+    g->realm        = best->realm % REALM_COUNT;
+    g->scale        = best->scale % SCALE_COUNT;
+    g->root         = best->root % 12u;
+    g->bpm          = best->bpm < 32u ? 58u : (best->bpm > 130u ? 130u : best->bpm);
+    g->density      = best->density > 100u ? 100u : best->density;
+    g->deja_vu      = best->deja_vu > 100u ? 100u : best->deja_vu;
+    g->drift        = best->drift   > 100u ? 100u : best->drift;
+    g->evolve       = best->evolve  > 100u ? 100u : best->evolve;
+    g->scale_lock   = best->scale_lock ? 1u : 0u;
+    g->chord_assist = best->chord_assist ? 1u : 0u;
+    gen_rebuild_from_seed(g, best->seed);
 
     uint32_t i;
-    sq->cur_pat      = b0->cur_pat % PATTERN_COUNT;
-    sq->scale_lock   = b0->scale_lock != 0u;
-    sq->chord_assist = b0->chord_assist != 0u;
-    sq->swing        = b0->swing <= 35u ? b0->swing : 10u;
-    sy->delay_fb     = b0->delay_fb <= 127u ? b0->delay_fb : 66u;
-    sy->delay_div    = b0->delay_div % 3u;
-    sy->tape_drive   = b0->tape_drive <= 127u ? b0->tape_drive : 44u;
-    if (exp_out) *exp_out = b0->experience ? EXP_ADVANCED : EXP_BEGINNER;
-    for (i = 0; i < TUTOR_LESSONS; i++) tu->stars[i] = b0->tutor_stars[i] <= 3u ? b0->tutor_stars[i] : 0u;
-    for (i = 0; i < TRK_COUNT; i++) {
-        sy->trk[i] = b0->trk[i];
-        sy->trk[i].preset %= PRESETS_PER_TRACK;
+    for (i = 0; i < LAY_COUNT; i++) {
+        g->loop_len[i]  = best->loop_len[i] < 3u ? 7u : (best->loop_len[i] > MAX_LOOP_STEPS ? MAX_LOOP_STEPS : best->loop_len[i]);
+        g->gate_mask[i] = best->gate_mask[i];
+        sy->lay[i]      = best->lay[i];
+        sy->lay[i].engine %= ENGINES_PER_LAYER;
     }
-    for (i = 0; i < PATTERN_COUNT; i++) {
-        sq->pat[i] = b0->pat[i];
-        sq->pat[i].scale %= SCALE_COUNT;
+    for (i = 0; i < MAX_LOOP_STEPS; i++) {
+        g->turing_deg[i] = best->turing_deg[i] % AMBIENT_SCALES[g->scale].count;
+        g->turing_oct[i] = best->turing_oct[i] < -1 ? -1 : (best->turing_oct[i] > 1 ? 1 : best->turing_oct[i]);
     }
-    seq_update_tempo(sq, sy);
+    sy->fx = best->fx;
+    sy->fx.perf_flags = 0; /* Never boot stuck in momentary perf FX */
+
+    if (out_theme)     *out_theme     = best->theme % THEME_COUNT;
+    if (out_led_mode)  *out_led_mode  = best->led_mode % LED_COUNT;
+    if (out_auto_play) *out_auto_play = best->auto_play ? 1u : 0u;
+    g->playing = best->auto_play ? 1u : 0u;
+    if (g->playing) {
+        synth_note_on_ex(sy, LAY_DRONE, (uint8_t)(36u + g->root), 104, VOICE_OWNER_GEN);
+    }
     return 0;
 }
 
-static int store_save(const synth_t *sy, const sequencer_t *sq, const tutor_t *tu, uint8_t experience)
+static int store_save(const synth_t *sy, const gen_engine_t *g, uint8_t theme,
+                      uint8_t led_mode, uint8_t auto_play)
 {
     if (!plat_flash_ok()) return -1;
-
-    duskdawn_save_t *sv = &g_store_buf;
     uint32_t i;
-    for (i = 0; i < sizeof(*sv); i++) ((uint8_t *)sv)[i] = 0;
+    for (i = 0; i < sizeof(g_store_buf); i++) ((uint8_t *)&g_store_buf)[i] = 0;
 
-    sv->magic        = STORE_MAGIC;
-    sv->version      = STORE_VERSION;
-    sv->seq_num      = g_store_seq + 1u;
-    sv->cur_pat      = sq->cur_pat;
-    sv->scale_lock   = sq->scale_lock;
-    sv->chord_assist = sq->chord_assist;
-    sv->swing        = sq->swing;
-    sv->delay_fb     = sy->delay_fb;
-    sv->delay_div    = sy->delay_div;
-    sv->tape_drive   = sy->tape_drive;
-    sv->experience   = experience ? EXP_ADVANCED : EXP_BEGINNER;
-    for (i = 0; i < TUTOR_LESSONS; i++) sv->tutor_stars[i] = tu->stars[i];
-    for (i = 0; i < TRK_COUNT; i++)     sv->trk[i] = sy->trk[i];
-    for (i = 0; i < PATTERN_COUNT; i++) sv->pat[i] = sq->pat[i];
-    sv->crc32 = store_compute_crc(sv);
+    g_store_buf.magic        = STORE_MAGIC;
+    g_store_buf.version      = STORE_VERSION;
+    g_store_buf.seq_num      = g_store_seq + 1u;
+    g_store_buf.seed         = g->seed;
+    g_store_buf.realm        = g->realm;
+    g_store_buf.scale        = g->scale;
+    g_store_buf.root         = g->root;
+    g_store_buf.bpm          = g->bpm;
+    g_store_buf.density      = g->density;
+    g_store_buf.deja_vu      = g->deja_vu;
+    g_store_buf.drift        = g->drift;
+    g_store_buf.evolve       = g->evolve;
+    g_store_buf.scale_lock   = g->scale_lock;
+    g_store_buf.chord_assist = g->chord_assist;
+    g_store_buf.auto_play    = auto_play;
+    g_store_buf.theme        = theme;
+    g_store_buf.led_mode     = led_mode;
+
+    for (i = 0; i < LAY_COUNT; i++) {
+        g_store_buf.loop_len[i]  = g->loop_len[i];
+        g_store_buf.gate_mask[i] = g->gate_mask[i];
+        g_store_buf.lay[i]       = sy->lay[i];
+    }
+    for (i = 0; i < MAX_LOOP_STEPS; i++) {
+        g_store_buf.turing_deg[i] = g->turing_deg[i];
+        g_store_buf.turing_oct[i] = g->turing_oct[i];
+    }
+    g_store_buf.fx            = sy->fx;
+    g_store_buf.fx.perf_flags = 0;
+    g_store_buf.crc32         = store_crc32(&g_store_buf, (uint32_t)(sizeof(g_store_buf) - sizeof(g_store_buf.crc32)));
 
     uint8_t  next_bank = g_store_bank ^ 1u;
-    uint32_t dst_off   = next_bank ? STORE_BANK1_OFF : STORE_BANK0_OFF;
+    uint32_t off       = next_bank ? STORE_BANK1_OFF : STORE_BANK0_OFF;
 
-    if (plat_flash_erase4k(dst_off) != 0) return -2;
-    if (plat_flash_write(dst_off, sv, (uint32_t)sizeof(*sv)) != 0) return -3;
+    if (plat_flash_erase4k(off) != 0) return -2;
+    if (plat_flash_write(off, &g_store_buf, (uint32_t)sizeof(g_store_buf)) != 0) return -3;
+    if (plat_flash_read(off, &g_store_tmp, (uint32_t)sizeof(g_store_tmp)) != 0) return -4;
+    if (!store_valid(&g_store_tmp) || g_store_tmp.seq_num != g_store_buf.seq_num) return -5;
 
-    duskdawn_save_t check;
-    if (plat_flash_read(dst_off, &check, (uint32_t)sizeof(check)) != 0) return -4;
-    if (!store_valid(&check) || check.seq_num != sv->seq_num) return -5;
-
-    g_store_seq  = sv->seq_num;
+    g_store_seq  = g_store_buf.seq_num;
     g_store_bank = next_bank;
     return 0;
 }

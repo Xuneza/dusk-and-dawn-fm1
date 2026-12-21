@@ -392,7 +392,7 @@ static void app_main(void)
 
         if (now - last_draw >= 33u) {
             last_draw = now;
-            ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, now);
+            ui_render_frame(&g_synth, &g_gen, &g_ui, now);
             (void)fm1_lcd_blit(0, 0, UI_W, UI_H, ui_fb, UI_W * UI_H);
         }
     }

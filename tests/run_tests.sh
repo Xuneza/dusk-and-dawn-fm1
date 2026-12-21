@@ -45,11 +45,11 @@ def rgb565_to_png(src: Path, dst: Path):
     im.save(dst, optimize=True)
     print(f"[OK] rendered {dst} ({dst.stat().st_size} B)")
 
-for name in ("splash", "welcome", "jam", "seq", "tutor", "mix"):
+for name in ("splash", "world", "seed", "sound", "fx", "custom"):
     rgb565_to_png(Path(f"build/screen_{name}.rgb565"), Path(f"build/screen_{name}.png"))
 
-# Use the live Dusk & Dawn JAM screen capture (240x240 PNG) as The Firmware Hub card image!
-rgb565_to_png(Path("build/screen_jam.rgb565"), Path("docs/card.png"))
+# Use the live Dusk & Dawn "Lost Hero" WORLD screen capture (240x240 PNG) as The Firmware Hub card image!
+rgb565_to_png(Path("build/screen_world.rgb565"), Path("docs/card.png"))
 PY
 
 echo "=== 3. Building & auditing M-VAVE FM-1 firmware + .fwsc package ==="

@@ -1,8 +1,8 @@
 {
   "displayname": "Dusk & Dawn",
-  "what": "Darkpop 4-track groovebox, 16-step sequencer and music-theory synth with 40 procedural patches (sub, bass, pads, leads, synths, plucks, snares, hats), Beginner/Advanced modes, scale-lit LEDs, and both FM-1 flash chips.",
+  "what": "Dark foreboding seed-based ambient generative synth: 6-digit World Seeds, 12 Realms, 24 procedural engines (drones, ghost choirs, ruin bells, wind/rain/fire), cathedral shimmer freeze reverb, Lost Hero animated world, 4 themes, and both FM-1 flash chips.",
   "author": "Xuneza",
-  "kinds": ["groove"],
+  "kinds": ["synth"],
   "image": "docs/card.png",
-  "color": "#D946EF"
+  "color": "#FBBF24"
 }

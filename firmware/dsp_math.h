@@ -235,3 +235,15 @@ static inline int32_t dsp_svf_hp(dsp_svf_t *s, int32_t in, int32_t f_q15, int32_
     }
     return clamp_q15(hp);
 }
+
+static inline int32_t dsp_svf_bp(dsp_svf_t *s, int32_t in, int32_t f_q15, int32_t q_damp)
+{
+    int32_t f = f_q15 >> 1;
+    int32_t hp, i;
+    for (i = 0; i < 2; i++) {
+        hp = in - s->lp - mul_q15(s->bp, q_damp);
+        s->bp = clamp_i32(s->bp + mul_q15(hp, f), -65535, 65535);
+        s->lp = clamp_i32(s->lp + mul_q15(s->bp, f), -65535, 65535);
+    }
+    return clamp_q15(s->bp);
+}
