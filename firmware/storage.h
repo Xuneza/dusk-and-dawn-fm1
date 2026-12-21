@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * NOCTURNE-1 Persistent Flash Storage (Dual-Bank Wear-Leveled + CRC32)
+ * Dusk & Dawn — Persistent Flash Storage (Dual-Bank Wear-Leveled + CRC32)
  *
  * Flash Map:
  *   0x000FC000 .. 0x000FCFFF  Bank 0 (4 KiB sector)
@@ -8,9 +8,6 @@
  * Supports BOTH M-VAVE FM-1 1 MiB NOR flash chips:
  *   - Puya P25Q80  (JEDEC ID 0x856014) — original FM-1 units
  *   - UC25HQ80     (JEDEC ID 0xB36014) — autumn 2026+ FM-1 units
- *
- * Dual-bank ping-pong writes ensure power loss mid-erase or mid-program never
- * corrupts the previous saved state.
  */
 #pragma once
 #include <stdint.h>
@@ -21,8 +18,8 @@
 
 #define STORE_BANK0_OFF 0x000FC000u
 #define STORE_BANK1_OFF 0x000FD000u
-#define STORE_MAGIC     0x3154434Eu /* "NCT1" */
-#define STORE_VERSION   1u
+#define STORE_MAGIC     0x32444E44u /* "DND2" (Dusk & Dawn v1.1) */
+#define STORE_VERSION   2u
 
 typedef struct {
     uint32_t       magic;
@@ -36,11 +33,12 @@ typedef struct {
     uint8_t        delay_fb;
     uint8_t        delay_div;
     uint8_t        tape_drive;
-    uint8_t        reserved;
-    uint8_t        coach_stars[COACH_LESSONS];
+    uint8_t        experience; /* EXP_BEGINNER or EXP_ADVANCED */
+    uint8_t        tutor_stars[TUTOR_LESSONS];
+    uint8_t        pad_align;
     track_params_t trk[TRK_COUNT];
     pattern_t      pat[PATTERN_COUNT];
-} nocturne_save_t;
+} duskdawn_save_t;
 
 static uint32_t store_crc32(const uint8_t *data, uint32_t len)
 {
@@ -53,14 +51,13 @@ static uint32_t store_crc32(const uint8_t *data, uint32_t len)
     return ~crc;
 }
 
-static uint32_t store_compute_crc(const nocturne_save_t *sv)
+static uint32_t store_compute_crc(const duskdawn_save_t *sv)
 {
-    /* CRC covers everything after the 16-byte header (magic, version, seq_num, crc32) */
     const uint8_t *p = (const uint8_t *)sv;
     return store_crc32(p + 16u, (uint32_t)(sizeof(*sv) - 16u));
 }
 
-static int store_valid(const nocturne_save_t *sv)
+static int store_valid(const duskdawn_save_t *sv)
 {
     return sv->magic == STORE_MAGIC &&
            sv->version == STORE_VERSION &&
@@ -75,13 +72,13 @@ static int plat_flash_write(uint32_t off, const void *src, uint32_t n);
 
 static uint32_t g_store_seq  = 0;
 static uint8_t  g_store_bank = 0;
-static nocturne_save_t g_store_buf; /* kept in RAM (required by fm1_flash.h FL_RAM_OK!) */
+static duskdawn_save_t g_store_buf; /* in RAM (required by fm1_flash.h FL_RAM_OK) */
 
-static int store_load(synth_t *sy, sequencer_t *sq, coach_t *co)
+static int store_load(synth_t *sy, sequencer_t *sq, tutor_t *tu, uint8_t *exp_out)
 {
     if (!plat_flash_ok()) return -1;
 
-    nocturne_save_t *b0 = &g_store_buf;
+    duskdawn_save_t *b0 = &g_store_buf;
     int v0 = 0, v1 = 0;
     uint32_t seq0 = 0, seq1 = 0;
 
@@ -107,22 +104,29 @@ static int store_load(synth_t *sy, sequencer_t *sq, coach_t *co)
     sq->cur_pat      = b0->cur_pat % PATTERN_COUNT;
     sq->scale_lock   = b0->scale_lock != 0u;
     sq->chord_assist = b0->chord_assist != 0u;
-    sq->swing        = b0->swing <= 35u ? b0->swing : 12u;
-    sy->delay_fb     = b0->delay_fb <= 127u ? b0->delay_fb : 68u;
+    sq->swing        = b0->swing <= 35u ? b0->swing : 10u;
+    sy->delay_fb     = b0->delay_fb <= 127u ? b0->delay_fb : 66u;
     sy->delay_div    = b0->delay_div % 3u;
-    sy->tape_drive   = b0->tape_drive <= 127u ? b0->tape_drive : 46u;
-    for (i = 0; i < COACH_LESSONS; i++) co->stars[i] = b0->coach_stars[i] <= 3u ? b0->coach_stars[i] : 0u;
-    for (i = 0; i < TRK_COUNT; i++)     sy->trk[i]   = b0->trk[i];
-    for (i = 0; i < PATTERN_COUNT; i++) sq->pat[i]   = b0->pat[i];
+    sy->tape_drive   = b0->tape_drive <= 127u ? b0->tape_drive : 44u;
+    if (exp_out) *exp_out = b0->experience ? EXP_ADVANCED : EXP_BEGINNER;
+    for (i = 0; i < TUTOR_LESSONS; i++) tu->stars[i] = b0->tutor_stars[i] <= 3u ? b0->tutor_stars[i] : 0u;
+    for (i = 0; i < TRK_COUNT; i++) {
+        sy->trk[i] = b0->trk[i];
+        sy->trk[i].preset %= PRESETS_PER_TRACK;
+    }
+    for (i = 0; i < PATTERN_COUNT; i++) {
+        sq->pat[i] = b0->pat[i];
+        sq->pat[i].scale %= SCALE_COUNT;
+    }
     seq_update_tempo(sq, sy);
     return 0;
 }
 
-static int store_save(const synth_t *sy, const sequencer_t *sq, const coach_t *co)
+static int store_save(const synth_t *sy, const sequencer_t *sq, const tutor_t *tu, uint8_t experience)
 {
     if (!plat_flash_ok()) return -1;
 
-    nocturne_save_t *sv = &g_store_buf;
+    duskdawn_save_t *sv = &g_store_buf;
     uint32_t i;
     for (i = 0; i < sizeof(*sv); i++) ((uint8_t *)sv)[i] = 0;
 
@@ -136,20 +140,19 @@ static int store_save(const synth_t *sy, const sequencer_t *sq, const coach_t *c
     sv->delay_fb     = sy->delay_fb;
     sv->delay_div    = sy->delay_div;
     sv->tape_drive   = sy->tape_drive;
-    for (i = 0; i < COACH_LESSONS; i++) sv->coach_stars[i] = co->stars[i];
+    sv->experience   = experience ? EXP_ADVANCED : EXP_BEGINNER;
+    for (i = 0; i < TUTOR_LESSONS; i++) sv->tutor_stars[i] = tu->stars[i];
     for (i = 0; i < TRK_COUNT; i++)     sv->trk[i] = sy->trk[i];
     for (i = 0; i < PATTERN_COUNT; i++) sv->pat[i] = sq->pat[i];
     sv->crc32 = store_compute_crc(sv);
 
-    /* Ping-pong to the alternate bank so the previous good save stays intact during erase */
     uint8_t  next_bank = g_store_bank ^ 1u;
     uint32_t dst_off   = next_bank ? STORE_BANK1_OFF : STORE_BANK0_OFF;
 
     if (plat_flash_erase4k(dst_off) != 0) return -2;
     if (plat_flash_write(dst_off, sv, (uint32_t)sizeof(*sv)) != 0) return -3;
 
-    /* Read back and verify CRC32 to be 100% certain the flash chip committed cleanly */
-    nocturne_save_t check;
+    duskdawn_save_t check;
     if (plat_flash_read(dst_off, &check, (uint32_t)sizeof(check)) != 0) return -4;
     if (!store_valid(&check) || check.seq_num != sv->seq_num) return -5;
 

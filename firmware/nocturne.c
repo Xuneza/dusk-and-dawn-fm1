@@ -1,14 +1,15 @@
 /* SPDX-License-Identifier: MPL-2.0
- * NOCTURNE-1: Darkpop Groovebox & Interactive Coach for the M-VAVE FM-1
- * Bare-metal single-compilation-unit entry point built on hugelton/felucca-bsp.
+ * Dusk & Dawn: Darkpop Groovebox & Music Theory Synth for the M-VAVE FM-1
+ * By Xuneza — built on hugelton/felucca-bsp (MPL-2.0).
  *
  * Hardware contracts fulfilled:
  *   - Supports BOTH 1 MiB NOR flash chips: Puya P25Q80 (0x856014) and UC25HQ80 (0xB36014)
  *   - Reports detected flash JEDEC ID in USB OTA handshake (cmd 0x11, bytes 24..26)
- *   - Unique Firmware Hub identity: FM-1_7390100 (USB port name: "FM-1 NOCTURNE")
+ *   - Unique Firmware Hub identity: FM-1_7390110 (USB port name: "FM-1 Dusk & Dawn")
  *   - Full OTA update entry (ota.c) so players can always switch to another firmware or V15/V16
  *   - Boot-loop rescue guard (.noinit) + OCT- held at power-on safe rescue + OCT-&OCT+ 3s UBOOT
  *   - Checked stereo Q23 ALNK0 audio DMA (fm1_audio_init_checked) @ 24 MHz / 544 (~44117.647 Hz)
+ *   - IRQ-safe voice locking (plat_audio_lock/unlock) eliminating stuck notes
  *   - Class-compliant 44.1 kHz USB Stereo Audio Capture (UAC1) + USB-MIDI In/Out
  *   - CPU.md erratum compliant (no inline 64-bit multiplies, no soft-double, no 64-bit div)
  */
@@ -16,17 +17,17 @@
 #include "nocturne_config.h"
 
 /* ---- felucca-bsp compile-time configuration ---- */
-#define FELUCCA_ID              NOCTURNE_ID
-#define FELUCCA_USB_PRODUCT     "FM-1 NOCTURNE"
+#define FELUCCA_ID               DUSKDAWN_ID
+#define FELUCCA_USB_PRODUCT      "FM-1 Dusk & Dawn"
 #define FELUCCA_USB_MANUFACTURER "Xuneza"
-#define FELUCCA_OTA             1
-#define FELUCCA_CDC             0
-#define FELUCCA_UAC             1
-#define FELUCCA_UAC_48K         0       /* 44.1 kHz native UAC1 stereo capture (no uac_fir.h needed) */
-#define HALF_FRAMES             NOCT_AUDIO_FRAMES
-#define RING_PUBLISH()          __asm__ volatile("" ::: "memory")
+#define FELUCCA_OTA              1
+#define FELUCCA_CDC              0
+#define FELUCCA_UAC              1
+#define FELUCCA_UAC_48K          0
+#define HALF_FRAMES              NOCT_AUDIO_FRAMES
+#define RING_PUBLISH()           __asm__ volatile("" ::: "memory")
 
-/* Strict flash write policy: ONLY OTA staging + NOCTURNE's dual-bank store may ever be erased/written */
+/* Strict flash write policy: ONLY OTA staging + Dusk & Dawn dual-bank store */
 #define FM1_FLASH_WRITE_REGIONS(X) \
     X(0x000E0000u, 0x000E5000u)    \
     X(0x000FC000u, 0x000FE000u)
@@ -61,7 +62,7 @@ extern uint32_t _rt_start[],   _rt_end[], _rt_load[];
 extern void isr_timer5(void);
 extern void isr_alnk0(void);
 
-/* Boot-loop rescue guard in .noinit (volatile per felucca-bsp#17!) */
+/* Boot-loop rescue guard in .noinit (volatile per felucca-bsp#17) */
 static volatile struct {
     uint32_t magic;
     uint32_t pending;
@@ -72,12 +73,11 @@ static volatile struct {
 static int32_t audio_dma[2u * NOCT_AUDIO_HALF_WORDS] __attribute__((aligned(4)));
 static volatile uint8_t audio_running = 0;
 
-/* Forward declaration for OTA screen progress callback */
 static void ota_draw_progress(uint32_t step, int32_t code);
 
 #include "ota.c"
 
-/* ---- ota.c platform hooks (M-UPGRADE / Firmware Hub update session) ---- */
+/* ---- ota.c platform hooks ---- */
 static uint32_t ota_now_ms(void) { return fm1_ms; }
 static void ota_idle(void)       { fm1_wdt_feed(); }
 static int  ota_in_area(uint32_t off, uint32_t n) { return FL_IN(off, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }
@@ -115,7 +115,7 @@ static void ota_commit(const uint8_t *parm)
     fm1_enter_update(parm);
 }
 
-/* ---- Include NOCTURNE-1 portable application modules ---- */
+/* ---- Include Dusk & Dawn portable application modules ---- */
 #include "app_core.h"
 
 static void ota_draw_progress(uint32_t step, int32_t code)
@@ -143,6 +143,9 @@ static void plat_midi_send(uint8_t status, uint8_t d1, uint8_t d2)
     uint32_t pkt = cin | ((uint32_t)status << 8) | ((uint32_t)d1 << 16) | ((uint32_t)d2 << 24);
     midi_out_event(pkt);
 }
+
+static void plat_audio_lock(void)   { fm1_irq_off(); }
+static void plat_audio_unlock(void) { fm1_irq_on(); }
 
 static void plat_audio_pause(int pause)
 {
@@ -188,7 +191,7 @@ static void plat_led_set(uint32_t id, uint8_t level)
     }
 }
 
-/* ---- Hardware Fault Handler (shows crash PC in red, reboots cleanly) ---- */
+/* ---- Hardware Fault Handler ---- */
 static void fm1_fault(const fm1_crash_t *c)
 {
     (void)c;
@@ -198,8 +201,6 @@ static void fm1_fault(const fm1_crash_t *c)
 }
 
 /* ---- Interrupt Service Routines ---- */
-
-/* TIMER5 ISR @ 10 kHz: key/LED scan every 100 us, monotonic ms, USB poll @ 2 kHz */
 void fm1_timer5_irq(void)
 {
     static uint32_t sub, last, acc;
@@ -218,7 +219,6 @@ void fm1_timer5_irq(void)
     }
 }
 
-/* ALNK0 Audio DMA ISR @ ~172.3 Hz (256 stereo frames every 5.803 ms) */
 void fm1_alnk0_irq(void)
 {
     uint8_t p = fm1_audio_pending();
@@ -233,16 +233,16 @@ void fm1_alnk0_irq(void)
     }
 }
 
-/* ---- USB Rescue Mode (entered if OCT- held at boot) ---- */
+/* ---- Safe USB Rescue Mode (hold OCT- at power-on) ---- */
 static void run_rescue_mode(void)
 {
     ui_clear(COL_BG);
     ui_box(12, 48, 216, 144, COL_PANEL, COL_AMBER);
-    ui_text(30, 66, "NOCTURNE-1 RESCUE", COL_AMBER, 1);
+    ui_text(22, 66, "DUSK & DAWN RESCUE", COL_AMBER, 1);
     ui_text(30, 88, "USB-MIDI OTA READY", COL_CYAN, 1);
-    ui_text(30, 108, "INSTALL ANY FIRMWARE", COL_TEXT, 1);
-    ui_text(30, 124, "FROM FIRMWARE HUB", COL_TEXT, 1);
-    ui_text(30, 152, "ID: " NOCTURNE_ID, COL_DIM, 1);
+    ui_text(26, 108, "INSTALL ANY FIRMWARE", COL_TEXT, 1);
+    ui_text(26, 124, "FROM FIRMWARE HUB", COL_TEXT, 1);
+    ui_text(30, 152, "ID: " DUSKDAWN_ID, COL_DIM, 1);
     (void)fm1_lcd_blit(0, 0, UI_W, UI_H, ui_fb, UI_W * UI_H);
 
     for (;;) {
@@ -268,25 +268,21 @@ static void app_main(void)
     uint32_t boots_ok = 0, last_draw = 0, last_adc = 0, uboot_hold_start = 0;
     int32_t  master_adc = 800;
 
-    /* 1. Detect Flash Chip (supports BOTH old Puya 0x856014 AND newer UC25HQ80 0xB36014!) */
     g_flash_jedec = fl_jedec();
     g_flash_ok    = FL_JEDEC_OK(g_flash_jedec) ? 1u : 0u;
     if (g_flash_ok) {
-        ota_boot_cleanup(); /* clear any leftover staging record from completed update */
+        ota_boot_cleanup();
     }
 
-    /* 2. Init display, input matrix, ADC, USB */
     fm1_lcd_init();
     fm1_input_init();
     fm1_adc_init();
     usb_start();
 
-    /* Quick initial scan to check if user holds OCT- at power-on for Safe Rescue */
     fm1_input_scan();
     fm1_input_scan();
     int rescue_boot = (fm1_in.buttons & (1u << BTN_OCT_DOWN)) != 0u;
 
-    /* 3. Init checked stereo audio DMA BEFORE enabling global IRQs (per BOARD_IO.md) */
     int audio_rc = FM1_AUDIO_OK;
     if (!rescue_boot) {
         app_init(g_flash_jedec, g_flash_ok);
@@ -298,12 +294,10 @@ static void app_main(void)
         }
     }
 
-    /* 4. Start 10 kHz TIMER5 scan + lock top RAM vector region + enable IRQs */
     fm1_timer5_start(isr_timer5, 4);
     fm1_guard_lock_top();
     fm1_irq_enable_all();
 
-    /* Protect PA backlight write against TIMER5 ISR as required by BOARD_IO.md */
     fm1_irq_off();
     fm1_lcd_backlight(1);
     fm1_irq_on();
@@ -314,7 +308,7 @@ static void app_main(void)
         run_rescue_mode();
     }
 
-    /* Power-on LED welcome sweep */
+    g_ui.splash_start_ms = fm1_ms;
     fm1_led_anim_start(1);
 
     for (;;) {
@@ -323,14 +317,12 @@ static void app_main(void)
         usb_retry(now);
         g_ui.usb_connected = usb.config ? 1u : 0u;
 
-        /* Mark boot healthy after 2 seconds so watchdog boot-loop counter clears */
         if (!boots_ok && now > 2000u) {
             boots_ok = 1;
             boot_guard.pending = 0;
             boot_guard.failed  = 0;
         }
 
-        /* Handle soft UBOOT SysEx command or OCT- + OCT+ held 3s */
         if (usb.uboot_req) {
             fm1_irq_off();
             if (audio_running) { fm1_audio_stop(); audio_running = 0; }
@@ -354,23 +346,22 @@ static void app_main(void)
             uboot_hold_start = 0;
         }
 
-        /* Service Firmware Hub / M-UPGRADE USB-MIDI handshake & OTA updates */
         ota_service();
         if (usb.ota_req) {
             usb.ota_req = 0;
             if (g_flash_ok) {
                 plat_audio_pause(1);
                 ota_session();
-                /* Only reaches here if OTA was cancelled or failed: resume synth! */
                 plat_audio_pause(0);
             }
         }
 
-        /* Drain incoming USB-MIDI queue */
         if (midi_in_overflow) {
             mi_r = mi_w;
             midi_in_overflow = 0;
+            plat_audio_lock();
             synth_all_notes_off(&g_synth);
+            plat_audio_unlock();
         }
         while (mi_r != mi_w) {
             uint32_t pkt = midi_in_q[mi_r % MQ];
@@ -381,14 +372,12 @@ static void app_main(void)
             app_on_midi_in(st, d1, d2);
         }
 
-        /* Poll MASTER volume pot every 25 ms */
         if (now - last_adc >= 25u) {
             last_adc = now;
             int32_t v = fm1_adc_read(FM1_ADC_MASTER);
             if (v >= 0) master_adc = v;
         }
 
-        /* Read debounced panel inputs */
         uint32_t released = 0;
         uint32_t pressed  = fm1_input_edges(&released);
         int32_t  enc[ENC_COUNT];
@@ -397,30 +386,26 @@ static void app_main(void)
 
         app_handle_input(pressed, fm1_in.buttons, fm1_in.notes, enc, master_adc, now);
 
-        /* Drive physical 41-LED matrix once power-on sweep finishes */
         if (!fm1_led_anim_on()) {
-            app_update_leds();
+            app_update_leds(now);
         }
 
-        /* Refresh 240x240 IPS display at ~30 FPS (every 33 ms) */
         if (now - last_draw >= 33u) {
             last_draw = now;
-            ui_render_frame(&g_synth, &g_seq, &g_coach, &g_ui, now);
+            ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, now);
             (void)fm1_lcd_blit(0, 0, UI_W, UI_H, ui_fb, UI_W * UI_H);
         }
     }
 }
 
-/* ---- C Startup Entry (called from chip/crt0.S with IRQs off) ---- */
 void fm1_cstart(void)
 {
     uint32_t *s, *d;
     fm1_time_init();
-    fm1_wdt_arm(0x0D); /* ~8 s hardware watchdog */
+    fm1_wdt_arm(0x0D);
 
-    /* Double-failed-boot guard (volatile .noinit, per felucca-bsp#17) */
-    if (boot_guard.magic != 0x4E435431u || boot_guard.pending > 1u || boot_guard.failed > 1u) {
-        boot_guard.magic   = 0x4E435431u;
+    if (boot_guard.magic != 0x444E4432u || boot_guard.pending > 1u || boot_guard.failed > 1u) {
+        boot_guard.magic   = 0x444E4432u;
         boot_guard.pending = 0;
         boot_guard.failed  = 0;
     }
@@ -434,14 +419,11 @@ void fm1_cstart(void)
 
     fm1_irq_init();
 
-    /* Zero .bss and .pool SRAM */
     for (d = _bss_start;  d < _bss_end;  d++) *d = 0;
     for (d = _pool_start; d < _pool_end; d++) *d = 0;
-    /* Copy initialized .data and RAM-resident flash driver (.ram_text) from XIP */
     for (s = _data_load, d = _data_start; d < _data_end; s++, d++) *d = *s;
     for (s = _rt_load,   d = _rt_start;   d < _rt_end;   s++, d++) *d = *s;
 
-    /* Arm hardware stack, guard-band, bus-error, and PC-fetch limits */
     fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
 
     app_main();

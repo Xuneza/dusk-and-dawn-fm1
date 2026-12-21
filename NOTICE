@@ -1,6 +1,6 @@
-NOCTURNE-1 — Third-Party Licenses and Attribution
+Dusk & Dawn — Third-Party Licenses and Attribution
 
-1. NOCTURNE-1 Application Code (firmware/, host/, tools/, tests/)
+1. Dusk & Dawn Application Code (firmware/, host/, tools/, tests/)
    Copyright (C) 2026 Xuneza.
    Licensed under the Mozilla Public License 2.0 (LICENSE).
    All sounds are generated via real-time procedural DSP; no external audio

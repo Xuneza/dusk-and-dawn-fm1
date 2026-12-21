@@ -1,18 +1,20 @@
 /* SPDX-License-Identifier: MPL-2.0
- * NOCTURNE-1: Darkpop Groovebox & Interactive Coach for the M-VAVE FM-1
+ * Dusk & Dawn: Darkpop Groovebox & Music Theory Synth for the M-VAVE FM-1
+ * By Xuneza — built on hugelton/felucca-bsp.
+ *
  * Hardware identities, flash chip contracts, panel control indices, and memory macros.
  */
 #pragma once
 #include <stdint.h>
 
 /* ---- Firmware Identity (The Firmware Hub unique FM-1_ ID) ---- */
-#ifndef NOCTURNE_ID
-#define NOCTURNE_ID "FM-1_7390100"
+#ifndef DUSKDAWN_ID
+#define DUSKDAWN_ID "FM-1_7390110"
 #endif
-#ifndef NOCTURNE_VER
-#define NOCTURNE_VER "1.0.0"
+#ifndef DUSKDAWN_VER
+#define DUSKDAWN_VER "1.1.0"
 #endif
-#define NOCTURNE_NAME "NOCTURNE-1"
+#define DUSKDAWN_NAME "Dusk & Dawn"
 
 /* ---- Flash Chip Compatibility (Old Puya P25Q80 + Autumn 2026+ UC25HQ80) ----
  * Both chips are 1 MiB (0x100000 bytes) with identical SPI NOR command sets.
@@ -36,7 +38,9 @@
 #define NOCT_NOINLINE __attribute__((noinline))
 #endif
 
-/* ---- M-VAVE FM-1 Panel Hardware Mapping (verified against felucca-bsp boards/fm1/fm1_input.h) ---- */
+/* ---- M-VAVE FM-1 Panel Hardware Mapping (verified against felucca-bsp boards/fm1/fm1_input.h) ----
+ * Printed Buttons: OCT-, OCT+, FX, SEL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC
+ * Printed Knobs  : SELECT, ALGORITHM, KNOB 1..4, PRESETS, MASTER (pot) */
 enum {
     BTN_OCT_DOWN = 0,
     BTN_OCT_UP   = 1,
@@ -70,7 +74,7 @@ enum {
 #define KEY_MIDI_BASE    53   /* F3 */
 #define KEY_LED(k)       (14u + (uint32_t)(k))
 
-/* The 16 white keys of the FM-1 keyboard (F3..G5) map 1-to-1 to Steps 1..16 in SEQ mode! */
+/* The 16 white keys of the FM-1 keyboard (F3..G5) map 1-to-1 to Steps 1..16 in SEQ mode */
 static const uint8_t WHITE_KEY_IDX[16] = {
     0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26
 };
@@ -87,7 +91,7 @@ static const int8_t KEY_TO_STEP[27] = {
 /* First 4 black keys (F#3, G#3, A#3, C#4) act as Drum Lane selectors in SEQ mode */
 static const uint8_t BLACK_KEY_LANE[4] = { 1, 3, 5, 8 };
 
-/* ---- Application Tracks & Modes ---- */
+/* ---- Application Tracks, Experience Levels & Modes ---- */
 enum {
     TRK_DRUM  = 0,
     TRK_BASS  = 1,
@@ -97,9 +101,27 @@ enum {
 };
 
 enum {
-    MODE_JAM   = 0,  /* Playable darkpop keyboard + scale LEDs + chord assist + live rec */
-    MODE_SEQ   = 1,  /* 16-step sequencer mapped to the 16 white keys */
-    MODE_COACH = 2,  /* 6-lesson interactive groovebox/music teacher */
-    MODE_MIX   = 3,  /* Track mixer, mutes, stereo dark delay & tape drive */
-    MODE_COUNT = 4
+    EXP_BEGINNER = 0, /* Patch-type + music-theory LED key guidance (never locks keys!) */
+    EXP_ADVANCED = 1  /* Clean full-control workflow with scale-swap LED highlights */
+};
+
+enum {
+    MODE_SPLASH  = 0, /* Animated Dusk & Dawn sunrise-to-twilight boot screen */
+    MODE_WELCOME = 1, /* Beginner vs Advanced selector at boot */
+    MODE_JAM     = 2, /* Playable keyboard + patch-aware LED guide + scope */
+    MODE_SEQ     = 3, /* 16-step sequencer mapped to the 16 white keys */
+    MODE_TUTOR   = 4, /* Basic 3-step Sequencer & Darkpop Tutorial + Beginner/Adv toggle */
+    MODE_MIX     = 5, /* Track mixer, mutes, stereo dark delay & tape drive */
+    MODE_COUNT   = 6
+};
+
+/* Patch musical role categories (drives Beginner music-theory LED guidance!) */
+enum {
+    CAT_DRUM  = 0,
+    CAT_SUB   = 1,
+    CAT_BASS  = 2,
+    CAT_PAD   = 3,
+    CAT_SYNTH = 4,
+    CAT_PLUCK = 5,
+    CAT_LEAD  = 6
 };

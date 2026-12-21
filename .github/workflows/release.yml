@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 # Automated reproducible FM-1 .fwsc build & GitHub Release workflow.
-# Tag a release (e.g. git tag v1.0.0 && git push origin v1.0.0) to build, test,
-# and attach nocturne-<version>.fwsc, SHA256SUMS, and Apache-2.0 license notice.
-name: Build and Release NOCTURNE-1
+# Tag a release (e.g. git tag v1.1.0 && git push origin v1.1.0) to build, test,
+# and attach dusk-and-dawn-<version>.fwsc, SHA256SUMS, and Apache-2.0 license notice.
+name: Build and Release Dusk & Dawn
 
 on:
   push:
@@ -43,7 +43,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=1.0.0-dev" >> "$GITHUB_OUTPUT"
+            echo "version=1.1.0-dev" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Run host tests, UI capture, firmware build & Firmware Hub checks
@@ -56,15 +56,15 @@ jobs:
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
-            build/nocturne-${{ steps.ver.outputs.version }}.fwsc
+            build/dusk-and-dawn-${{ steps.ver.outputs.version }}.fwsc
             build/nocturne.bin
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: nocturne-${{ steps.ver.outputs.version }}
+          name: dusk-and-dawn-${{ steps.ver.outputs.version }}
           path: |
-            build/nocturne-${{ steps.ver.outputs.version }}.fwsc
+            build/dusk-and-dawn-${{ steps.ver.outputs.version }}.fwsc
             build/nocturne.bin
             build/SHA256SUMS
             LICENSES/Apache-2.0.txt
@@ -75,7 +75,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/nocturne-${{ steps.ver.outputs.version }}.fwsc
+            build/dusk-and-dawn-${{ steps.ver.outputs.version }}.fwsc
             build/SHA256SUMS
             LICENSES/Apache-2.0.txt
             NOTICE

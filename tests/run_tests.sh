@@ -45,10 +45,10 @@ def rgb565_to_png(src: Path, dst: Path):
     im.save(dst, optimize=True)
     print(f"[OK] rendered {dst} ({dst.stat().st_size} B)")
 
-for name in ("jam", "seq", "coach", "mix"):
+for name in ("splash", "welcome", "jam", "seq", "tutor", "mix"):
     rgb565_to_png(Path(f"build/screen_{name}.rgb565"), Path(f"build/screen_{name}.png"))
 
-# Use the live JAM screen capture (240x240 PNG) as The Firmware Hub card image!
+# Use the live Dusk & Dawn JAM screen capture (240x240 PNG) as The Firmware Hub card image!
 rgb565_to_png(Path("build/screen_jam.rgb565"), Path("docs/card.png"))
 PY
 

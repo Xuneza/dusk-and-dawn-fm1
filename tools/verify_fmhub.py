@@ -86,7 +86,7 @@ def main():
         fail(f"found sample files without fmhub.json 'sounds' declaration: {bad_samples}")
 
     # 4. Validate built .fwsc package (identity, update loader, both flash chips in app.bin)
-    fwscs = sorted((ROOT / "build").glob("nocturne-*.fwsc"))
+    fwscs = sorted((ROOT / "build").glob("dusk-and-dawn-*.fwsc"))
     if not fwscs:
         fail("no built .fwsc package found in build/")
     fwsc = fwscs[-1]

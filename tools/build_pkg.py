@@ -29,8 +29,8 @@ APP_XIP = 0x02000120
 APP_SLOT = 0x8DFBC
 LOADER_LOAD = 0x01C0A800
 LOADER_NAME = b"usb_hid_ota.bin"
-DEFAULT_PRODUCT = "FM-1_7390100"
-DEFAULT_VERSION = "1.0.0"
+DEFAULT_PRODUCT = "FM-1_7390110"
+DEFAULT_VERSION = "1.1.0"
 
 CFLAGS = [
     "-Os",
@@ -136,7 +136,7 @@ def build_app(tc: Path, product: str, version: str) -> Path:
     objdump = str(tc / "common/bin/objdump")
 
     inc = [f"-I{BSP / 'chip'}", f"-I{BSP / 'boards/fm1'}", f"-I{FW}"]
-    defs = [f'-DNOCTURNE_ID="{product}"', f'-DNOCTURNE_VER="{version}"']
+    defs = [f'-DDUSKDAWN_ID="{product}"', f'-DDUSKDAWN_VER="{version}"']
 
     run([*cc, "-c", str(BSP / "chip/crt0.S"), "-o", str(OUT / "crt0.o")])
     run([*cc, "-c", str(BSP / "chip/fm1_vec.S"), "-o", str(OUT / "vec.o")])
@@ -235,7 +235,7 @@ def main():
     ota_bin = build_loader(tc)
     app_bin = build_app(tc, args.product, args.version)
 
-    fwsc = OUT / f"nocturne-{args.version}.fwsc"
+    fwsc = OUT / f"dusk-and-dawn-{args.version}.fwsc"
     run([sys.executable, str(BSP / "tools/fm1pkg.py"),
          str(app_bin), str(ota_bin), str(fwsc),
          "--product", args.product, "--sdk", str(sdk)])

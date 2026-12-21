@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Assemble a self-contained portable Flash Kit (build/nocturne-flash-kit/) and ZIP archive
-so Xuneza can test-flash NOCTURNE-1 onto a real M-VAVE FM-1 in either of two ways:
+"""Assemble a self-contained portable Flash Kit (build/dusk-and-dawn-flash-kit/) and ZIP archive
+so Xuneza can test-flash Dusk & Dawn onto a real M-VAVE FM-1 in either of two ways:
   1. Browser Web-MIDI Installer (Chrome/Edge): run start_web_installer.py -> opens http://localhost:8765/
-  2. Command-Line USB-MIDI Installer: python3 fm1_install.py nocturne-1.0.0.fwsc
+  2. Command-Line USB-MIDI Installer: python3 fm1_install.py install/dusk-and-dawn-1.1.0.fwsc
 """
 import shutil
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / "build" / "nocturne-flash-kit"
-ZIP_OUT = ROOT / "build" / "nocturne-1.0.0-flash-kit.zip"
+VERSION = "1.1.0"
+FWSC_NAME = f"dusk-and-dawn-{VERSION}.fwsc"
+KIT = ROOT / "build" / "dusk-and-dawn-flash-kit"
+ZIP_OUT = ROOT / "build" / f"dusk-and-dawn-{VERSION}-flash-kit.zip"
 
 START_SERVER_PY = '''#!/usr/bin/env python3
-"""Launch local HTTPS-exempt localhost server for the NOCTURNE-1 Web-MIDI FM-1 Installer."""
+"""Launch local HTTPS-exempt localhost server for the Dusk & Dawn Web-MIDI FM-1 Installer."""
 import http.server
 import os
 import socketserver
@@ -33,7 +35,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 with socketserver.TCPServer(("127.0.0.1", PORT), QuietHandler) as httpd:
     url = f"http://localhost:{PORT}/"
-    print(f"NOCTURNE-1 Web-MIDI Flasher running at: {url}")
+    print(f"Dusk & Dawn Web-MIDI Flasher running at: {url}")
     print("Open that URL in Chrome or Edge (Web-MIDI requires Chrome/Edge). Press Ctrl+C to stop.")
     threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:
@@ -42,11 +44,11 @@ with socketserver.TCPServer(("127.0.0.1", PORT), QuietHandler) as httpd:
         print("\\nStopped.")
 '''
 
-INSTRUCTIONS_TXT = '''NOCTURNE-1 (by Xuneza) — M-VAVE FM-1 Flash Kit
-==============================================
+INSTRUCTIONS_TXT = f'''Dusk & Dawn (by Xuneza) — M-VAVE FM-1 Flash Kit
+================================================
 
-Package: nocturne-1.0.0.fwsc
-Identity: FM-1_7390100
+Package: {FWSC_NAME}
+Identity: FM-1_7390110
 Flash Chips Supported: Puya P25Q80 (0x856014) AND UC25HQ80 (0xB36014)
 
 Before you flash:
@@ -60,7 +62,7 @@ OPTION A — Browser Web-MIDI Installer (Recommended, Zero Dependencies)
        python3 start_web_installer.py
 2. Open http://localhost:8765/ in Google Chrome or Microsoft Edge.
 3. Click "Connect FM-1" and allow MIDI SysEx permission when prompted.
-4. Click "Install to FM-1" and wait for verification ("Installed & verified: FM-1_7390100").
+4. Click "Install to FM-1" and wait for verification ("Installed & verified: FM-1_7390110").
 
 OPTION B — Command-Line Python Installer (macOS / Linux / Windows)
 ------------------------------------------------------------------
@@ -68,12 +70,12 @@ OPTION B — Command-Line Python Installer (macOS / Linux / Windows)
        pip3 install mido python-rtmidi
 2. Check connection:
        python3 fm1_install.py --info
-3. Flash NOCTURNE-1:
-       python3 fm1_install.py install/nocturne-1.0.0.fwsc
+3. Flash Dusk & Dawn:
+       python3 fm1_install.py install/{FWSC_NAME}
 
 How to return to Stock V15/V16 or another firmware
 --------------------------------------------------
-- While NOCTURNE-1 is running, open The Firmware Hub or this Web-MIDI Installer,
+- While Dusk & Dawn is running, open The Firmware Hub or this Web-MIDI Installer,
   choose M-VAVE's official FM-1.fwsc (or any other firmware), and click Install.
 - Emergency Rescue: hold OCT- while switching the FM-1 ON to boot straight into
   Safe USB-MIDI Rescue mode.
@@ -81,9 +83,9 @@ How to return to Stock V15/V16 or another firmware
 
 
 def main():
-    fwsc = ROOT / "build" / "nocturne-1.0.0.fwsc"
+    fwsc = ROOT / "build" / FWSC_NAME
     if not fwsc.exists():
-        raise SystemExit("Run tools/build.sh first so build/nocturne-1.0.0.fwsc exists.")
+        raise SystemExit(f"Run tools/build.sh first so build/{FWSC_NAME} exists.")
 
     if KIT.exists():
         shutil.rmtree(KIT)
@@ -91,7 +93,7 @@ def main():
 
     shutil.copy2(ROOT / "web/install/index.html", KIT / "install/index.html")
     shutil.copy2(ROOT / "docs/card.png", KIT / "install/card.png")
-    shutil.copy2(fwsc, KIT / "install/nocturne-1.0.0.fwsc")
+    shutil.copy2(fwsc, KIT / "install" / FWSC_NAME)
     shutil.copy2(ROOT / "bsp/tools/fm1_install.py", KIT / "fm1_install.py")
     shutil.copy2(ROOT / "LICENSE", KIT / "LICENSE")
     shutil.copy2(ROOT / "NOTICE", KIT / "NOTICE")

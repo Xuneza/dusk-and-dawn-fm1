@@ -40,13 +40,13 @@ jobs:
           ln -sfn "$(basename "$TC")" "$HOME/.jieli/toolchain"
           sh bsp/tools/get_sdk.sh "$HOME/.jieli/ac79-sdk"
 
-      - name: Build NOCTURNE-1 .fwsc & stage Pages site
+      - name: Build Dusk & Dawn .fwsc & stage Pages site
         run: |
           sh tools/build.sh
           mkdir -p build/pages
           cp web/install/index.html build/pages/index.html
           cp docs/card.png build/pages/card.png
-          cp build/nocturne-1.0.0.fwsc build/pages/nocturne-1.0.0.fwsc
+          cp build/dusk-and-dawn-1.1.0.fwsc build/pages/dusk-and-dawn-1.1.0.fwsc
           cp build/SHA256SUMS build/pages/SHA256SUMS
 
       - name: Setup Pages
