@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MPL-2.0
+     NOCTURNE-1 Web-MIDI Installer for the M-VAVE FM-1 (by Xuneza)
+     Implements the exact M-UPGRADE / felucca-bsp Step 1 + Step 2 (Fast & Classic)
+     USB-MIDI SysEx OTA protocol. Works in Chrome and Edge over HTTPS or localhost. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOCTURNE-1 · M-VAVE FM-1 Web Installer</title>
+<style>
+  :root {
+    --bg: #090612;
+    --panel: #161028;
+    --panel2: #22183e;
+    --border: #3d2c6b;
+    --text: #f2eeff;
+    --dim: #9b8ec2;
+    --magenta: #d946ef;
+    --cyan: #22d3ee;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --rose: #f43f5e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(circle at top, #1f113d 0%, var(--bg) 55%);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 28px 16px 48px;
+  }
+  .wrap { width: 100%; max-width: 720px; }
+  .hero {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .hero img {
+    width: 108px;
+    height: 108px;
+    border-radius: 10px;
+    border: 1px solid var(--magenta);
+    image-rendering: pixelated;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  h1 { margin: 0 0 6px; font-size: 1.55rem; letter-spacing: 0.04em; color: var(--magenta); }
+  .sub { margin: 0; color: var(--dim); font-size: 0.92rem; line-height: 1.45; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .badge {
+    font-size: 0.74rem;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--cyan);
+    font-weight: 600;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 0.95rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--dim);
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 18px;
+    font-weight: 700;
+    font-size: 0.92rem;
+    transition: transform 0.08s ease, opacity 0.15s ease;
+  }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: linear-gradient(135deg, var(--magenta), #9333ea); color: #fff; }
+  .btn-cyan { background: var(--cyan); color: #090612; }
+  .btn-ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+  select, input[type="file"] {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 0.88rem;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .kv {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .kv .k { font-size: 0.72rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .kv .v { font-size: 0.96rem; font-weight: 700; margin-top: 3px; word-break: break-all; }
+  .ok { color: var(--green); }
+  .warn { color: var(--amber); }
+  .err { color: var(--rose); }
+  .bar-wrap {
+    width: 100%;
+    height: 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 12px 0 8px;
+  }
+  .bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--magenta), var(--cyan));
+    transition: width 0.15s linear;
+  }
+  .status-line { font-weight: 600; font-size: 0.92rem; min-height: 1.4em; }
+  pre.log {
+    margin: 10px 0 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    max-height: 210px;
+    overflow: auto;
+    color: #cfc6eb;
+    white-space: pre-wrap;
+  }
+  .notice {
+    border-left: 3px solid var(--amber);
+    background: rgba(251, 191, 36, 0.08);
+    padding: 10px 14px;
+    border-radius: 0 10px 10px 0;
+    font-size: 0.85rem;
+    color: #f4e6b8;
+    line-height: 1.45;
+    margin-bottom: 14px;
+  }
+  label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; color: var(--dim); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <img src="card.png" alt="NOCTURNE-1 240x240 screen" onerror="this.style.display='none'">
+    <div>
+      <h1>NOCTURNE-1 Flasher</h1>
+      <p class="sub">Darkpop 4-track groovebox, 16-step sequencer &amp; interactive 6-lesson coach for the M-VAVE FM-1, by <strong>Xuneza</strong>.</p>
+      <div class="badges">
+        <span class="badge">ID: FM-1_7390100</span>
+        <span class="badge">Puya P25Q80 (0x856014)</span>
+        <span class="badge">UC25HQ80 (0xB36014)</span>
+        <span class="badge">Web-MIDI OTA</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="notice">
+    <strong>Before flashing:</strong> Use <strong>Chrome or Edge</strong> with a direct USB data cable. Back up any projects/presets from your current firmware first. <strong>Do not unplug the FM-1 while writing.</strong> You can also load official M-VAVE <code>FM-1.fwsc</code> (V15/V16) below at any time to return to stock.
+  </div>
+
+  <div class="card">
+    <h2>1. Connect Your M-VAVE FM-1</h2>
+    <div class="row">
+      <button id="btnConnect" class="btn-cyan">Connect FM-1</button>
+      <select id="portSelect" disabled><option>No FM-1 MIDI port yet</option></select>
+      <button id="btnProbe" class="btn-ghost" disabled>Re-check Identity</button>
+    </div>
+    <div class="grid">
+      <div class="kv"><div class="k">Running Firmware</div><div id="devId" class="v">—</div></div>
+      <div class="kv"><div class="k">Mode</div><div id="devMode" class="v">—</div></div>
+      <div class="kv"><div class="k">Detected Flash Chip</div><div id="devFlash" class="v">—</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Select Package (.fwsc)</h2>
+    <div class="row">
+      <button id="btnLoadDefault" class="btn-ghost">Use Bundled NOCTURNE-1</button>
+      <input id="fileInput" type="file" accept=".fwsc">
+      <label class="chk"><input id="chkClassic" type="checkbox"> Force Classic 512 B Mode</label>
+    </div>
+    <div class="grid">
+      <div class="kv"><div class="k">Package File</div><div id="pkgName" class="v">Loading…</div></div>
+      <div class="kv"><div class="k">Package Identity</div><div id="pkgId" class="v">—</div></div>
+      <div class="kv"><div class="k">Size &amp; Loader</div><div id="pkgInfo" class="v">—</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. Flash Firmware</h2>
+    <div class="row">
+      <button id="btnInstall" class="btn-primary" disabled>Install to FM-1</button>
+      <span id="statusText" class="status-line">Connect your FM-1 to begin.</span>
+    </div>
+    <div class="bar-wrap"><div id="progBar" class="bar"></div></div>
+    <pre id="log" class="log"></pre>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* =========================================================================
+   * Wire Protocol Constants (1:1 port of felucca-bsp/tools/fm1_install.py)
+   * ========================================================================= */
+  const HS_QUERY     = new Uint8Array([0xF0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7F, 0xF7]);
+  const HS_FULL      = new Uint8Array([0xF0, 0x00, 0x32, 0x45, 0x08, 0x00, 0x00, 0x40, 0x00, 0x7E, 0x01, 0xF7]);
+  const UPGRADE      = new Uint8Array([0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7]);
+  const FINISH_CHECK = 0xE0000000;
+  const FINISH_WRITE = 0xF0000000;
+  const TABLE        = 0xD0000000;
+  const TABLE_END    = 0xE0000000;
+  const FAST_CMD     = 0x31;
+  const CHECK_CMD    = 0x32;
+  const FAST_CHUNK   = 4096;
+  const MAXDATA      = 512;
+  const BLOCKS       = 20, BLK = 0x30, KEEP = 0x2F;
+  const PORT_RE      = /fm-?1|felucca|nocturne|ota|composite|sinco|usb-midi/i;
+
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+  function pack7(data) {
+    const out = [];
+    let acc = 0, nb = 0;
+    for (let i = 0; i < data.length; i++) {
+      acc |= (data[i] & 0xFF) << nb;
+      nb += 8;
+      while (nb >= 7) {
+        out.push(acc & 0x7F);
+        acc >>>= 7;
+        nb -= 7;
+      }
+    }
+    if (nb > 0) out.push(acc & 0x7F);
+    return new Uint8Array(out);
+  }
+
+  function unpack7(data) {
+    const out = [];
+    let acc = 0, nb = 0;
+    for (let i = 0; i < data.length; i++) {
+      acc |= (data[i] & 0x7F) << nb;
+      nb += 7;
+      while (nb >= 8) {
+        out.push(acc & 0xFF);
+        acc >>>= 8;
+        nb -= 8;
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  function buildFrame(cmd, body) {
+    const n = body.length;
+    const u = new Uint8Array(7 + n);
+    u[0] = 0x00; u[1] = 0x59; u[2] = cmd & 0xFF;
+    u[3] = n & 0xFF; u[4] = (n >>> 8) & 0xFF; u[5] = (n >>> 16) & 0xFF;
+    let sum = 0;
+    for (let i = 0; i < n; i++) { u[6 + i] = body[i]; sum += body[i]; }
+    u[6 + n] = (~sum) & 0xFF;
+    const p = pack7(u);
+    const wire = new Uint8Array(p.length + 2);
+    wire[0] = 0xF0; wire.set(p, 1); wire[wire.length - 1] = 0xF7;
+    return wire;
+  }
+
+  function buildResponse(addr, data, fl = 0) {
+    const n = data.length;
+    const body = new Uint8Array(8 + n);
+    body[0] = fl & 0xFF;
+    body[1] = addr & 0xFF;
+    body[2] = (addr >>> 8) & 0xFF;
+    body[3] = (addr >>> 16) & 0xFF;
+    body[4] = (addr >>> 24) & 0xFF;
+    body[5] = n & 0xFF;
+    body[6] = (n >>> 8) & 0xFF;
+    body[7] = (n >>> 16) & 0xFF;
+    body.set(data, 8);
+    return buildFrame(0x30, body);
+  }
+
+  const FAST_HELLO = buildFrame(FAST_CMD, new Uint8Array([1, FAST_CHUNK & 0xFF, FAST_CHUNK >>> 8]));
+
+  function parseFrame(pkt) {
+    if (!pkt || pkt.length < 2 || pkt[0] !== 0xF0 || pkt[pkt.length - 1] !== 0xF7) return null;
+    const u = unpack7(pkt.subarray(1, pkt.length - 1));
+    if (u.length < 7 || u[0] !== 0x00 || u[1] !== 0x59) return null;
+    const n = u[3] | (u[4] << 8) | (u[5] << 16);
+    if (u.length !== 7 + n) return null;
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += u[6 + i];
+    if (((~sum) & 0xFF) !== u[6 + n]) return null;
+    return { cmd: u[2], body: u.subarray(6, 6 + n) };
+  }
+
+  function parseRequest(pkt) {
+    const f = parseFrame(pkt);
+    if (!f || f.cmd !== 0x30 || f.body.length !== 8) return null;
+    const b = f.body;
+    const fl = b[0];
+    const addr = ((b[1]) | (b[2] << 8) | (b[3] << 16) | (b[4] << 24)) >>> 0;
+    const len = b[5] | (b[6] << 8) | (b[7] << 16);
+    return { fl, addr, len };
+  }
+
+  function parseIdentity(pkt) {
+    const f = parseFrame(pkt);
+    if (!f || f.cmd !== 0x11 || f.body.length !== 27) return null;
+    const b = f.body;
+    let end = 0;
+    while (end < 27 && b[end] !== 0) end++;
+    let txt = "";
+    for (let i = 0; i < end; i++) txt += String.fromCharCode(b[i]);
+    const m = /^([^_]+)_(\d+)$/.exec(txt);
+    if (!m) return null;
+    const jedec = ((b[24] << 16) | (b[25] << 8) | b[26]) >>> 0;
+    return {
+      text: txt,
+      model: m[1],
+      version: parseInt(m[2], 10),
+      loader: m[1].toLowerCase().startsWith("ota-"),
+      jedec
+    };
+  }
+
+  /* CRC16-XMODEM (poly 0x1021, init 0) & IEEE CRC32 for Fast Install sector table */
+  const CRC32_TAB = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let b = 0; b < 8; b++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    CRC32_TAB[i] = c >>> 0;
+  }
+  function crc32(buf) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < buf.length; i++) c = CRC32_TAB[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function crc16(buf) {
+    let c = 0;
+    for (let i = 0; i < buf.length; i++) {
+      c ^= buf[i] << 8;
+      for (let b = 0; b < 8; b++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) : (c << 1);
+      c &= 0xFFFF;
+    }
+    return c;
+  }
+  function sectorTable(image, off, count) {
+    const out = new Uint8Array(count * 6);
+    for (let k = 0; k < count; k++) {
+      const sec = image.subarray(off + k * FAST_CHUNK, off + (k + 1) * FAST_CHUNK);
+      const c16 = crc16(sec);
+      const c32 = crc32(sec);
+      const o = k * 6;
+      out[o] = c16 & 0xFF; out[o + 1] = (c16 >>> 8) & 0xFF;
+      out[o + 2] = c32 & 0xFF; out[o + 3] = (c32 >>> 8) & 0xFF;
+      out[o + 4] = (c32 >>> 16) & 0xFF; out[o + 5] = (c32 >>> 24) & 0xFF;
+    }
+    return out;
+  }
+
+  function productOf(raw) {
+    if (raw.length < BLOCKS * BLK) throw new Error("Not a valid .fwsc package (too short)");
+    let s = "";
+    for (let i = 0; i < BLOCKS; i++) {
+      const m = raw[i * BLK + KEEP];
+      if (m !== 0x7D) s += String.fromCharCode((m - i - 1) & 0xFF);
+    }
+    return s;
+  }
+
+  function logicalImage(raw) {
+    const out = new Uint8Array(raw.length - BLOCKS);
+    let o = 0;
+    for (let i = 0; i < BLOCKS; i++) {
+      out.set(raw.subarray(i * BLK, i * BLK + KEEP), o);
+      o += KEEP;
+    }
+    out.set(raw.subarray(BLOCKS * BLK), o);
+    return out;
+  }
+
+  function hasFeluccaLoader(raw) {
+    const needle = "FELUCCA-LOADER-1";
+    const s = new TextDecoder("latin1").decode(raw);
+    return s.includes(needle);
+  }
+
+  /* =========================================================================
+   * UI & Web-MIDI Connection State
+   * ========================================================================= */
+  const $ = (id) => document.getElementById(id);
+  let midiAccess = null;
+  let activeIn = null, activeOut = null;
+  let rxQueue = [], rxWaiters = [];
+  let curDevice = null;
+  let pkg = null; // { name, raw, image, product, hasLoader }
+  let busy = false;
+
+  function log(msg) {
+    const el = $("log");
+    const ts = new Date().toTimeString().slice(0, 8);
+    el.textContent += `[${ts}] ${msg}\n`;
+    el.scrollTop = el.scrollHeight;
+  }
+  function setStatus(msg, cls = "") {
+    const el = $("statusText");
+    el.textContent = msg;
+    el.className = "status-line " + cls;
+  }
+  function setProg(pct) { $("progBar").style.width = `${Math.max(0, Math.min(100, pct))}%`; }
+  function updateButtons() {
+    $("btnInstall").disabled = busy || !curDevice || !pkg;
+    $("btnProbe").disabled = busy || !midiAccess;
+  }
+
+  function onMidiMessage(e) {
+    const d = e.data;
+    if (!d || d.length < 2 || d[0] !== 0xF0 || d[d.length - 1] !== 0xF7) return;
+    const copy = new Uint8Array(d);
+    if (rxWaiters.length) {
+      rxWaiters.shift()(copy);
+    } else {
+      rxQueue.push(copy);
+    }
+  }
+
+  function drainRx() { rxQueue = []; }
+
+  function readSysex(timeoutMs) {
+    if (rxQueue.length) return Promise.resolve(rxQueue.shift());
+    return new Promise((resolve) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        const idx = rxWaiters.indexOf(onMsg);
+        if (idx >= 0) rxWaiters.splice(idx, 1);
+        resolve(null);
+      }, timeoutMs);
+      function onMsg(pkt) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(pkt);
+      }
+      rxWaiters.push(onMsg);
+    });
+  }
+
+  function attachPair(inp, out) {
+    if (activeIn) activeIn.onmidimessage = null;
+    activeIn = inp;
+    activeOut = out;
+    drainRx();
+    if (activeIn) activeIn.onmidimessage = onMidiMessage;
+  }
+
+  function listPairs() {
+    if (!midiAccess) return [];
+    const ins = [...midiAccess.inputs.values()].filter(p => p.state === "connected");
+    const outs = [...midiAccess.outputs.values()].filter(p => p.state === "connected");
+    const pairs = [];
+    for (const inp of ins) {
+      const base = inp.name.replace(/\s+\d+$/, "");
+      let out = outs.find(o => o.name === inp.name) || outs.find(o => o.name.replace(/\s+\d+$/, "") === base);
+      if (!out && outs.length === 1) out = outs[0];
+      if (out) pairs.push({ name: inp.name, inp, out });
+    }
+    return pairs;
+  }
+
+  async function askIdentity(query, timeoutMs) {
+    if (!activeOut) return null;
+    try { activeOut.send(query); } catch { return null; }
+    const deadline = performance.now() + timeoutMs;
+    while (true) {
+      const left = deadline - performance.now();
+      if (left <= 0) return null;
+      const pkt = await readSysex(left);
+      if (!pkt) return null;
+      const id = parseIdentity(pkt);
+      if (id) return id;
+    }
+  }
+
+  async function handshake(tries = 2) {
+    drainRx();
+    for (let t = 0; t < tries; t++) {
+      const id = await askIdentity(HS_QUERY, 900);
+      if (!id) continue;
+      if (id.loader || !/^[^_]+_\d{3}$/.test(id.text)) return id;
+      const full = await askIdentity(HS_FULL, 600);
+      return (full && full.model === id.model && full.text.startsWith(id.text)) ? full : id;
+    }
+    return null;
+  }
+
+  function formatJedec(j) {
+    if (!j) return "Not reported (stock / older FW)";
+    const hex = "0x" + j.toString(16).toUpperCase().padStart(6, "0");
+    if (j === 0x856014) return `Puya P25Q80 (${hex})`;
+    if (j === 0xB36014) return `UC25HQ80 (${hex}) ✓`;
+    return `Unknown (${hex})`;
+  }
+
+  function showDevice(dev) {
+    curDevice = dev;
+    if (!dev) {
+      $("devId").textContent = "Not found";
+      $("devMode").textContent = "—";
+      $("devFlash").textContent = "—";
+    } else {
+      $("devId").textContent = dev.id.text;
+      $("devId").className = "v ok";
+      $("devMode").textContent = dev.id.loader ? "Update Loader (Resume Ready)" : "Running Firmware";
+      $("devMode").className = "v " + (dev.id.loader ? "warn" : "ok");
+      $("devFlash").textContent = formatJedec(dev.id.jedec);
+      $("devFlash").className = "v " + (dev.id.jedec === 0x856014 || dev.id.jedec === 0xB36014 ? "ok" : "");
+    }
+    updateButtons();
+  }
+
+  async function scanForDevice(wantFn = null, preferSelected = false) {
+    const pairs = listPairs();
+    const sel = $("portSelect");
+    const prevName = sel.value;
+    sel.innerHTML = "";
+    if (!pairs.length) {
+      sel.innerHTML = "<option>No MIDI ports detected</option>";
+      sel.disabled = true;
+      return null;
+    }
+    sel.disabled = false;
+    for (const p of pairs) {
+      const o = document.createElement("option");
+      o.value = p.name; o.textContent = p.name;
+      sel.appendChild(o);
+    }
+    if (prevName && pairs.some(p => p.name === prevName)) sel.value = prevName;
+
+    const ordered = [];
+    if (preferSelected && sel.value) {
+      const pick = pairs.find(p => p.name === sel.value);
+      if (pick) ordered.push(pick);
+    }
+    for (const p of pairs) {
+      if (!ordered.includes(p) && PORT_RE.test(p.name)) ordered.push(p);
+    }
+    if (!ordered.length) ordered.push(...pairs);
+
+    for (const p of ordered) {
+      attachPair(p.inp, p.out);
+      await sleep(180);
+      const id = await handshake(2);
+      if (id && (!wantFn || wantFn(id))) {
+        sel.value = p.name;
+        return { pair: p, id };
+      }
+    }
+    return null;
+  }
+
+  async function waitForDevice(wantFn, timeoutMs) {
+    const deadline = performance.now() + timeoutMs;
+    while (performance.now() < deadline) {
+      const dev = await scanForDevice(wantFn, false);
+      if (dev) return dev;
+      await sleep(750);
+    }
+    return null;
+  }
+
+  async function serveSession(image, finishAddr, idleMs, opts) {
+    const { loader = false, fast = false, onProgress = () => {}, onChecked = () => {} } = opts;
+    const SUCCESS_BYTES = new TextEncoder().encode("success\0");
+    let served = 0;
+    let lastAt = performance.now();
+
+    while (true) {
+      const pkt = await readSysex(1000);
+      if (!pkt) {
+        if (!activeIn || activeIn.state !== "connected") return { served, finished: false, lost: true };
+        if (performance.now() - lastAt > idleMs) return { served, finished: false, lost: false };
+        continue;
+      }
+      const req = parseRequest(pkt);
+      if (!req) {
+        if (loader) {
+          const f = parseFrame(pkt);
+          if (f && f.cmd === CHECK_CMD && f.body.length === 4) {
+            lastAt = performance.now();
+            const k = f.body[0] | (f.body[1] << 8);
+            const tot = f.body[2] | (f.body[3] << 8);
+            onChecked(k, tot);
+          }
+        }
+        continue;
+      }
+      lastAt = performance.now();
+      if (req.addr === FINISH_CHECK || req.addr === FINISH_WRITE) {
+        activeOut.send(buildResponse(req.addr, SUCCESS_BYTES, req.fl));
+        if (req.addr === finishAddr) return { served, finished: true, lost: false };
+        continue;
+      }
+      let data;
+      if (loader && req.addr >= TABLE && req.addr < TABLE_END) {
+        const off = req.addr - TABLE;
+        const count = Math.floor(req.len / 6);
+        if (req.len === 0 || req.len % 6 !== 0 || req.len > FAST_CHUNK || off + count * FAST_CHUNK > image.length) {
+          throw new Error(`Invalid table request 0x${off.toString(16)} (${req.len} B)`);
+        }
+        data = sectorTable(image, off, count);
+      } else {
+        const limit = loader ? FAST_CHUNK : MAXDATA;
+        if (req.len > limit || req.addr + req.len > image.length) {
+          throw new Error(`Invalid read request 0x${req.addr.toString(16)}+${req.len}`);
+        }
+        data = image.subarray(req.addr, req.addr + req.len);
+      }
+      if (!fast) await sleep(8);
+      activeOut.send(buildResponse(req.addr, data, req.fl));
+      served++;
+      onProgress(served, req.addr, req.len);
+    }
+  }
+
+  async function negotiateFast() {
+    drainRx();
+    activeOut.send(FAST_HELLO);
+    const deadline = performance.now() + 500;
+    while (true) {
+      const left = deadline - performance.now();
+      if (left <= 0) return false;
+      const pkt = await readSysex(left);
+      if (!pkt) return false;
+      const f = parseFrame(pkt);
+      if (f && f.cmd === FAST_CMD && f.body.length === 3 && f.body[0] === 1) {
+        const sz = f.body[1] | (f.body[2] << 8);
+        if (sz >= FAST_CHUNK) return true;
+      }
+    }
+  }
+
+  function loadPackageBytes(name, buf) {
+    const raw = new Uint8Array(buf);
+    const product = productOf(raw);
+    if (!product.startsWith("FM-1_")) throw new Error(`Package identity "${product}" is not an FM-1 package`);
+    const image = logicalImage(raw);
+    const hasLoader = hasFeluccaLoader(raw);
+    pkg = { name, raw, image, product, hasLoader };
+    $("pkgName").textContent = name;
+    $("pkgId").textContent = product;
+    $("pkgId").className = "v ok";
+    $("pkgInfo").textContent = `${(raw.length / 1024).toFixed(1)} KB · ${hasLoader ? "Felucca Fast Loader" : "M-VAVE Stock Loader"}`;
+    log(`Loaded package ${name}: identity=${product}, logical=${image.length} B, fastLoader=${hasLoader}`);
+    updateButtons();
+  }
+
+  async function fetchBundledPackage() {
+    try {
+      const res = await fetch("nocturne-1.0.0.fwsc");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      loadPackageBytes("nocturne-1.0.0.fwsc", await res.arrayBuffer());
+    } catch (e) {
+      $("pkgName").textContent = "Drop or choose .fwsc file";
+      $("pkgInfo").textContent = "Bundled file not served — pick nocturne-1.0.0.fwsc";
+      log(`Note: bundled nocturne-1.0.0.fwsc not auto-loaded (${e.message}). Choose the file manually.`);
+    }
+  }
+
+  /* =========================================================================
+   * Event Handlers
+   * ========================================================================= */
+  $("btnConnect").onclick = async () => {
+    if (!navigator.requestMIDIAccess) {
+      setStatus("Web MIDI not supported. Please open in Chrome or Edge.", "err");
+      return;
+    }
+    try {
+      setStatus("Requesting Web-MIDI SysEx permission…");
+      midiAccess = await navigator.requestMIDIAccess({ sysex: true });
+      log("Web-MIDI SysEx access granted.");
+      const dev = await scanForDevice(null, false);
+      showDevice(dev);
+      if (dev) {
+        setStatus(`Connected: ${dev.id.text} on ${dev.pair.name}`, "ok");
+        log(`Found FM-1: ${dev.id.text} (${dev.id.loader ? "update loader" : "running firmware"}), flash=${formatJedec(dev.id.jedec)}`);
+      } else {
+        setStatus("No FM-1 answered handshake. Check USB cable & power.", "warn");
+        log("No FM-1 responded to handshake query.");
+      }
+    } catch (e) {
+      setStatus("Web MIDI permission denied or unavailable: " + e.message, "err");
+      log("Error: " + e.message);
+    }
+  };
+
+  $("btnProbe").onclick = async () => {
+    setStatus("Probing selected MIDI port…");
+    const dev = await scanForDevice(null, true);
+    showDevice(dev);
+    setStatus(dev ? `Connected: ${dev.id.text}` : "No FM-1 answered on selected port.", dev ? "ok" : "warn");
+  };
+
+  $("btnLoadDefault").onclick = () => fetchBundledPackage();
+
+  $("fileInput").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      loadPackageBytes(file.name, await file.arrayBuffer());
+    } catch (err) {
+      setStatus(err.message, "err");
+      log("Package error: " + err.message);
+    }
+  };
+
+  $("btnInstall").onclick = async () => {
+    if (!curDevice || !pkg || busy) return;
+    busy = true;
+    updateButtons();
+    setProg(2);
+
+    try {
+      let otaDev = curDevice;
+
+      /* ---- STEP 1: Stage update loader if currently in running firmware ---- */
+      if (!curDevice.id.loader) {
+        setStatus("Step 1/2: Staging update loader on FM-1…", "warn");
+        log(`Starting Step 1 on ${curDevice.id.text}…`);
+        attachPair(curDevice.pair.inp, curDevice.pair.out);
+        activeOut.send(UPGRADE);
+        await sleep(1600);
+
+        const s1 = await serveSession(pkg.image, FINISH_CHECK, 10000, {
+          loader: false,
+          fast: false,
+          onProgress: (k) => setProg(Math.min(24, 3 + Math.floor(k / 2)))
+        });
+        if (!s1.finished) {
+          throw new Error(s1.lost
+            ? `FM-1 disconnected during Step 1 after ${s1.served} requests (nothing overwritten).`
+            : `FM-1 stopped answering during Step 1 after ${s1.served} requests (nothing overwritten).`);
+        }
+        log(`Step 1 complete (${s1.served} requests). Waiting for FM-1 to enter update loader…`);
+        setStatus("Waiting for FM-1 update loader to reboot…", "warn");
+        setProg(26);
+        await sleep(2500);
+
+        otaDev = await waitForDevice((id) => id.loader, 30000);
+        if (!otaDev) {
+          throw new Error("Update loader did not appear. Unplug/replug USB and click Connect + Install to resume.");
+        }
+        log(`Update loader connected: ${otaDev.id.text} on ${otaDev.pair.name}`);
+      } else {
+        log(`FM-1 already in update mode (${otaDev.id.text}) — resuming Step 2 directly.`);
+      }
+
+      /* ---- STEP 2: Write firmware sectors ---- */
+      attachPair(otaDev.pair.inp, otaDev.pair.out);
+      const wantClassic = $("chkClassic").checked || !pkg.hasLoader;
+      const fast = !wantClassic && await negotiateFast();
+      log(`Step 2 mode: ${fast ? "FAST (4 KiB CRC delta)" : "CLASSIC (512 B)"}`);
+      setStatus(`Step 2/2: Writing ${pkg.product} (${fast ? "fast" : "classic"}) — DO NOT UNPLUG!`, "warn");
+      setProg(30);
+
+      let tableOff = null, tableCount = 0, lastPct = 30;
+      const pushPct = (p) => { if (p > lastPct) { lastPct = p; setProg(p); } };
+
+      activeOut.send(UPGRADE);
+      await sleep(fast ? 60 : 1800);
+
+      const s2 = await serveSession(pkg.image, FINISH_WRITE, 180000, {
+        loader: true,
+        fast,
+        onProgress: (k, addr, len) => {
+          if (addr >= TABLE && addr < TABLE_END) {
+            tableOff = addr - TABLE;
+            tableCount = Math.floor(len / 6);
+          } else if (tableOff !== null && tableCount > 0 && addr >= tableOff) {
+            const done = Math.floor((addr - tableOff) / FAST_CHUNK) + 1;
+            pushPct(30 + Math.min(66, Math.floor((done * 66) / tableCount)));
+          } else {
+            pushPct(30 + Math.min(66, Math.floor(((addr + len) * 66) / pkg.image.length)));
+          }
+        },
+        onChecked: (k, n) => {
+          if (n > 0) pushPct(30 + Math.min(66, Math.floor((k * 66) / n)));
+        }
+      });
+
+      if (!s2.finished) {
+        throw new Error(`Write interrupted after ${s2.served} requests. Keep cable connected or replug and click Install again to resume.`);
+      }
+
+      log(`Write verified and complete (${s2.served} transfers). Waiting for FM-1 to restart…`);
+      setStatus("Restarting FM-1 and verifying identity…", "ok");
+      setProg(97);
+      await sleep(2800);
+
+      const booted = await waitForDevice((id) => !id.loader, 35000);
+      if (booted) {
+        showDevice(booted);
+        setProg(100);
+        setStatus(`Installed & verified: ${booted.id.text} — ready to play!`, "ok");
+        log(`SUCCESS! FM-1 booted as ${booted.id.text} (flash: ${formatJedec(booted.id.jedec)}).`);
+      } else {
+        setProg(100);
+        setStatus("Write finished! Re-click Connect FM-1 once your unit finishes booting.", "ok");
+        log("Write finished; click Connect FM-1 to re-verify.");
+      }
+    } catch (e) {
+      setStatus(e.message, "err");
+      log("ERROR: " + e.message);
+    } finally {
+      busy = false;
+      updateButtons();
+    }
+  };
+
+  fetchBundledPackage();
+})();
+</script>
+</body>
+</html>

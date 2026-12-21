@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: MPL-2.0
+# Automated reproducible FM-1 .fwsc build & GitHub Release workflow.
+# Tag a release (e.g. git tag v1.0.0 && git push origin v1.0.0) to build, test,
+# and attach nocturne-<version>.fwsc, SHA256SUMS, and Apache-2.0 license notice.
+name: Build and Release NOCTURNE-1
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang python3-pil curl xz-utils
+
+      - name: Fetch JieLi pi32v2 Linux toolchain
+        run: |
+          mkdir -p "$HOME/.jieli"
+          curl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ -C "$HOME/.jieli"
+          TC="$(ls -d "$HOME/.jieli"/jieli-linux-toolchains-* | sort | tail -1)"
+          ln -sfn "$(basename "$TC")" "$HOME/.jieli/toolchain"
+
+      - name: Fetch SHA-256 verified JieLi AC79 SDK
+        run: sh bsp/tools/get_sdk.sh "$HOME/.jieli/ac79-sdk"
+
+      - name: Determine release version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=1.0.0-dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run host tests, UI capture, firmware build & Firmware Hub checks
+        run: sh tests/run_tests.sh
+
+      - name: Build tagged release package
+        run: python3 tools/build_pkg.py --version "${{ steps.ver.outputs.version }}"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            build/nocturne-${{ steps.ver.outputs.version }}.fwsc
+            build/nocturne.bin
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nocturne-${{ steps.ver.outputs.version }}
+          path: |
+            build/nocturne-${{ steps.ver.outputs.version }}.fwsc
+            build/nocturne.bin
+            build/SHA256SUMS
+            LICENSES/Apache-2.0.txt
+            NOTICE
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/nocturne-${{ steps.ver.outputs.version }}.fwsc
+            build/SHA256SUMS
+            LICENSES/Apache-2.0.txt
+            NOTICE
+          generate_release_notes: true

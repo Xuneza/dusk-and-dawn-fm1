@@ -1,0 +1,22 @@
+NOCTURNE-1 — Third-Party Licenses and Attribution
+
+1. NOCTURNE-1 Application Code (firmware/, host/, tools/, tests/)
+   Copyright (C) 2026 Xuneza.
+   Licensed under the Mozilla Public License 2.0 (LICENSE).
+   All sounds are generated via real-time procedural DSP; no external audio
+   samples, ROM dumps, or factory sound banks are included.
+
+2. felucca-bsp (bsp/)
+   Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments,
+   and contributors (see bsp/NOTICE and bsp/LICENSING.md).
+   Licensed under the Mozilla Public License 2.0 (MPL-2.0).
+   Source: https://github.com/hugelton/felucca-bsp
+
+3. JieLi AC79 SDK Binary Assets packaged into .fwsc releases
+   (cpu/wl82/tools/uboot.boot, cfg_tool.bin, cfg/eq_cfg_hw.bin)
+   Copyright JieLi Technology.
+   Licensed under the Apache License 2.0 (LICENSES/Apache-2.0.txt).
+   Fetched and SHA-256 verified at build time via bsp/tools/get_sdk.sh.
+
+Unofficial community firmware. Not affiliated with or endorsed by M-VAVE or JieLi.
+Product and company names belong to their respective owners.

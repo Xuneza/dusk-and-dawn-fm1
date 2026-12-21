@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: MPL-2.0
+# Automatically builds NOCTURNE-1 and publishes the HTTPS Web-MIDI FM-1 Flasher
+# to GitHub Pages (https://<owner>.github.io/<repo>/).
+name: Deploy Web-MIDI Installer to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang python3-pil curl xz-utils
+
+      - name: Fetch JieLi pi32v2 toolchain & AC79 SDK
+        run: |
+          mkdir -p "$HOME/.jieli"
+          curl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ -C "$HOME/.jieli"
+          TC="$(ls -d "$HOME/.jieli"/jieli-linux-toolchains-* | sort | tail -1)"
+          ln -sfn "$(basename "$TC")" "$HOME/.jieli/toolchain"
+          sh bsp/tools/get_sdk.sh "$HOME/.jieli/ac79-sdk"
+
+      - name: Build NOCTURNE-1 .fwsc & stage Pages site
+        run: |
+          sh tools/build.sh
+          mkdir -p build/pages
+          cp web/install/index.html build/pages/index.html
+          cp docs/card.png build/pages/card.png
+          cp build/nocturne-1.0.0.fwsc build/pages/nocturne-1.0.0.fwsc
+          cp build/SHA256SUMS build/pages/SHA256SUMS
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pages
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

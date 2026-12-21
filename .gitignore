@@ -1,0 +1,9 @@
+build/
+*.o
+*.elf
+*.bin
+*.fwsc
+*.wav
+*.rgb565
+__pycache__/
+.DS_Store
