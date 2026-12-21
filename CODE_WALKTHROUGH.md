@@ -1,6 +1,6 @@
-# Dusk & Dawn (`v1.1.0`) — Code Walkthrough & Architecture Guide
+# Dusk & Dawn (`v1.2.0`) — Code Walkthrough & Architecture Guide
 
-This document explains **how Dusk & Dawn works from silicon up to sound and pixels**—how it boots on the M-VAVE FM-1's JieLi AC791N (`pi32v2`) microcontroller using `hugelton/felucca-bsp`, why specific hardware safeguards exist (including the newer **UC25HQ80** flash chip and the **AC79 64-bit multiply silicon erratum**), how the **40-patch darkpop DSP engine** synthesizes 4 tracks + stereo delay in fixed-point math, how the **anti-stuck-note IRQ & voice-ownership system** guarantees clean releases, how the **patch-aware music-theory LED engine** and **3-step sequencer tutorial** work, and how the `.fwsc` update package is built and verified for The Firmware Hub.
+This document explains **how Dusk & Dawn works from silicon up to sound and pixels**—how it boots on the M-VAVE FM-1's JieLi AC791N (`pi32v2`) microcontroller using `hugelton/felucca-bsp`, why specific hardware safeguards exist (including the newer **UC25HQ80** flash chip and the **AC79 64-bit multiply silicon erratum**), how the **40-patch darkpop DSP engine** synthesizes 4 tracks + stereo delay in fixed-point math, how the **anti-stuck-note IRQ & voice-ownership system** guarantees clean releases, how the **patch-aware music-theory LED engine**, **lightweight 30 FPS menu animations**, and **3-step sequencer tutorial** work, and how the `.fwsc` update package is built and verified for The Firmware Hub.
 
 ---
 
@@ -17,7 +17,7 @@ Dusk & Dawn is written in portable freestanding C with a **clean two-layer archi
 │  sequencer.h  — 16-Step Sequencer, 7 Scales, Theory LED Engine, Arp     │
 │  coach.h      — 3-Step Basic Sequencer & Darkpop Tutorial               │
 │  storage.h    — Dual-Bank CRC32 Flash Save Engine (DND2 / v2)           │
-│  ui.h         — 240x240 RGB565 Renderer (SPLASH/WELCOME/JAM/SEQ/TUTOR)  │
+│  ui.h         — 240x240 RGB565 Animated Renderer (SPLASH..MIX + Toasts) │
 └───────────────┬─────────────────────────────────────────┬───────────────┘
                 │                                         │
                 ▼                                         ▼
@@ -26,7 +26,7 @@ Dusk & Dawn is written in portable freestanding C with a **clean two-layer archi
 │   firmware/nocturne.c         │         │   host/host_sim.c             │
 │   + bsp/ (hugelton/felucca-bsp│         │   Compiled with gcc/clang     │
 │   Compiled with JieLi pi32v2  │         │   -fsanitize=address,undefined│
-│   -> dusk-and-dawn-1.1.0.fwsc │         │   -> WAV demo + 240x240 PNGs  │
+│   -> dusk-and-dawn-1.2.0.fwsc │         │   -> WAV demo + 240x240 PNGs  │
 └───────────────────────────────┘         └───────────────────────────────┘
 ```
 
@@ -40,9 +40,9 @@ The M-VAVE FM-1's JieLi AC791N chip executes code straight from external 1 MiB S
 
 | Region | Address Range | Size | What Lives Here |
 | --- | --- | --- | --- |
-| **XIP** | `0x02000120..0x0208E0DC` | 568 KB | Executable code (`.text`) + `const` lookup tables (`.rodata`: sine table, MIDI pitch table, 5×7 font, 40-patch table, 7-scale table). Costs **0 bytes of RAM** (~48 KB used, 8.3%). |
+| **XIP** | `0x02000120..0x0208E0DC` | 568 KB | Executable code (`.text`) + `const` lookup tables (`.rodata`: sine table, MIDI pitch table, 5×7 font, 40-patch table, 7-scale table). Costs **0 bytes of RAM** (~52 KB used, ~9%). |
 | **RAMTEXT** | `0x01C00000..0x01C06000` | 24 KB | `.ram_text`: the SPI flash driver (`fl_*_ram`). Copied from XIP into RAM at boot because XIP must be switched off while erasing/programming flash. |
-| **RAM** | `0x01C08000..0x01C20000` | 96 KB | `.data` and `.bss`: `g_synth`, `g_seq`, `g_tutor`, `g_ui`, `audio_dma[1024]`, USB rings, per-key ownership arrays, and `g_store_buf`. (~14.4 KB used.) |
+| **RAM** | `0x01C08000..0x01C20000` | 96 KB | `.data` and `.bss`: `g_synth`, `g_seq`, `g_tutor`, `g_ui`, `g_ui_anim`, `audio_dma[1024]`, USB rings, per-key ownership arrays, and `g_store_buf`. (~14.4 KB used.) |
 | **POOL** | `0x01C20000..0x01C74000` | 336 KB | `.pool` (zeroed at boot): our 240×240 RGB565 framebuffer (`ui_fb`, 115,200 B) + Stereo Ping-Pong Delay buffers (`synth_dly_l`/`r`, 65,536 B). (~180.7 KB used.) |
 | **GUARD0 / USTACK** | `0x01C74000..0x01C7A000` | 24 KB | 256-byte hardware write-trap guard band + main-loop stack. |
 | **GUARD1 / SSTACK** | `0x01C7A000..0x01C7C000` | 8 KB | 256-byte hardware write-trap guard band + interrupt stack. |
@@ -69,11 +69,11 @@ When you switch on the M-VAVE FM-1:
      #define FL_JEDEC_OK(id)       ((id) == FL_JEDEC_PUYA_P25Q80 || (id) == FL_JEDEC_UC25HQ80)
      ```
    - `app_main()` calls `g_flash_jedec = fl_jedec()` once at boot, sets `g_flash_ok = FL_JEDEC_OK(g_flash_jedec)`, and defines `#define OTA_FLASH_ID() g_flash_jedec` for `ota.c`.
-   - When The Firmware Hub or our Web-MIDI flasher queries `cmd 0x11`, `ota.c` replies with our unique identity **`FM-1_7390110`** and packs the detected 24-bit JEDEC ID into **bytes 24–26**.
+   - When The Firmware Hub or our Web-MIDI flasher queries `cmd 0x11`, `ota.c` replies with our unique identity **`FM-1_7390120`** and packs the detected 24-bit JEDEC ID into **bytes 24–26**.
 4. **Boot Splash (`MODE_SPLASH`) -> Experience Picker (`MODE_WELCOME`)**:
    - `app_init()` loads any saved user data from Flash (including your previously selected Beginner/Advanced preference) and enters `MODE_SPLASH`.
-   - For 1.4 seconds (skippable with any button or key), `ui_draw_splash()` renders an animated twilight-to-sunrise horizon with a rising amber-to-magenta sun, concentric glow rings, and a sweeping LED light wave across the 27 keys.
-   - Automatically transitions to `MODE_WELCOME` (`ui_draw_welcome()`), prompting the user to select **BEGINNER** or **ADVANCED** using `OCT−`/`OCT+` or the `SELECT` knob and confirm with `SEL`, `PLAY`, or `HOME`.
+   - For 1.4 seconds (skippable with any button or key), `ui_draw_splash()` renders an animated twilight-to-sunrise horizon with twinkling stars, a rising dawn sun with breathing aura, a forward-scrolling synthwave horizon grid, and a sweeping LED light wave across the 27 keys.
+   - Automatically transitions to `MODE_WELCOME` (`ui_draw_welcome()`), prompting the user to select **BEGINNER** or **ADVANCED** using `OCT−`/`OCT+` or the `SELECT` knob (with a smoothly gliding selection rail and gently bobbing `>` cursor) and confirm with `SEL`, `PLAY`, or `HOME`.
 5. **Safe Rescue & OTA Switching**:
    - Holding **`OCT−`** at power-on enters `run_rescue_mode()` (no audio, pure USB-MIDI OTA listener).
    - Holding **`OCT−` + `OCT+`** for 3 seconds cleanly enters ROM `UBOOT`.
@@ -91,8 +91,8 @@ When you switch on the M-VAVE FM-1:
    - Fires whenever one 256-frame stereo I2S DMA half-buffer becomes free (`24 MHz / 544 = 44,117.647 Hz`).
    - Runs `uac_render_start()` -> `app_audio_render(buf, 256)` -> `uac_tap(buf, 256)` -> `fm1_audio_ack_half()`.
 
-### How v1.1.0 Eliminates Stuck Notes Completely
-In early real-hardware testing, held notes could stick when previewing steps in `SEQ`, switching tracks/octaves while holding a key, or when the main loop wrote to a voice struct concurrently with `fm1_alnk0_irq`. Dusk & Dawn v1.1.0 eliminates every one of those failure modes with 5 coordinated layers:
+### How Dusk & Dawn Eliminates Stuck Notes Completely
+In early real-hardware testing, held notes could stick when previewing steps in `SEQ`, switching tracks/octaves while holding a key, or when the main loop wrote to a voice struct concurrently with `fm1_alnk0_irq`. Dusk & Dawn eliminates every one of those failure modes with 5 coordinated layers:
 
 1. **Short IRQ Critical Sections (`plat_audio_lock()` / `plat_audio_unlock()`)**:
    - On hardware (`nocturne.c`), these wrap `fm1_irq_off()` / `fm1_irq_on()` around every voice trigger or release in `app_core.h` (~1–2 µs), so `fm1_alnk0_irq` never observes a half-updated voice or overwrites a `gate = 0` release.
@@ -164,7 +164,23 @@ Every track offers **10 curated procedural patches** (`PRESETS_PER_TRACK = 10`, 
 
 ---
 
-## 8. Streamlined 3-Step Basic Sequencer Tutorial (`firmware/coach.h`)
+## 8. Lightweight 30 FPS Menu Animations (`firmware/ui.h`)
+
+Because the main loop already blits the full 240×240 RGB565 framebuffer (`ui_fb`) over SPI1 DMA once every 33 ms (~30 FPS) at lower priority than `fm1_alnk0_irq`, menu motion adds **zero extra SPI bandwidth** and **zero audio latency** when kept in pure 32-bit integer arithmetic:
+
+- **Fast Animation Primitives**:
+  - `ui_blend565(a, b, t)`: 4-bit shift RGB565 color blending (zero division, zero float, zero 64-bit multiply).
+  - `ui_pulse16(now_ms, shift)`: zero-division bitmask triangle breathing wave (`0..16`).
+  - `ui_ease_out(now_ms, start_ms, dur_ms, max_px)`: quadratic ease-out offset returning `0` immediately once settled.
+  - `ui_lerp_step(cur, tgt)`: 1-instruction exponential integer glide (`cur + (tgt - cur) / 2`) for rails and progress bars (`g_ui_anim`, ~24 bytes in `.bss`).
+- **Per-Menu Polish**:
+  - **Screen Transitions**: `ui_set_mode()` triggers a 150 ms horizontal slide-in (`±22 px` -> `0`) paired with a glowing accent sweep across the header divider (`y = 26`).
+  - **Boot Splash & Welcome Picker**: Twinkling 5-pixel dusk stars (`ui_star`), breathing sun aura, scrolling synthwave horizon grid, gliding Beginner/Advanced accent rail, and gently bobbing `>` cursor.
+  - **JAM / SEQ / TUTOR / MIX**: Peak-hold stereo VU caps, fading twilight playhead trail, patch-change shimmer sweep, tactile `KNOB 1..4` turn-flash borders, gliding `SEQ` track rail + step-toggle pop flash, live channel-activity fader shimmer + bouncing ping-pong delay pips, tutorial progress glide + completion sparkles, and slide-up toasts with a remaining-time drain bar.
+
+---
+
+## 9. Streamlined 3-Step Basic Sequencer Tutorial (`firmware/coach.h`)
 
 Pressing **`GLO`** opens a concise 3-step hands-on walkthrough that uses **only real printed FM-1 labels**:
 1. **`1:16-STEP BEAT`** — Toggles Kick/Snare on the 16 white keys (`SEQ` grid).
@@ -175,7 +191,7 @@ Step between lessons using the **`SEL`** button or **`SELECT`** knob, toggle **B
 
 ---
 
-## 9. Dual-Bank Power-Loss-Safe Flash Storage (`firmware/storage.h`)
+## 10. Dual-Bank Power-Loss-Safe Flash Storage (`firmware/storage.h`)
 
 Dusk & Dawn persists user data in a **dual-bank ping-pong journal** across `0xFC000` (Bank 0) and `0xFD000` (Bank 1):
 1. `nocturne_save_t` carries `magic = "DND2"`, `version = 2`, a monotonic `seq_num`, `experience` (`EXP_BEGINNER`/`EXP_ADVANCED`), all 4 patterns, 40-patch preset indices, FX settings, tutorial stars, and an **IEEE CRC32**.
@@ -184,19 +200,19 @@ Dusk & Dawn persists user data in a **dual-bank ping-pong journal** across `0xFC
 
 ---
 
-## 10. Build Pipeline, Packaging & Automated Verification (`tools/`, `tests/`)
+## 11. Build Pipeline, Packaging & Automated Verification (`tools/`, `tests/`)
 
 Running `sh tests/run_tests.sh` executes the full 4-stage pipeline:
 
 1. **Host ASan + UBSan Test Suite (`host/host_sim.c`)**:
    - Exercises simulated NOR flash (including mid-write corruption fallback) across `0xB36014`, `0x856014`, and unknown chip `0xDEADBEEF`.
    - Runs **5 dedicated anti-stuck-note stress tests**: SEQ preview release, switching tracks while holding a key, shifting octaves while holding a key, switching modes while holding a chord, and stopping the sequencer cleanly.
-   - Verifies all **40 darkpop patches** produce clean Q23 audio (`-8388608..8388607`), verifies scale-swap & Beginner theory LED masks, steps through the 3-step tutorial, renders `build/dusk_and_dawn_demo.wav`, and captures 240×240 PNGs (`screen_splash.png`, `screen_welcome.png`, `screen_jam.png`, `screen_tutor.png`, plus `docs/card.png`).
+   - Verifies all **40 darkpop patches** produce clean Q23 audio (`-8388608..8388607`), verifies scale-swap & Beginner theory LED masks, steps through the 3-step tutorial, exercises animated menu transitions & knob/step/toast frames across all screens, renders `build/dusk_and_dawn_demo.wav`, and captures 240×240 PNGs (`screen_splash.png`, `screen_welcome.png`, `screen_jam.png`, `screen_seq.png`, `screen_tutor.png`, `screen_mix.png`, plus `docs/card.png`).
 2. **RAM Update Loader Build (`tools/build_pkg.py` -> `build/loader/ota.bin`)**:
    - Compiles `bsp/loader/loader.c` linked at `0x01C0A800`, verifies 100% RAM execution, compresses in 4 KiB LZ4 blocks (`tools/lz4blk.py`) with round-trip verification, and wraps with JLFS CRC16 headers.
-3. **Target Firmware Build & ELF Audits (`build/nocturne.bin` -> `build/dusk-and-dawn-1.1.0.fwsc`)**:
+3. **Target Firmware Build & ELF Audits (`build/nocturne.bin` -> `build/dusk-and-dawn-1.2.0.fwsc`)**:
    - Compiles `firmware/nocturne.c` with JieLi's `pi32v2` clang (`-Os -ffunction-sections`).
    - Audits `nocturne.elf` for zero soft-double/64-bit-div symbols, zero XIP branches in `.ram_text`, zero `CPU.md` 64-bit multiplies near 16-bit loads, and presence of both `0x856014` and `0xB36014`.
-   - Packages `build/dusk-and-dawn-1.1.0.fwsc` (`FM-1_7390110`) with `bsp/tools/fm1pkg.py`.
+   - Packages `build/dusk-and-dawn-1.2.0.fwsc` (`FM-1_7390120`) with `bsp/tools/fm1pkg.py`.
 4. **Firmware Hub Compliance Validator (`tools/verify_fmhub.py`)**:
    - Verifies `LICENSE`, `NOTICE`, `LICENSES/Apache-2.0.txt`, `fmhub.json`, square `docs/card.png`, zero external audio samples, valid `.fwsc` identity & `FELUCCA-LOADER-1` marker, and both flash chip IDs.

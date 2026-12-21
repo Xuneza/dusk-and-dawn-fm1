@@ -358,9 +358,20 @@ static void test_render_audio_and_all_screens(void)
             fwrite(pcm, sizeof(int16_t), NOCT_AUDIO_HALF_WORDS, wav);
 
             if (p == 0u && b == 80u) {
-                g_ui.toast_until = 0;
+                /* Exercise mid-transition animated frames across every menu (ASan/UBSan bounds check!) */
                 g_ui.experience = EXP_BEGINNER;
-                g_ui.mode = MODE_JAM;
+                ui_set_mode(MODE_JAM, 2300);
+                g_ui.patch_anim_ms = 2300;
+                g_ui.knob_anim_ms[0] = 2320;
+                ui_toast("ANIM CHECK", COL_AMBER, 2300, 100);
+                for (uint32_t ft = 2300; ft <= 2500; ft += 33) {
+                    ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, ft);
+                }
+
+                /* Clean steady-state capture for JAM / card.png */
+                g_ui.toast_until = 0;
+                g_ui.mode_anim_ms = 2000;
+                g_ui.patch_anim_ms = 2000;
                 g_seq.active_trk = TRK_BASS;
                 synth_apply_preset(&g_synth, TRK_BASS, 4); /* [BAS] REESE SUB */
                 strcpy(g_ui.last_note, "C4");
@@ -369,13 +380,21 @@ static void test_render_audio_and_all_screens(void)
                 ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, 2500);
                 dump_rgb565("build/screen_jam.rgb565");
 
-                g_ui.mode = MODE_SEQ;
+                /* SEQ slide-in + settled capture */
+                ui_set_mode(MODE_SEQ, 2510);
                 g_seq.active_trk = TRK_DRUM;
-                ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, 2500);
+                g_ui.step_flash_ms = 2520;
+                g_ui.step_flash_idx = 4;
+                for (uint32_t ft = 2510; ft <= 2720; ft += 33) {
+                    ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, ft);
+                }
                 dump_rgb565("build/screen_seq.rgb565");
 
-                g_ui.mode = MODE_MIX;
-                ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, 2500);
+                /* MIX slide-in + settled capture */
+                ui_set_mode(MODE_MIX, 2730);
+                for (uint32_t ft = 2730; ft <= 2940; ft += 33) {
+                    ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, ft);
+                }
                 dump_rgb565("build/screen_mix.rgb565");
             }
         }
@@ -388,12 +407,14 @@ static void test_render_audio_and_all_screens(void)
            max_abs, 100.0 * max_abs / 8388607.0, rms, stereo_diff);
     assert(rms > 800.0 && stereo_diff > 100.0);
 
-    g_ui.mode = MODE_TUTOR;
-    tutor_start_lesson(&g_tutor, 0, &g_seq, &g_synth, 3000);
+    ui_set_mode(MODE_TUTOR, 2950);
+    tutor_start_lesson(&g_tutor, 0, &g_seq, &g_synth, 2950);
     g_tutor.stars[0] = 2;
-    ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, 3000);
+    for (uint32_t ft = 2950; ft <= 3200; ft += 33) {
+        ui_render_frame(&g_synth, &g_seq, &g_tutor, &g_ui, ft);
+    }
     dump_rgb565("build/screen_tutor.rgb565");
-    printf("       PASS: Audio WAV & all 6 240x240 UI screens rendered cleanly!\n");
+    printf("       PASS: Audio WAV, menu animations & all 6 240x240 UI screens rendered cleanly!\n");
 }
 
 int main(void)

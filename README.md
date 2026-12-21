@@ -6,8 +6,14 @@
 
 > Unofficial community firmware built on [`hugelton/felucca-bsp`](https://github.com/hugelton/felucca-bsp) (MPL-2.0). Not affiliated with or endorsed by M-VAVE or JieLi. Install at your own risk — always back up existing projects/presets from your previous firmware first.
 
-## What's New in v1.1.0 (`Dusk & Dawn`)
+## What's New in v1.2.0 (`Dusk & Dawn`)
 
+- **Lightweight Zero-Lag Menu Animations (30 FPS Pure 32-Bit Integer Math)**:
+  - Smooth 150 ms ease-out slide-in screen transitions with a sweeping dusk-to-dawn accent bar under the header.
+  - Boot splash upgraded with twinkling twilight stars, breathing sun aura, and scrolling synthwave horizon grid; Boot Experience Picker features a gliding selection rail and gently bobbing cursor.
+  - **JAM**: Studio peak-hold VU meter caps, fading twilight playhead trail, patch-swap border shimmer, scale-swap keyboard glow, and tactile `KNOB 1..4` turn flashes.
+  - **SEQ**: Smoothly gliding track selection rail, playhead column pip, and step-toggle pop flash.
+  - **MIX / GLO**: Live channel-activity shimmer inside unmuted faders, bouncing stereo ping-pong delay pips, smoothly gliding tutorial progress bar, completion sparkles, and slide-up toast banners with a remaining-time drain bar.
 - **Animated Boot Splash & Beginner / Advanced Setup**: Boots with a smooth sunrise-to-twilight `Dusk & Dawn` animation, then lets you choose **Beginner** (patch-aware music-theory LEDs across tracks) or **Advanced** (clean performance view). You can switch anytime via `GLO` -> `EDIT`.
 - **Non-Locking Music-Theory LED Engine (7 Scales)**:
   - In **Beginner** mode, the 27 physical key LEDs light up according to **both the active scale and the active patch type** (`[SUB]`/`[BAS]` highlights root/5th/b7 anchors, `[PAD]`/`[SYN]` highlights chord tones & triad voicings when you hold a key, `[PLK]`/`[LED]` highlights expressive melodic scale notes, and `DRUM` shows Kick/Snare/Hat/Perc zones) — **without locking you into one way of playing** (Scale Lock defaults to **OFF / Free Play**; tap `LFO` only if you want hard scale snapping).
@@ -23,7 +29,7 @@
 - **Full New-Chip & Firmware Hub Hardware Compatibility**:
   - Supports **both** 1 MiB NOR flash chips: original **Puya P25Q80 (`0x856014`)** AND autumn 2026+ **UC25HQ80 (`0xB36014`)**.
   - Reports the detected flash JEDEC ID in the USB-MIDI `cmd 0x11` handshake reply (bytes 24–26) for The Firmware Hub.
-  - Unique Firmware Hub identity: **`FM-1_7390110`** (`FM-1 Dusk & Dawn` USB-MIDI + class-compliant 44.1 kHz stereo USB Audio capture).
+  - Unique Firmware Hub identity: **`FM-1_7390120`** (`FM-1 Dusk & Dawn` USB-MIDI + class-compliant 44.1 kHz stereo USB Audio capture).
   - Bundles `felucca-bsp`'s RAM update loader (`ota.bin`) and full OTA entry so you can always update or return to stock V15/V16 over USB-MIDI.
   - Mitigates the AC79 (`pi32v2`) 64-bit multiply silicon erratum (`bsp/docs/CPU.md`) with automated disassembly auditing.
 
@@ -64,12 +70,12 @@ curl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ -C ~/
 ln -sfn "$(basename "$(ls -d ~/.jieli/jieli-linux-toolchains-* | sort | tail -1)")" ~/.jieli/toolchain
 sh bsp/tools/get_sdk.sh ~/.jieli/ac79-sdk
 
-# 2. Run ASan/UBSan host tests, render docs/card.png, build dusk-and-dawn-1.1.0.fwsc & verify Firmware Hub compliance
+# 2. Run ASan/UBSan host tests, render docs/card.png, build dusk-and-dawn-1.2.0.fwsc & verify Firmware Hub compliance
 sh tests/run_tests.sh
 ```
 
 Outputs in `build/`:
-- `build/dusk-and-dawn-1.1.0.fwsc` — complete flashable FM-1 package (app + RAM update loader)
+- `build/dusk-and-dawn-1.2.0.fwsc` — complete flashable FM-1 package (app + RAM update loader)
 - `build/nocturne.bin` — raw XIP application binary
 - `build/loader/ota.bin` — LZ4-compressed RAM update loader
 - `build/dusk_and_dawn_demo.wav` — host-rendered stereo darkpop audio demo
@@ -77,15 +83,15 @@ Outputs in `build/`:
 ## Installing & Returning to Stock
 
 - **1-Click Web-MIDI Installer (Chrome / Edge)**: Open **[`https://xuneza.github.io/nocturne-fm1/`](https://xuneza.github.io/nocturne-fm1/)**, plug your FM-1 in over USB, click **Connect FM-1**, then click **Install to FM-1**.
-- **Command-Line / Firmware Hub**: Install `dusk-and-dawn-1.1.0.fwsc` from [Releases](https://github.com/Xuneza/nocturne-fm1/releases) using [The Firmware Hub](https://thefirmwarehub.com/) or `python3 bsp/tools/fm1_install.py build/dusk-and-dawn-1.1.0.fwsc`.
+- **Command-Line / Firmware Hub**: Install `dusk-and-dawn-1.2.0.fwsc` from [Releases](https://github.com/Xuneza/nocturne-fm1/releases) using [The Firmware Hub](https://thefirmwarehub.com/) or `python3 bsp/tools/fm1_install.py build/dusk-and-dawn-1.2.0.fwsc`.
 - **Leave / Back to Official V15/V16**: Connect USB and install any other firmware or stock V15/V16 directly while Dusk & Dawn is running (it responds to the M-UPGRADE OTA protocol automatically), or hold **`OCT−`** while powering on to boot into Safe USB Rescue mode.
 
 ## Before Submitting to The Firmware Hub
 
 Per [`https://thefirmwarehub.com/submit/`](https://thefirmwarehub.com/submit/):
 1. Maker name is configured as **`Xuneza`** in [`fmhub.json`](fmhub.json) and USB manufacturer metadata.
-2. Tagged releases (`v1.1.0`) automatically build and attach `dusk-and-dawn-1.1.0.fwsc`, `SHA256SUMS`, `LICENSES/Apache-2.0.txt`, and `NOTICE` with build provenance attestation.
-3. **Test on a real M-VAVE FM-1**: install from stock V15 (or V16) and from another custom firmware, verify saving survives a power cycle, verify USB identity `FM-1_7390110`, and verify you can install another firmware back over it.
+2. Tagged releases (`v1.2.0`) automatically build and attach `dusk-and-dawn-1.2.0.fwsc`, `SHA256SUMS`, `LICENSES/Apache-2.0.txt`, and `NOTICE` with build provenance attestation.
+3. **Test on a real M-VAVE FM-1**: install from stock V15 (or V16) and from another custom firmware, verify saving survives a power cycle, verify USB identity `FM-1_7390120`, and verify you can install another firmware back over it.
 4. Submit the form on [thefirmwarehub.com/submit](https://thefirmwarehub.com/submit/), confirm your email link, and add the `"verify": "hub-..."` code to `fmhub.json`.
 
 ## Code Architecture Walkthrough

@@ -87,6 +87,7 @@ static void app_init(uint32_t flash_jedec, uint8_t flash_ok)
     g_ui.flash_jedec     = flash_jedec;
     g_ui.flash_ok        = flash_ok;
     g_ui.splash_start_ms = 0;
+    ui_anim_reset();
 
     if (flash_ok) {
         uint8_t saved_exp = EXP_BEGINNER;
@@ -173,6 +174,7 @@ static void app_change_preset(int32_t delta, uint32_t now_ms)
     int32_t np = ((int32_t)g_synth.trk[t].preset + delta) % (int32_t)PRESETS_PER_TRACK;
     if (np < 0) np += (int32_t)PRESETS_PER_TRACK;
     synth_apply_preset(&g_synth, t, (uint8_t)np);
+    g_ui.patch_anim_ms = now_ms ? now_ms : 1u;
     const darkpop_preset_t *pr = synth_cur_preset(&g_synth, t);
     char msg[26];
     uint32_t k = 0, j = 0;
@@ -215,7 +217,7 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
     /* ---- MODE_SPLASH: Animated Dusk & Dawn intro (1.4 s, any button/key skips) ---- */
     if (g_ui.mode == MODE_SPLASH) {
         if ((now_ms - g_ui.splash_start_ms) >= 1400u || btn_pressed || keys_now) {
-            g_ui.mode = MODE_WELCOME;
+            ui_set_mode(MODE_WELCOME, now_ms);
         }
         app_prev_keys = keys_now;
         g_seq.held_keys = keys_now;
@@ -232,7 +234,7 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         }
         if (btn_pressed & ((1u << BTN_SEL) | (1u << BTN_PLAY) | (1u << BTN_HOME))) {
             g_ui.experience = g_ui.welcome_choice;
-            g_ui.mode       = MODE_JAM;
+            ui_set_mode(MODE_JAM, now_ms);
             g_seq.scale_lock = 0; /* Always start free-play — never lock beginners out! */
             ui_toast(g_ui.experience == EXP_BEGINNER ? "BEGINNER: THEORY LEDS ON" : "ADVANCED MODE READY",
                      g_ui.experience == EXP_BEGINNER ? COL_AMBER : COL_CYAN, now_ms, 1500);
@@ -290,7 +292,7 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
                 for (i = 0; i < TRK_COUNT; i++) g_synth.trk[i].mute = 0;
             }
             app_release_all_live_keys();
-            g_ui.mode = MODE_JAM;
+            ui_set_mode(MODE_JAM, now_ms);
         }
     }
     if (btn_pressed & (1u << BTN_SEQ)) {
@@ -298,16 +300,16 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             for (i = 0; i < TRK_COUNT; i++) g_synth.trk[i].mute = 0;
         }
         app_release_all_live_keys();
-        g_ui.mode = MODE_SEQ;
+        ui_set_mode(MODE_SEQ, now_ms);
     }
     if (btn_pressed & (1u << BTN_GLO)) {
         app_release_all_live_keys();
-        g_ui.mode = MODE_TUTOR;
+        ui_set_mode(MODE_TUTOR, now_ms);
         tutor_start_lesson(&g_tutor, g_tutor.lesson, &g_seq, &g_synth, now_ms);
     }
     if (btn_pressed & (1u << BTN_FX)) {
         app_release_all_live_keys();
-        g_ui.mode = (g_ui.mode == MODE_MIX) ? MODE_JAM : MODE_MIX;
+        ui_set_mode((g_ui.mode == MODE_MIX) ? MODE_JAM : MODE_MIX, now_ms);
     }
     if (btn_pressed & (1u << BTN_SEL)) {
         if (g_ui.mode == MODE_TUTOR) {
@@ -407,6 +409,7 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             if (np < 0) np += (int32_t)PATTERN_COUNT;
             g_seq.cur_pat = (uint8_t)np;
             seq_update_tempo(&g_seq, &g_synth);
+            g_ui.patch_anim_ms     = now_ms ? now_ms : 1u;
             g_ui.scale_flash_until = now_ms + 1000u;
             ui_toast(g_seq.pat[g_seq.cur_pat].name, COL_MAGENTA, now_ms, 1100);
         } else {
@@ -415,17 +418,18 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         }
     }
 
+    uint32_t kts = now_ms ? now_ms : 1u;
     if (g_ui.mode == MODE_MIX) {
-        if (enc_delta[ENC_KNOB1]) app_clamp_add(&g_synth.trk[g_seq.active_trk].level, enc_delta[ENC_KNOB1] * 4, 0, 127);
-        if (enc_delta[ENC_KNOB2]) app_clamp_add(&g_synth.delay_fb, enc_delta[ENC_KNOB2] * 4, 0, 115);
-        if (enc_delta[ENC_KNOB3]) app_clamp_add(&g_synth.tape_drive, enc_delta[ENC_KNOB3] * 4, 0, 127);
-        if (enc_delta[ENC_KNOB4]) app_clamp_add(&g_seq.swing, enc_delta[ENC_KNOB4] * 2, 0, 35);
+        if (enc_delta[ENC_KNOB1]) { app_clamp_add(&g_synth.trk[g_seq.active_trk].level, enc_delta[ENC_KNOB1] * 4, 0, 127); g_ui.knob_anim_ms[0] = kts; }
+        if (enc_delta[ENC_KNOB2]) { app_clamp_add(&g_synth.delay_fb, enc_delta[ENC_KNOB2] * 4, 0, 115);                    g_ui.knob_anim_ms[1] = kts; }
+        if (enc_delta[ENC_KNOB3]) { app_clamp_add(&g_synth.tape_drive, enc_delta[ENC_KNOB3] * 4, 0, 127);                  g_ui.knob_anim_ms[2] = kts; }
+        if (enc_delta[ENC_KNOB4]) { app_clamp_add(&g_seq.swing, enc_delta[ENC_KNOB4] * 2, 0, 35);                          g_ui.knob_anim_ms[3] = kts; }
     } else {
         track_params_t *tp = &g_synth.trk[g_seq.active_trk];
-        if (enc_delta[ENC_KNOB1]) app_clamp_add(&tp->cutoff,     enc_delta[ENC_KNOB1] * 4, 0, 127);
-        if (enc_delta[ENC_KNOB2]) app_clamp_add(&tp->fm_reso,    enc_delta[ENC_KNOB2] * 4, 0, 127);
-        if (enc_delta[ENC_KNOB3]) app_clamp_add(&tp->decay,      enc_delta[ENC_KNOB3] * 4, 0, 127);
-        if (enc_delta[ENC_KNOB4]) app_clamp_add(&tp->delay_send, enc_delta[ENC_KNOB4] * 4, 0, 127);
+        if (enc_delta[ENC_KNOB1]) { app_clamp_add(&tp->cutoff,     enc_delta[ENC_KNOB1] * 4, 0, 127); g_ui.knob_anim_ms[0] = kts; }
+        if (enc_delta[ENC_KNOB2]) { app_clamp_add(&tp->fm_reso,    enc_delta[ENC_KNOB2] * 4, 0, 127); g_ui.knob_anim_ms[1] = kts; }
+        if (enc_delta[ENC_KNOB3]) { app_clamp_add(&tp->decay,      enc_delta[ENC_KNOB3] * 4, 0, 127); g_ui.knob_anim_ms[2] = kts; }
+        if (enc_delta[ENC_KNOB4]) { app_clamp_add(&tp->delay_send, enc_delta[ENC_KNOB4] * 4, 0, 127); g_ui.knob_anim_ms[3] = kts; }
     }
 
     /* ---- 4. Note Keys (27 physical keys — 100% stuck-note proof!) ---- */
@@ -453,6 +457,8 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             int8_t st = KEY_TO_STEP[i];
             if (st >= 0) {
                 uint8_t t = g_seq.active_trk;
+                g_ui.step_flash_ms  = now_ms ? now_ms : 1u;
+                g_ui.step_flash_idx = (uint8_t)st;
                 if (t == TRK_DRUM) {
                     uint8_t *cell = &pt->drum[g_ui.drum_lane][st];
                     *cell = (*cell == 0u) ? 120u : 0u;

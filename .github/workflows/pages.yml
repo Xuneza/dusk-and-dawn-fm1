@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-# Automatically builds NOCTURNE-1 and publishes the HTTPS Web-MIDI FM-1 Flasher
+# Automatically builds Dusk & Dawn and publishes the HTTPS Web-MIDI FM-1 Flasher
 # to GitHub Pages (https://<owner>.github.io/<repo>/).
 name: Deploy Web-MIDI Installer to GitHub Pages
 
@@ -18,10 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -46,7 +43,7 @@ jobs:
           mkdir -p build/pages
           cp web/install/index.html build/pages/index.html
           cp docs/card.png build/pages/card.png
-          cp build/dusk-and-dawn-1.1.0.fwsc build/pages/dusk-and-dawn-1.1.0.fwsc
+          cp build/dusk-and-dawn-1.2.0.fwsc build/pages/dusk-and-dawn-1.2.0.fwsc
           cp build/SHA256SUMS build/pages/SHA256SUMS
 
       - name: Setup Pages
@@ -57,6 +54,13 @@ jobs:
         with:
           path: build/pages
 
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
