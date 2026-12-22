@@ -1,10 +1,6 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: MPL-2.0
-     Dusk & Dawn — Interactive Browser Synth (by Xuneza)
-     Runs the exact unchanged M-VAVE FM-1 C firmware compiled to WebAssembly
-     (dusk_and_dawn.wasm): real 24-engine DSP audio, real 240x240 display,
-     all 14 printed buttons, 7 encoders, 27 LED-lit keys, computer keyboard,
-     Web-MIDI keyboard input, and persistent flash SAVE via localStorage. -->
+     Dusk & Dawn v0.5.0 — Interactive Browser Instrument for the M-VAVE FM-1 (by Xuneza) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -445,7 +441,7 @@
   <div class="brand">
     <div>
       <h1>Dusk &amp; Dawn</h1>
-      <div class="meta">M-VAVE FM-1 Firmware <strong>v2.3.0</strong> (<code>FM-1_7390230</code>) · Original DSP by <strong>Xuneza</strong></div>
+      <div class="meta">M-VAVE FM-1 Firmware <strong>v0.5.0</strong> (<code>FM-1_7390050</code>) · Melancholic Lullaby Instrument by <strong>Xuneza</strong></div>
     </div>
   </div>
   <div class="nav">
@@ -472,18 +468,18 @@
         <canvas id="lcd" width="240" height="240"></canvas>
         <div id="lcdOverlay" class="lcd-overlay">
           <div class="play-big">▶ Click to Power On &amp; Listen</div>
-          <div class="hint">Exact FM-1 C firmware running live in WebAssembly<br>Real 24-engine DSP · Real 240×240 screen</div>
+          <div class="hint">12 bittersweet lullaby worlds · 24 original voices<br>Weeping moon, distant clock tower &amp; hooded knight</div>
         </div>
       </div>
       <div class="lcd-caption">
-        <span id="statusLeft">WASM ready</span>
-        <span id="statusRight">44.1 kHz · 30 FPS</span>
+        <span id="statusLeft">Instrument ready</span>
+        <span id="statusRight">Stereo · Live Display</span>
       </div>
     </div>
 
     <div class="controls">
       <div>
-        <div class="section-lbl">Printed Rotary Encoders (Drag Up/Down, Scroll Wheel, or Tap − / +)</div>
+        <div class="section-lbl">Printed Rotary Knobs (Drag Up/Down, Scroll Wheel, or Tap − / +)</div>
         <div class="knobs-row" id="knobsTop"></div>
       </div>
       <div>
@@ -499,7 +495,7 @@
 
   <div class="kbd-wrap">
     <div class="kbd-head">
-      <span><strong>27-Key Seed Input (F3–G5)</strong> — Keys sculpt the live World Seed &amp; motif DNA (no live notes over the world); white keys edit gates/FX/mutes in SEQ/FX/GLO</span>
+      <span><strong>27-Key Seed Input (F3–G5)</strong> — Keys sculpt the live World Seed &amp; lullaby memory (no dry notes over the world); white keys edit steps, FX &amp; mutes in SEQ/FX/GLO</span>
       <span>Keys: <code>Z–M</code> &amp; <code>Q–I</code> · <code>Space</code> Play/Pause · <code>[</code> / <code>]</code> Seed Oct · <code>1–5</code> Modes</span>
     </div>
     <div class="piano" id="piano"></div>
@@ -507,8 +503,8 @@
 </div>
 
 <div class="footer">
-  <span>All 24 synthesis engines, 12 worlds &amp; environmental textures are synthesized from scratch in code by Xuneza (0 external samples).</span>
-  <span><code>SAVE</code> persists to browser storage · <a href="flash.html">Flash v2.3.0 onto a real M-VAVE FM-1</a></span>
+  <span>All 24 original voices, 12 bittersweet worlds &amp; evolving atmospheric textures are crafted from scratch by Xuneza.</span>
+  <span><code>SAVE</code> persists to browser storage · <a href="flash.html">Flash v0.5.0 onto a real M-VAVE FM-1</a></span>
 </div>
 
 <script>
@@ -926,7 +922,7 @@
     audioRunning = true;
     btn.classList.add("on");
     btn.textContent = "🔊 Audio On";
-    document.getElementById("statusLeft").textContent = "Running FM-1_7390230";
+    document.getElementById("statusLeft").textContent = "Playing · FM-1_7390050";
   }
 
   function ensureAudio() {

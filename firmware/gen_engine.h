@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.3.0 — Seed-Driven Melancholic Generative Engine (by Xuneza)
+ * Dusk & Dawn v0.5.0 — Seed-Driven Melancholic Generative Engine (by Xuneza)
  *
  * Original procedural generative architecture for the M-VAVE FM-1:
  *   - 6-digit deterministic World Seeds (000000..999999) deriving FULL musical & timbral DNA:
@@ -158,7 +158,7 @@ typedef struct {
     uint8_t  realm;                  /* 0..11 current themed world */
     uint8_t  scale;                  /* 0..8 current scale */
     uint8_t  root;                   /* 0..11 root pitch class */
-    uint8_t  bpm;                    /* 32..130 ambient pulse */
+    uint8_t  bpm;                    /* 32..84 curated ambient pulse */
     uint8_t  playing;                /* 1 = autonomous generative world running */
     uint8_t  active_layer;           /* 0..3 selected layer */
     int8_t   octave_shift;           /* -2..+2 keyboard seed-input register offset */
@@ -203,12 +203,15 @@ typedef struct {
     uint8_t  turing_deg[MAX_LOOP_STEPS];
     int8_t   turing_oct[MAX_LOOP_STEPS];
 
-    /* Runtime Clock & Harmonic Arc */
+    /* Runtime Clock & Harmonic Conductor */
     uint32_t sample_acc;
     uint32_t step_samples;
     uint32_t tick_count;
     uint32_t rng;                    /* live stepping PRNG seeded from seed */
     uint8_t  chord_slot;             /* 0..3 progression index */
+    uint8_t  bar_pos;                /* 0..bar_len-1 synchronized harmonic bar position */
+    int8_t   cur_chord_deg;          /* active harmonic chord degree shared by DRONE, SHADE & BELLS */
+    uint8_t  bell_cooldown;          /* breath-spacing guard preventing jumbled back-to-back lead notes */
     uint8_t  director_phase;         /* 0..3 (WISTFUL/GRIEF/FADING/ENDINGS) */
     uint8_t  cur_chord_root;         /* current harmonic root MIDI */
     uint8_t  gen_prev_shade[3];
@@ -216,7 +219,7 @@ typedef struct {
     uint8_t  gen_prev_bell;
     uint8_t  gen_bell_gate;
     uint32_t held_keys;              /* physical keys currently depressed (visual LED feedback only) */
-    uint8_t  final_ost_step;         /* 0..7 Final Hour countdown pendulum & elegy phrase step */
+    uint8_t  final_ost_step;         /* 0..15 Final Hour countdown pendulum & elegy phrase step */
 
     /* Procedural Landscape Geometry (derived deterministically from seed!) */
     uint8_t  mtn_far[32];            /* far peak silhouette heights */
@@ -353,6 +356,34 @@ static void gen_build_dark_voicing(uint8_t scale, uint8_t root, uint8_t base_mid
     gen_build_dark_voicing_ex(scale, root, base_midi, 0u, out);
 }
 
+/* Consonant Harmonic Gravity: locks lead melodies to lush chord tones on strong beats
+ * and singing suspensions/add9s on weak beats so no seed or knob combination ever jumbles! */
+static int32_t gen_harmonize_lead_deg(uint8_t scale, int32_t chord_deg, int32_t cand_deg, uint8_t is_strong)
+{
+    int32_t sc_cnt = (int32_t)AMBIENT_SCALES[scale % SCALE_COUNT].count;
+    int32_t c = chord_deg % sc_cnt;
+    if (c < 0) c += sc_cnt;
+    int32_t d = cand_deg % sc_cnt;
+    if (d < 0) d += sc_cnt;
+    int32_t rel = (d - c + sc_cnt) % sc_cnt;
+
+    if (sc_cnt == 7) {
+        /* 7-note scales:
+         * Strong beats -> chord tones {0=root, 2=3rd, 4=5th, 6=luminous 7th} (zero 2nd/4th/b6 clashes)
+         * Weak beats   -> chord tones + lush 9th/sus2 {0, 1, 2, 4, 6} (avoids harsh 4th & b6 rubs!) */
+        static const int8_t STRONG_MAP[7] = { 0, 2, 2, 4, 4, 4, 6 };
+        static const int8_t WEAK_MAP[7]   = { 0, 1, 2, 2, 4, 4, 6 };
+        rel = is_strong ? STRONG_MAP[rel] : WEAK_MAP[rel];
+    } else if (sc_cnt == 5) {
+        /* 5-note scales (Maj Pent & Hirajoshi): degrees {0, 2, 3} are Root, 3rd, and 5th! */
+        if (is_strong) {
+            static const int8_t PENT_STRONG[5] = { 0, 0, 2, 3, 3 };
+            rel = PENT_STRONG[rel];
+        }
+    }
+    return (c + rel) % sc_cnt;
+}
+
 static void gen_update_tempo(gen_engine_t *g)
 {
     /* 7-Phase emotional tempo arc:
@@ -360,12 +391,12 @@ static void gen_update_tempo(gen_engine_t *g)
      * Dusk 3 (70%, collapsed exhaustion) -> Final Hour (82%, steady solemn countdown pendulum!) */
     static const uint8_t PHASE_BPM_PCT[CYCLE_PHASE_COUNT] = { 108, 100, 94, 86, 78, 70, 82 };
     int32_t seeded_bpm = (int32_t)g->bpm + (int32_t)g->seed_bpm_off;
-    if (seeded_bpm < 30) seeded_bpm = 30;
-    if (seeded_bpm > 130) seeded_bpm = 130;
+    if (seeded_bpm < 32) seeded_bpm = 32;
+    if (seeded_bpm > 84) seeded_bpm = 84;
     uint32_t eff_bpm = ((uint32_t)seeded_bpm * PHASE_BPM_PCT[g->cycle_phase % CYCLE_PHASE_COUNT]) / 100u;
-    if (eff_bpm < 22u) eff_bpm = 22u;
-    if (eff_bpm > 136u) eff_bpm = 136u;
-    /* Spacious ambient waltz/vigil pulse (~0.85 - 1.75 s per tick) */
+    if (eff_bpm < 26u) eff_bpm = 26u;
+    if (eff_bpm > 90u) eff_bpm = 90u;
+    /* Spacious ambient waltz/vigil pulse (~0.62 - 1.75 s per tick) */
     g->step_samples = (NOCT_SAMPLE_RATE * 52u) / eff_bpm;
 }
 
@@ -520,6 +551,9 @@ static void gen_rebuild_from_seed(gen_engine_t *g, uint32_t new_seed)
     g->mtn_mid[7] = 28; g->mtn_mid[8] = 31; g->mtn_mid[9] = 30; g->mtn_mid[10] = 24;
 
     g->chord_slot     = 0;
+    g->bar_pos        = 0;
+    g->cur_chord_deg  = 0;
+    g->bell_cooldown  = 0;
     g->director_phase = 0;
     g->final_ost_step = 0;
     g->cur_chord_root = (uint8_t)(36u + (g->root % 12u));
@@ -543,8 +577,8 @@ static void gen_apply_realm(gen_engine_t *g, synth_t *s, uint8_t realm_idx, uint
     g->evolve  = 80;
 
     static const uint8_t CLEAN_TIMBRE[LAY_COUNT] = { 34, 40, 38, 36 };
-    static const uint8_t AMBIENT_ATK[LAY_COUNT]  = { 102, 106,  10, 72 };
-    static const uint8_t AMBIENT_DEC[LAY_COUNT]  = { 118, 120, 112, 92 };
+    static const uint8_t AMBIENT_ATK[LAY_COUNT]  = { 102, 102,  10, 72 };
+    static const uint8_t AMBIENT_DEC[LAY_COUNT]  = { 114, 108, 108, 92 };
     for (l = 0; l < LAY_COUNT; l++) {
         s->lay[l].engine = rm->engines[l];
         s->lay[l].level  = rm->levels[l];
@@ -556,10 +590,13 @@ static void gen_apply_realm(gen_engine_t *g, synth_t *s, uint8_t realm_idx, uint
         s->lay[l].mute   = 0;
         g->lay_freq[l]   = rm->lay_freq[l];
     }
-    /* Clay Flute (BELL eng 1) sings with a gentle breathy swell */
+    /* Clay Flute (BELL eng 1) & Bowed Glass (BELL eng 3) sing with tender breathy swells */
     if (rm->engines[LAY_BELLS] == 1u) {
         s->lay[LAY_BELLS].attack = 42u;
         s->lay[LAY_BELLS].decay  = 104u;
+    } else if (rm->engines[LAY_BELLS] == 3u) {
+        s->lay[LAY_BELLS].attack = 46u;
+        s->lay[LAY_BELLS].decay  = 108u;
     }
 
     s->fx.verb_size    = rm->verb_size;
@@ -707,6 +744,9 @@ static void gen_on_dawn_rebirth(gen_engine_t *g, synth_t *s)
     g->culmination          = 0u;
     g->culm_toll_stage      = 0u;
     g->chord_slot           = 0u;
+    g->bar_pos              = 0u;
+    g->cur_chord_deg        = 0;
+    g->bell_cooldown        = 1u;
     g->director_phase       = 0u;
     g->final_ost_step       = 0u;
     s->culmination_shimmer  = 0u;
@@ -941,7 +981,11 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
             6, 5, 4, 2,  5, 3, 1, 0   /* Verse B: soaring high reach before final sigh to tonic */
         };
 
-        /* 1. Relentless low pendulum pulse on DRONE (every 2 ticks) */
+        uint8_t sc_cnt = AMBIENT_SCALES[g->scale % SCALE_COUNT].count;
+        uint8_t cidx   = (ost >> 1) & 7u;
+        g->cur_chord_deg = (int8_t)((((int32_t)FINAL_CHORD[cidx] % (int32_t)sc_cnt) + (int32_t)sc_cnt) % (int32_t)sc_cnt);
+
+        /* 1. Relentless low pendulum pulse on DRONE (every 2 ticks, locked to active chord!) */
         if (!s->lay[LAY_DRONE].mute && g->lay_freq[LAY_DRONE] > 0u && (ost & 1u) == 0u) {
             g->rng = gen_hash(g->rng, g->tick_count + 11u);
             if (ost == 0u || ost == 8u || (g->rng % 100u) < (uint32_t)g->lay_freq[LAY_DRONE] + 25u) {
@@ -953,11 +997,10 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
             }
         }
 
-        /* 2. Sinking fatalistic cathedral chords on SHADE (every 2..4 ticks) */
-        if (!s->lay[LAY_SHADE].mute && g->lay_freq[LAY_SHADE] > 0u && (ost & 1u) == 0u && (ost % 4u == 0u || ost == 12u)) {
+        /* 2. Sinking fatalistic cathedral chords on SHADE (clean 4-tick harmonic bars, zero overlap!) */
+        if (!s->lay[LAY_SHADE].mute && g->lay_freq[LAY_SHADE] > 0u && (ost % 4u) == 0u) {
             g->rng = gen_hash(g->rng, g->tick_count + 12u);
-            if ((g->rng % 100u) < (uint32_t)g->lay_freq[LAY_SHADE] + 25u) {
-                uint8_t cidx = (ost >> 1) & 7u;
+            if (ost == 0u || ost == 8u || (g->rng % 100u) < (uint32_t)g->lay_freq[LAY_SHADE] + 25u) {
                 uint8_t base = gen_degree_to_midi(g->scale, g->root, 4u, FINAL_CHORD[cidx]);
                 if (base > 56u) base -= 12u;
                 uint8_t tri[3];
@@ -971,27 +1014,30 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                     g->gen_prev_shade[c] = n;
                     synth_note_on_ex(s, LAY_SHADE, n, (uint8_t)(76u + c * 4u), VOICE_OWNER_GEN);
                 }
-                g->gen_shade_gate = 5u;
+                g->gen_shade_gate = 4u;
             }
         }
 
-        /* 3. Soaring fragile weeping high melody on BELLS (alternates low toll & octave-6 elegy!) */
+        /* 3. Soaring fragile weeping high melody on BELLS (harmonized cleanly against FINAL_CHORD!) */
         if (!s->lay[LAY_BELLS].mute && g->lay_freq[LAY_BELLS] > 0u) {
-            g->rng = gen_hash(g->rng, g->tick_count + 13u);
-            uint32_t bp = ((uint32_t)g->lay_freq[LAY_BELLS] * (60u + ((uint32_t)g->density >> 1))) / 100u;
-            if (ost == 0u || ost == 8u || ((ost & 1u) == 0u && (g->rng % 100u) < bp)) {
-                uint8_t sc_cnt = AMBIENT_SCALES[g->scale % SCALE_COUNT].count;
-                int32_t deg = ((ost & 3u) == 2u) ? (int32_t)g->turing_deg[ost] : FINAL_MEL[ost];
-                /* Verse B lifts into aching high octave-6 tears! */
-                uint8_t oct = (ost >= 8u && ost < 14u) ? 6u : 5u;
-                uint8_t bnote = gen_degree_to_midi(g->scale, g->root, oct, deg % sc_cnt);
-                bnote = gen_apply_melancholy_semitone(g->scale, g->root, bnote, ph);
-                /* Tragic half-step tear on step 14 (b2 -> tonic sigh!) */
-                if (ost == 14u && bnote > 36u) bnote--;
-                if (g->gen_prev_bell) synth_note_off_ex(s, LAY_BELLS, g->gen_prev_bell, VOICE_OWNER_GEN);
-                g->gen_prev_bell = bnote;
-                g->gen_bell_gate = 4u;
-                synth_note_on_ex(s, LAY_BELLS, bnote, (uint8_t)(76u + (ost >= 8u ? 12u : 0u) + (g->rng & 11u)), VOICE_OWNER_GEN);
+            if (g->bell_cooldown > 0u) {
+                g->bell_cooldown--;
+            } else {
+                g->rng = gen_hash(g->rng, g->tick_count + 13u);
+                uint32_t bp = ((uint32_t)g->lay_freq[LAY_BELLS] * (60u + ((uint32_t)g->density >> 1))) / 100u;
+                if (ost == 0u || ost == 8u || ((ost & 1u) == 0u && (g->rng % 100u) < bp)) {
+                    int32_t raw_deg = ((ost & 3u) == 2u) ? (int32_t)g->turing_deg[ost] : (int32_t)FINAL_MEL[ost];
+                    int32_t hdeg    = gen_harmonize_lead_deg(g->scale, (int32_t)g->cur_chord_deg, raw_deg, (ost & 3u) == 0u ? 1u : 0u);
+                    /* Verse B lifts into aching high octave-6 tears! */
+                    uint8_t oct   = (ost >= 8u && ost < 14u) ? 6u : 5u;
+                    uint8_t bnote = gen_degree_to_midi(g->scale, g->root, oct, hdeg);
+                    bnote = gen_apply_melancholy_semitone(g->scale, g->root, bnote, ph);
+                    if (g->gen_prev_bell) synth_note_off_ex(s, LAY_BELLS, g->gen_prev_bell, VOICE_OWNER_GEN);
+                    g->gen_prev_bell = bnote;
+                    g->gen_bell_gate = 3u;
+                    g->bell_cooldown = 1u; /* Always leaves at least 1 tick of breath! */
+                    synth_note_on_ex(s, LAY_BELLS, bnote, (uint8_t)(76u + (ost >= 8u ? 12u : 0u) + (g->rng & 11u)), VOICE_OWNER_GEN);
+                }
             }
         }
 
@@ -1017,8 +1063,10 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
     }
 
     /* =========================================================================
-     * PHASES 0..5 (DAWN 1 -> DUSK 3): 6 DISTINCT CHAPTER PROGRESSIONS +
-     * B-SECTION HARMONIC BRIDGE + 4-BAR PHRASE DEVELOPMENT!
+     * PHASES 0..5 (DAWN 1 -> DUSK 3): UNIFIED HARMONIC CONDUCTOR +
+     * 6 CHAPTER PROGRESSIONS + B-SECTION BRIDGE + 4-BAR PHRASE DEVELOPMENT!
+     * DRONE, SHADE, and BELLS always obey the exact same harmonic bar chord,
+     * eliminating muddiness and clashing intervals at every knob setting!
      * ========================================================================= */
     static const int8_t PROGS_DAWN1[6][4] = {
         { 0, 2, 5, 4 }, /* hopeful fragile opening (i -> III -> bVI -> v) */
@@ -1053,44 +1101,65 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
         { 0, 5, 3, 1 }, /* abyssal descent */
     };
 
-    uint8_t pidx = g->seed_prog_idx % 6u;
+    uint8_t sc_cnt = AMBIENT_SCALES[g->scale % SCALE_COUNT].count;
+    uint8_t pidx   = g->seed_prog_idx % 6u;
     const int8_t *prog = (ph == 0u) ? PROGS_DAWN1[pidx] :
                          (ph == 1u) ? PROGS_DUSK1[pidx] :
                          (ph < 4u)  ? PROGS_DAY2[pidx]  : PROGS_DAY3[pidx];
     /* Act 2 modulates to a real B-section bridge (+3 subdominant or +5 submediant) when evolve >= 35! */
     int32_t bridge_off = (section_act == 2u && g->evolve >= 35u) ? ((ph & 1u) ? 5 : 3) : 0;
 
-    /* 1. DRONE Loop: glacial harmonic gravity shifts + B-section modulation */
+    /* Meter-Locked Harmonic Bar Boundary: 6 ticks (3/4 & 6/8), 4 ticks (4/4), or 5 ticks (5/4) */
+    static const uint8_t METER_BAR_LEN[4] = { 6u, 6u, 4u, 5u };
+    uint8_t bar_len      = METER_BAR_LEN[g->seed_meter & 3u];
+    uint8_t bar_pos      = g->bar_pos % bar_len;
+    uint8_t is_bar_start = (bar_pos == 0u) ? 1u : 0u;
+    uint8_t is_strong    = (bar_pos == 0u ||
+                            (bar_len == 6u && bar_pos == 3u) ||
+                            (bar_len == 4u && bar_pos == 2u) ||
+                            (bar_len == 5u && bar_pos == 3u)) ? 1u : 0u;
+
+    {
+        int32_t raw_cd = ((int32_t)prog[g->chord_slot] + bridge_off) % (int32_t)sc_cnt;
+        if (raw_cd < 0) raw_cd += (int32_t)sc_cnt;
+        g->cur_chord_deg = (int8_t)raw_cd;
+    }
+
+    /* 1. DRONE Layer: unified harmonic bass foundation (re-anchors cleanly on bar downbeats!) */
     {
         uint8_t st = g->loop_step[LAY_DRONE];
         uint8_t df = g->lay_freq[LAY_DRONE];
-        if (df > 0u && (g->gate_mask[LAY_DRONE] & (1u << st)) && !s->lay[LAY_DRONE].mute) {
+        uint8_t want_drone = (is_bar_start || (s->drone.gate == 0u && (g->gate_mask[LAY_DRONE] & (1u << st)))) ? 1u : 0u;
+        if (df > 0u && want_drone && !s->lay[LAY_DRONE].mute) {
             g->rng = gen_hash(g->rng, g->tick_count + 1u);
-            if (st == 0u || (g->rng % 100u) < (uint32_t)df) {
-                if ((g->rng % 100u) < (uint32_t)(38u + (g->drift >> 1))) {
-                    g->chord_slot = (uint8_t)((g->chord_slot + 1u) & 3u);
-                }
-                int32_t deg = (int32_t)prog[g->chord_slot] + bridge_off;
-                uint8_t dnote = gen_degree_to_midi(g->scale, g->root, 4u, deg);
+            if (is_bar_start && (df >= 20u || (g->rng % 100u) < (uint32_t)df)) {
+                uint8_t dnote = gen_degree_to_midi(g->scale, g->root, 4u, (int32_t)g->cur_chord_deg);
                 dnote = gen_apply_melancholy_semitone(g->scale, g->root, dnote, ph);
                 if (dnote > 54u) dnote -= 12u;
                 g->cur_chord_root = dnote;
                 synth_note_on_ex(s, LAY_DRONE, dnote, (ph >= 4u) ? 94u : 90u, VOICE_OWNER_GEN);
+            } else if (!is_bar_start && (g->rng % 100u) < (uint32_t)df) {
+                uint8_t dnote = gen_degree_to_midi(g->scale, g->root, 4u, (int32_t)g->cur_chord_deg);
+                dnote = gen_apply_melancholy_semitone(g->scale, g->root, dnote, ph);
+                if (dnote > 54u) dnote -= 12u;
+                g->cur_chord_root = dnote;
+                synth_note_on_ex(s, LAY_DRONE, dnote, 86u, VOICE_OWNER_GEN);
             }
         }
     }
 
-    /* 2. SHADE Loop: 3-voice bittersweet harmony with evolving voicing across phases & acts! */
+    /* 2. SHADE Layer: 3-voice bittersweet harmony locked strictly to harmonic bar boundaries!
+     *    Zero mid-bar competing chords — every harmony bloom crossfades like velvet! */
     {
         uint8_t st = g->loop_step[LAY_SHADE];
         uint8_t sf = g->lay_freq[LAY_SHADE];
-        if (sf > 0u && (g->gate_mask[LAY_SHADE] & (1u << st)) && !s->lay[LAY_SHADE].mute) {
+        uint8_t want_shade = (is_bar_start || (g->gen_shade_gate == 0u && is_strong && (g->gate_mask[LAY_SHADE] & (1u << st)))) ? 1u : 0u;
+        if (sf > 0u && want_shade && !s->lay[LAY_SHADE].mute) {
             g->rng = gen_hash(g->rng, g->tick_count + 2u);
-            uint32_t s_prob = (((uint32_t)g->density + 28u) * (uint32_t)sf) / 100u;
+            uint32_t s_prob = (((uint32_t)g->density + 32u) * (uint32_t)sf) / 100u;
             if (s_prob > 100u) s_prob = 100u;
-            if ((st == 0u && sf >= 25u) || (g->rng % 100u) < s_prob) {
-                int32_t deg = (int32_t)prog[g->chord_slot] + bridge_off;
-                uint8_t base = gen_degree_to_midi(g->scale, g->root, 4u, deg);
+            if ((is_bar_start && sf >= 25u) || (g->rng % 100u) < s_prob) {
+                uint8_t base = gen_degree_to_midi(g->scale, g->root, 4u, (int32_t)g->cur_chord_deg);
                 if (base > 57u) base -= 12u;
                 /* Voicing morphs organically across acts & days (open -> close weeping -> inverted -> cathedral) */
                 uint8_t vstyle = (uint8_t)((g->seed_voicing + section_act + (ph >> 1)) & 3u);
@@ -1105,27 +1174,29 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                     g->gen_prev_shade[c] = n;
                     synth_note_on_ex(s, LAY_SHADE, n, (uint8_t)(vel_base + c * 4u), VOICE_OWNER_GEN);
                 }
-                g->gen_shade_gate = 7u + (uint8_t)(g->rng & 3u);
+                g->gen_shade_gate = bar_len;
             }
         }
     }
 
-    /* 3. BELLS Loop: 4-Bar Phrase Development (Statement -> Answer -> Inversion -> Hollow Sigh)
-     *    + Day 3 chromatic weeping half-step tears & progressive thinning! */
+    /* 3. BELLS Layer: 4-Bar Phrase Development + Consonant Chord-Tone Gravity + Breath Cooldown!
+     *    No matter what seed, density, or custom gates are dialed, melody always sings cleanly! */
     {
         uint8_t st = g->loop_step[LAY_BELLS];
         uint8_t bf = g->lay_freq[LAY_BELLS];
-        if (bf > 0u && (g->gate_mask[LAY_BELLS] & (1u << st)) && !s->lay[LAY_BELLS].mute) {
+        if (g->bell_cooldown > 0u) {
+            g->bell_cooldown--;
+        } else if (bf > 0u && (g->gate_mask[LAY_BELLS] & (1u << st)) && !s->lay[LAY_BELLS].mute) {
             g->rng = gen_hash(g->rng, g->tick_count + 3u);
             /* Bar 3 (Hollow Sigh) & Act 3 (Receding) naturally open breathing silence! */
             int32_t bar_mod = (phrase_bar == 3u) ? -14 : ((phrase_bar == 1u) ? 8 : 0);
             int32_t act_mod = (section_act == 3u) ? -16 : ((section_act == 0u) ? 10 : 0);
-            int32_t base_p = (int32_t)g->density + 26 - (int32_t)ph * 5 + bar_mod + act_mod;
+            int32_t base_p = (int32_t)g->density + 24 - (int32_t)ph * 5 + bar_mod + act_mod;
             if (base_p < 18) base_p = 18;
+            if (base_p > 88) base_p = 88;
             uint32_t bell_prob = ((uint32_t)base_p * (uint32_t)bf) / 100u;
-            if (bell_prob > 100u) bell_prob = 100u;
-            if ((st == 0u && bf >= 25u) || (g->rng % 100u) < bell_prob) {
-                uint8_t sc_cnt = AMBIENT_SCALES[g->scale % SCALE_COUNT].count;
+            if (bell_prob > 95u) bell_prob = 95u;
+            if ((is_bar_start && bf >= 30u) || (g->rng % 100u) < bell_prob) {
                 /* Mutate shift-register gently unless Motif Lock (LFO) or Deja Vu 100% holds it */
                 if (!g->motif_lock && (g->rng % 100u) >= g->deja_vu) {
                     uint32_t hr = gen_hash(g->rng, st + 91u);
@@ -1142,17 +1213,21 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                 int32_t pdeg = (int32_t)g->turing_deg[st];
                 int32_t poct = 5 + g->turing_oct[st];
                 if (phrase_bar == 1u) {
-                    /* Bar 1 (Hopeful Answer): lifts +2 degrees (or fifth) into brighter hopeful reach */
+                    /* Bar 1 (Hopeful Answer): lifts +2 degrees into brighter hopeful reach */
                     pdeg += (ph < 4u) ? 2 : 1;
-                    if (ph == 0u && (st & 3u) == 0u) poct++;
+                    if (ph == 0u && is_bar_start) poct++;
                 } else if (phrase_bar == 2u) {
                     /* Bar 2 (Weeping Inversion): mirrors motif downward in poignant reflection */
                     pdeg = (int32_t)sc_cnt + 4 - pdeg;
                 } else if (phrase_bar == 3u) {
-                    /* Bar 3 (Hollow Cadence): descends gently toward root/3rd sigh */
+                    /* Bar 3 (Hollow Cadence): settles gently toward chord tone sigh */
                     pdeg = (pdeg > 0) ? (pdeg - 1) : 0;
                 }
                 if (bridge_off > 0) pdeg += (bridge_off == 3 ? 2 : 3);
+
+                /* Harmonic Conductor Guardrail: lock to consonant chord tones / lush add9s! */
+                pdeg = gen_harmonize_lead_deg(g->scale, (int32_t)g->cur_chord_deg, pdeg, is_strong);
+
                 /* Day 3 sinks into lonely weeping lower register */
                 if (ph >= 4u && poct > 4 && ((st & 1u) == 1u || ph == 5u)) poct--;
                 if (poct < 4) poct = 4;
@@ -1160,14 +1235,11 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
 
                 uint8_t bnote = gen_degree_to_midi(g->scale, g->root, (uint8_t)poct, pdeg);
                 bnote = gen_apply_melancholy_semitone(g->scale, g->root, bnote, ph);
-                /* Day 3 chromatic weeping tear (aching b2/b6 half-step sigh on Bar 2/3 cadences!) */
-                if (ph >= 4u && phrase_bar >= 2u && ((g->rng & 7u) == 0u) && bnote > 36u) {
-                    bnote--;
-                }
                 if (g->gen_prev_bell) synth_note_off_ex(s, LAY_BELLS, g->gen_prev_bell, VOICE_OWNER_GEN);
                 g->gen_prev_bell = bnote;
-                g->gen_bell_gate = (ph >= 4u) ? 5u : 4u;
-                uint8_t bvel = (ph >= 4u) ? (uint8_t)(70u + (g->rng & 19u)) : (uint8_t)(82u + (g->rng & 25u));
+                g->gen_bell_gate = (ph >= 4u) ? 4u : 3u;
+                g->bell_cooldown = (ph >= 4u || phrase_bar == 3u) ? 2u : 1u;
+                uint8_t bvel = (ph >= 4u) ? (uint8_t)(72u + (g->rng & 15u)) : (uint8_t)(82u + (g->rng & 19u));
                 synth_note_on_ex(s, LAY_BELLS, bnote, bvel, VOICE_OWNER_GEN);
             }
         }
@@ -1191,7 +1263,14 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
         }
     }
 
-    /* Advance all 4 Unequal Coprime Loops AFTER evaluating the current step */
+    /* Advance harmonic bar position & all 4 loops AFTER evaluating the current step */
+    g->bar_pos = (uint8_t)((bar_pos + 1u) % bar_len);
+    if (g->bar_pos == 0u) {
+        g->rng = gen_hash(g->rng, g->tick_count + 7u);
+        if ((g->rng % 100u) < (uint32_t)(72u + (g->drift >> 2))) {
+            g->chord_slot = (uint8_t)((g->chord_slot + 1u) & 3u);
+        }
+    }
     uint32_t l;
     for (l = 0; l < LAY_COUNT; l++) {
         uint8_t len = g->loop_len[l] < 3u ? 3u : (g->loop_len[l] > MAX_LOOP_STEPS ? MAX_LOOP_STEPS : g->loop_len[l]);

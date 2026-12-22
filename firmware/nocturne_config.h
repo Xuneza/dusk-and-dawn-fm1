@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.0.0 — "The Hero Is Lost"
- * Seed-Based Dark Ambient Generative Synthesizer for the M-VAVE FM-1
+ * Dusk & Dawn v0.5.0 — "The Hero Is Lost"
+ * Seed-Based Melancholic Generative Synthesizer for the M-VAVE FM-1
  * By Xuneza — built on hugelton/felucca-bsp.
  *
  * Hardware identities, flash chip contracts, panel control indices, and memory macros.
@@ -10,10 +10,10 @@
 
 /* ---- Firmware Identity (The Firmware Hub unique FM-1_ ID) ---- */
 #ifndef DUSKDAWN_ID
-#define DUSKDAWN_ID "FM-1_7390230"
+#define DUSKDAWN_ID "FM-1_7390050"
 #endif
 #ifndef DUSKDAWN_VER
-#define DUSKDAWN_VER "2.3.0"
+#define DUSKDAWN_VER "0.5.0"
 #endif
 #define DUSKDAWN_NAME "Dusk & Dawn"
 
@@ -99,7 +99,7 @@ static const int8_t KEY_TO_STEP[27] = {
 enum {
     LAY_DRONE = 0, /* Mourn Sub, Worn Organ, Grief Bow, Hollow Choir, Toll Pedal, Fade Brass */
     LAY_SHADE = 1, /* 3-Voice Polyphonic Heal Hymn, Weep Strings, Ash Choir, Reed Lament, Glass Veil, Last Breath */
-    LAY_BELLS = 2, /* 3-Voice Polyphonic Lull Box, Clay Flute, Felt Piano, Tin Harp, Toll Bell, Tear Chime */
+    LAY_BELLS = 2, /* 3-Voice Polyphonic Lull Box, Clay Flute, Felt Piano, Bowed Glas, Cath Toll, Weep Lute */
     LAY_ATMOS = 3, /* Real-time Procedural World Environment: Wind, Rain, Rumble, Fire, Tape, Sonar */
     LAY_COUNT = 4
 };

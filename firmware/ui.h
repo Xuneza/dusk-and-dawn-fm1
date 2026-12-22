@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.0.0 — "The Hero Is Lost" Atmospheric 240x240 IPS Renderer (RGB565)
+ * Dusk & Dawn v0.5.0 — "The Hero Is Lost" Atmospheric 240x240 IPS Renderer (RGB565)
  *
  * Pure 32-bit integer graphics @ 30 FPS (zero float, zero heap, zero 64-bit mul):
  *   - Living procedural "Lost Hero" landscape driven deterministically by the 6-digit Seed:
@@ -519,37 +519,28 @@ static void ui_draw_knob_bar(const char *const lbl[4], const int32_t val[4],
     }
 }
 
-/* ---- Unique 7-Phase Looming Moon (Ghostly Orbital Ring, Glowing Fracture Veins, Ember Tears & Grimace) ---- */
+/* ---- Unique 7-Phase Sad Weeping Moon (Clean Sphere, Sorrowful Face & Profuse Bloody Tears) ---- */
 static void ui_draw_ominous_moon(int32_t mx, int32_t my, int32_t r, uint32_t prog,
                                  uint32_t phase, uint8_t culm,
                                  const ui_theme_t *th, uint32_t now_ms, int32_t audio_pk)
 {
-    uint32_t pulse = ui_pulse16(now_ms, 4u); /* 0..16 fiery eye & fissure flicker */
-    uint32_t dread = (prog * 16u) / 1000u;   /* 0..16 intensifies Dawn 1 -> Final Hour */
-    uint32_t culm16 = (uint32_t)culm >> 3;   /* 0..15 golden-white climax flare */
+    uint32_t pulse  = ui_pulse16(now_ms, 4u); /* 0..16 gentle glow & tear shimmer */
+    uint32_t dread  = (prog * 16u) / 1000u;   /* 0..16 intensifies Dawn 1 -> Final Hour */
+    uint32_t culm16 = (uint32_t)culm >> 3;    /* 0..15 golden-white climax flare */
 
-    /* 1. Looming Atmospheric Halo (pale lunar -> blood-amber -> incandescent gold-white at climax) */
+    /* 1. Solemn Atmospheric Halo (clean celestial aura — zero side rings/arms!) */
     uint16_t aura_col = ui_blend565(th->moon, COL_ROSE, (dread * 12u) >> 4);
     if (culm16 > 0u) aura_col = ui_blend565(aura_col, COL_TEXT, culm16);
     ui_halo(mx, my, r + 12 + (int32_t)(dread >> 2) + (int32_t)culm16, aura_col, 5u + (dread >> 3));
 
-    /* 2. Unique Ghostly Tilted Orbital Ring (curving softly behind upper lunar crown!) */
-    if (r >= 12) {
-        uint16_t ring_col = ui_blend565(th->moon, (phase >= 5u) ? COL_AMBER : th->accent2, 8u);
-        int32_t rw = r + 7 + (r / 5);
-        int32_t rx;
-        for (rx = -rw; rx <= rw; rx++) {
-            int32_t ry = (rx * 3) / 10 - (r / 3) + ((rx * rx) / (rw * 3 + 1));
-            uint32_t ra = (rx < -r || rx > r) ? 7u : 3u;
-            ui_pblend(mx + rx, my + ry, ring_col, ra);
-        }
-    }
-
-    /* 3. 3D Shaded Cratered Stone Sphere */
+    /* 2. 3D Shaded Cratered Stone Sphere */
     uint16_t stone_dk  = ui_blend565(COL_BG, th->moon, 6u);
     uint16_t stone_mid = ui_blend565(th->mtn_far, th->moon, 11u);
     uint16_t stone_hi  = ui_blend565(stone_mid, th->moon, 11u);
-    uint16_t cavity    = RGB565(12, 6, 18); /* deep shadowy sockets & mouth recess */
+    uint16_t cavity    = RGB565(14, 6, 18);  /* deep shadowed eye sockets & sorrowful mouth */
+    uint16_t blood_dk  = RGB565(132, 10, 24);
+    uint16_t blood_mid = RGB565(208, 20, 44);
+    uint16_t blood_hi  = RGB565(250, 74, 96);
 
     ui_circle_fill(mx, my, r, stone_dk);
     ui_circle_fill(mx - (r >> 4), my - (r >> 4), r - 1, stone_mid);
@@ -569,127 +560,151 @@ static void ui_draw_ominous_moon(int32_t mx, int32_t my, int32_t r, uint32_t pro
         if (r >= 20) ui_circle_fill(mx + (r * 1) / 12, my - (r * 7) / 10, 2, stone_dk);
     }
 
-    /* 4. Unique Jagged Lunar Stone Fractures (dark cracks -> glowing crimson/gold ember veins!) */
+    /* 3. Weathered Lunar Fractures (deepen into crimson grief veins on Day 3 & Final Hour) */
     if (r >= 15) {
         uint16_t crack_col = stone_dk;
         if (phase >= 4u) {
-            uint16_t vein = (phase >= 6u) ? ui_blend565(COL_ROSE, COL_AMBER, 6u + (pulse >> 1))
-                                          : ui_blend565(stone_dk, COL_ROSE, 7u + (pulse >> 2));
+            uint16_t vein = (phase >= 6u) ? ui_blend565(blood_mid, COL_AMBER, 4u + (pulse >> 2))
+                                          : ui_blend565(stone_dk, blood_mid, 8u + (pulse >> 2));
             if (culm16 > 0u) vein = ui_blend565(vein, COL_TEXT, culm16);
             crack_col = vein;
         }
         int32_t f, flen = r / 2;
         for (f = 0; f < flen; f++) {
-            /* Upper-left crown fracture zigzagging down toward left brow */
             int32_t fx1 = mx - (r / 4) - (f / 2) + ((f & 4) ? 1 : 0);
             int32_t fy1 = my - (r * 4) / 5 + f;
             ui_pset(fx1, fy1, crack_col);
-            if (phase >= 5u) ui_pblend(fx1 + 1, fy1, crack_col, 8u);
-            /* Right temple jagged fissure branching outward */
             int32_t fx2 = mx + (r / 3) + (f / 2);
             int32_t fy2 = my - (r / 2) + (f / 2) + ((f & 2) ? 1 : 0);
             ui_pset(fx2, fy2, crack_col);
-            /* Lower-left cheek fracture on Day 3 & Final Hour */
-            if (phase >= 4u && f < (flen * 2) / 3) {
-                int32_t fx3 = mx - (r * 3) / 5 + (f / 3);
-                int32_t fy3 = my + (r / 5) + f;
-                ui_pset(fx3, fy3, crack_col);
-            }
         }
     }
 
-    /* 5. Deep Furrowed V-Brows, Glowing Menacing Eyes & Falling Ember Tears */
+    /* 4. Sad Heavy-Lidded Weeping Eyes & Drooping Grief Brows (/   \) */
     int32_t ex = (r * 3) / 8;
-    int32_t ey = my - (r / 5);
+    int32_t ey = my - (r / 7);
     int32_t ew = (r >= 16) ? ((r / 5) + 1) : (r / 5);
     int32_t eh = (r >= 16) ? ((r / 6) + 1) : (r / 6);
     if (ew < 2) ew = 2;
     if (eh < 2) eh = 2;
 
+    /* Deep shadowed sad eye hollows */
     ui_circle_fill(mx - ex, ey, eh + (r >= 18 ? 1 : 0), cavity);
     ui_circle_fill(mx + ex, ey, eh + (r >= 18 ? 1 : 0), cavity);
     ui_rect(mx - ex - ew, ey - eh + 1, ew * 2 + 1, eh * 2 - 1, cavity);
     ui_rect(mx + ex - ew, ey - eh + 1, ew * 2 + 1, eh * 2 - 1, cavity);
 
+    /* Soulful grieving eyes (pale tearful silver-amber -> bloodshot crimson grief) */
     uint32_t eye_glow = (pulse >> 2) + ((uint32_t)(audio_pk > 0 ? audio_pk : 0) >> 13);
     if (eye_glow > 16u) eye_glow = 16u;
-    uint16_t eye_col = ui_blend565(COL_PEACH, COL_AMBER, eye_glow);
-    if (dread >= 10u) eye_col = ui_blend565(COL_ROSE, COL_AMBER, 10u + (pulse >> 3));
-    if (culm16 > 0u)  eye_col = ui_blend565(eye_col, COL_TEXT, culm16);
+    uint16_t eye_col = ui_blend565(th->moon, blood_hi, 6u + (dread >> 1));
+    if (phase >= 4u) eye_col = ui_blend565(blood_mid, COL_AMBER, 5u + (eye_glow >> 2));
+    if (culm16 > 0u) eye_col = ui_blend565(eye_col, COL_TEXT, culm16);
 
     int32_t er = eh > 1 ? eh - 1 : 1;
-    ui_circle_fill(mx - ex, ey, er, eye_col);
-    ui_circle_fill(mx + ex, ey, er, eye_col);
+    ui_circle_fill(mx - ex, ey + 1, er, eye_col);
+    ui_circle_fill(mx + ex, ey + 1, er, eye_col);
+    /* Glistening tear catch-light in lower corners of both eyes */
+    ui_pset(mx - ex + (er > 1 ? 1 : 0), ey + 1, COL_TEXT);
+    ui_pset(mx + ex - (er > 1 ? 1 : 0), ey + 1, COL_TEXT);
 
-    int32_t px_off = (r >= 18) ? -1 : 0;
-    int32_t py_off = (r >= 20) ? 1 : 0;
-    ui_pset(mx - ex + px_off, ey + py_off, COL_TEXT);
-    ui_pset(mx + ex + px_off, ey + py_off, COL_TEXT);
-    if (r >= 24) {
-        ui_pset(mx - ex + px_off + 1, ey + py_off, COL_TEXT);
-        ui_pset(mx + ex + px_off + 1, ey + py_off, COL_TEXT);
-    }
-
-    /* Falling luminous ember tears weeping from the Moon's eyes on Day 3 & The Final Hour! */
-    if (phase >= 4u && r >= 22) {
-        uint32_t t1 = (now_ms / 48u) % (uint32_t)(r + 12);
-        uint32_t t2 = (now_ms / 48u + 17u) % (uint32_t)(r + 12);
-        uint16_t tear_c = ui_blend565(COL_AMBER, COL_TEXT, culm16 > 4u ? culm16 : 6u);
-        ui_pset(mx - ex, ey + eh + (int32_t)t1, tear_c);
-        ui_pblend(mx - ex, ey + eh + (int32_t)t1 - 1, COL_ROSE, 9u);
-        ui_pset(mx + ex, ey + eh + (int32_t)t2, tear_c);
-        ui_pblend(mx + ex, ey + eh + (int32_t)t2 - 1, COL_ROSE, 9u);
-    }
-
-    /* Heavy slanted V-scowl brow ridges overhanging the eyes */
+    /* Heavy drooping upper eyelids + upturned-inner sad brows (/  \) */
     int32_t b;
-    int32_t brow_len = ew + (r / 6) + 2;
+    int32_t brow_len = ew * 2 + 2;
     for (b = 0; b < brow_len; b++) {
-        int32_t drop = (b * (eh + 1)) / (brow_len > 1 ? brow_len : 1);
+        /* b=0 is outer temple (LOW), b=brow_len-1 is inner nose bridge (HIGH) -> heartbreaking sad slant! */
+        int32_t lift = (b * (eh + 2)) / (brow_len > 1 ? brow_len : 1);
         int32_t lx_b = (mx - ex - ew - 1) + b;
         int32_t rx_b = (mx + ex + ew + 1) - b;
-        int32_t by_b = (ey - eh - 2) + drop;
-        ui_rect(lx_b, by_b, 2, (r >= 22) ? 3 : 2, cavity);
-        ui_rect(rx_b - 1, by_b, 2, (r >= 22) ? 3 : 2, cavity);
+        int32_t by_b = (ey - 1) - lift;
+        /* Soft stone upper eyelid hooding the eye sadly */
+        ui_rect(lx_b, by_b, 2, (r >= 22) ? 2 : 1, cavity);
+        ui_rect(rx_b - 1, by_b, 2, (r >= 22) ? 2 : 1, cavity);
         ui_pset(lx_b, by_b - 1, stone_hi);
         ui_pset(rx_b, by_b - 1, stone_hi);
     }
 
-    /* Sculpted Nose Bridge & Shadowed Nostrils */
-    int32_t ny = my + (r / 14);
+    /* Subtle sorrowful nose bridge */
+    int32_t ny = my + (r / 8);
     if (r >= 15) {
-        ui_rect(mx - 1, ey + 1, 2, (ny - ey) + 2, stone_dk);
-        ui_pset(mx - 2, ny + 1, cavity);
-        ui_pset(mx + 2, ny + 1, cavity);
+        ui_rect(mx - 1, ey + 1, 2, (ny - ey) + 1, stone_dk);
     }
 
-    /* 6. Wide Unsettling Smiling Grimace with Clenched Teeth */
-    int32_t sy = my + (r * 3) / 7;
-    int32_t mw = (r * 5) / 8;
-    int32_t tooth_h = (r >= 26) ? 4 : ((r >= 18) ? 3 : 2);
-    int32_t tooth_step = (r >= 24) ? 4 : 3;
-    uint16_t teeth_col = ui_blend565(th->moon, COL_TEXT, 10u);
-
-    int32_t dx;
-    for (dx = -mw; dx <= mw; dx++) {
-        int32_t adx = dx < 0 ? -dx : dx;
-        int32_t curve = (dx * dx) / (r + 5);
-        int32_t cy = sy - curve;
-        int32_t th_local = tooth_h - (adx * tooth_h) / (mw + 4);
-        if (th_local < 1) th_local = 1;
-        ui_rect(mx + dx, cy - th_local - 1, 1, th_local * 2 + 2, cavity);
-        if (adx < mw - 1) {
-            uint8_t is_gap = ((adx % tooth_step) == 0 && adx > 0) ? 1u : 0u;
-            if (!is_gap) {
-                ui_rect(mx + dx, cy - th_local + 1, 1, th_local * 2 - 1, teeth_col);
-                if (th_local >= 3) ui_pset(mx + dx, cy, cavity);
+    /* 5. PROFUSE BLOODY TEARS — Streaming Twin Crimson Rivers Down Cheeks & Falling Blood Drops! */
+    {
+        int32_t tear_w = (phase >= 4u && r >= 22) ? 3 : ((r >= 15) ? 2 : 1);
+        int32_t stream_len = (r * 7) / 8 + (int32_t)phase * 2;
+        int32_t t;
+        /* Thick continuous crimson tear streams pouring down from BOTH eyes across the moon's face */
+        for (t = 0; t < stream_len; t++) {
+            int32_t ty = ey + eh + t;
+            int32_t sway = ((t >> 2) + (int32_t)((now_ms / 180u) & 1u)) & 1;
+            int32_t lx_t = mx - ex - (t / 7) + sway;
+            int32_t rx_t = mx + ex + (t / 7) - sway;
+            /* Check if inside moon disc (solid stained blood) or dripping below rim (falling tear!) */
+            int32_t dy_c = ty - my;
+            int32_t dxl  = lx_t - mx;
+            int32_t dxr  = rx_t - mx;
+            uint8_t in_l = (dxl * dxl + dy_c * dy_c <= r * r) ? 1u : 0u;
+            uint8_t in_r = (dxr * dxr + dy_c * dy_c <= r * r) ? 1u : 0u;
+            uint16_t c_main = (t & 3) == 0 ? blood_hi : blood_mid;
+            if (in_l) {
+                ui_rect(lx_t, ty, tear_w, 1, c_main);
+                if (tear_w >= 2) ui_pset(lx_t - 1, ty, blood_dk);
             }
+            if (in_r) {
+                ui_rect(rx_t - tear_w + 1, ty, tear_w, 1, c_main);
+                if (tear_w >= 2) ui_pset(rx_t + 1, ty, blood_dk);
+            }
+            /* Secondary inner crimson rivulet pouring from inner corners of both eyes! */
+            if (r >= 14 && t < (stream_len * 3) / 4) {
+                int32_t lx2 = mx - ex + (ew >> 1) + ((t >> 3) & 1);
+                int32_t rx2 = mx + ex - (ew >> 1) - ((t >> 3) & 1);
+                int32_t d2l = lx2 - mx, d2r = rx2 - mx;
+                if (d2l * d2l + dy_c * dy_c <= r * r) ui_rect(lx2, ty, (phase >= 3u) ? 2 : 1, 1, blood_dk);
+                if (d2r * d2r + dy_c * dy_c <= r * r) ui_rect(rx2, ty, (phase >= 3u) ? 2 : 1, 1, blood_dk);
+            }
+        }
+
+        /* Profuse animated crimson blood droplets cascading continuously below the weeping Moon! */
+        uint32_t drop_cnt = 4u + (phase >= 2u ? 2u : 0u) + (phase >= 4u ? 2u : 0u);
+        uint32_t k;
+        for (k = 0; k < drop_cnt; k++) {
+            int32_t side = (k & 1u) ? 1 : -1;
+            int32_t x_off = side * (ex + (int32_t)((k >> 1) * 3) - 2);
+            if (x_off > r - 2) x_off = r - 2;
+            if (x_off < -(r - 2)) x_off = -(r - 2);
+            uint32_t fall_span = 26u + (uint32_t)r + phase * 4u;
+            uint32_t spd = 34u + (k & 3u) * 7u;
+            uint32_t dt = (now_ms / spd + k * 19u) % fall_span;
+            int32_t dx_p = mx + x_off;
+            int32_t dy_p = ey + eh + (int32_t)dt;
+            /* Blood drop head + crimson tail streaking downward */
+            ui_pset(dx_p, dy_p, blood_hi);
+            ui_pset(dx_p, dy_p + 1, blood_mid);
+            if (r >= 18) ui_pset(dx_p + side, dy_p + 1, blood_dk);
+            ui_pblend(dx_p, dy_p - 1, blood_mid, 11u);
+            ui_pblend(dx_p, dy_p - 2, blood_dk, 7u);
+            if (phase >= 4u) ui_pblend(dx_p, dy_p - 3, blood_dk, 4u);
         }
     }
 
-    if (r >= 20) {
-        int32_t cw = mw / 2;
-        ui_rect(mx - (cw >> 1), sy + tooth_h + 2, cw, 1, stone_dk);
+    /* 6. Mournful Downturned Weeping Mouth (︵ — heartbroken trembling sigh, zero teeth!) */
+    int32_t sy = my + (r * 3) / 8;
+    int32_t mw = (r * 2) / 5;
+    if (mw < 3) mw = 3;
+    int32_t m_thick = (r >= 24) ? 3 : ((r >= 15) ? 2 : 1);
+    int32_t dx;
+    for (dx = -mw; dx <= mw; dx++) {
+        /* Positive curve (+dx*dx) bows DOWNWARD at the corners -> deeply sad frown! */
+        int32_t curve = (dx * dx) / (r > 12 ? (r / 2 + 2) : 6);
+        int32_t cy = sy + curve;
+        int32_t adx = dx < 0 ? -dx : dx;
+        int32_t local_h = m_thick - (adx * m_thick) / (mw + 3);
+        if (local_h < 1) local_h = 1;
+        ui_rect(mx + dx, cy, 1, local_h + 1, cavity);
+        /* Pale shadowed lower lip highlight beneath the weeping frown */
+        if (adx < (mw * 3) / 4) ui_pset(mx + dx, cy + local_h + 1, stone_dk);
     }
 }
 

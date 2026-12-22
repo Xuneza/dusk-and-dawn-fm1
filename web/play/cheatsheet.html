@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: MPL-2.0
-     Dusk & Dawn v2.3.0 — Printable Quick Reference Cheat Sheet (by Xuneza) -->
+     Dusk & Dawn v0.5.0 — Printable Quick Reference Cheat Sheet (by Xuneza) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -57,7 +57,7 @@
   <header>
     <div>
       <h1>Dusk &amp; Dawn · M-VAVE FM-1 Cheat Sheet</h1>
-      <div style="color:var(--dim);font-size:0.85rem">v2.3.0 · Identity <code>FM-1_7390230</code> · By Xuneza · 100% Procedural Original DSP</div>
+      <div style="color:var(--dim);font-size:0.85rem">v0.5.0 · Identity <code>FM-1_7390050</code> · Original Generative Lullaby Instrument by Xuneza</div>
     </div>
     <div class="links">
       <a href="./">▶ Play in Browser</a>
@@ -70,16 +70,16 @@
     <h2>Printed Panel Controls</h2>
     <table>
       <tr><th>Control</th><th>Action</th></tr>
-      <tr><td><code>27 Keys</code> / <code>USB-MIDI</code></td><td><strong>SEED INPUT (Purely Generative)</strong> — In WORLD &amp; SOUND, keys never play live notes over the synth; instead each pressed key &amp; melodic interval hashes into the 6-digit Seed DNA and weaves its pitch into the lullaby motif memory (low keys F3–E4 pull harmonic root).</td></tr>
-      <tr><td><code>HOME</code></td><td><strong>WORLD VIEW</strong> — Living landscape, 7-Phase Moon, Distant Clock Tower, Hooded Knight, 4 layer meters with live frequency readouts, Macro Knobs (<code>DARK</code>, <code>TENSN</code>, <code>SPACE</code>, <code>DRIFT</code>). Press <code>HOME</code> again in WORLD to reset voices &amp; unfreeze.</td></tr>
-      <tr><td><code>GLO</code></td><td><strong>GLOBAL INSTRUMENT FREQ &amp; MIX (2 Pages)</strong> — Page 1/2 (default): <code>KNOB 1–4</code> directly control <code>DRON F</code>, <code>SHAD F</code>, <code>BELL F</code>, <code>ATMO F</code> (0–100%). Press <code>GLO</code> or <code>EDIT</code> for Page 2/2: <code>LEVEL</code>, <code>THEME</code>, <code>LEDS</code>, <code>ROOT</code>. White keys 1–4 mute, 5–8 solo, 9 auto-play, 10 Time Speed.</td></tr>
-      <tr><td><code>SEQ</code></td><td><strong>SEED LAB</strong> — 6-digit <code>#SEED</code>, 4 meter-aware coprime polyrhythmic loops. White keys 1–16 toggle step gates; <code>OCT−</code>/<code>OCT+</code> adjust loop length (3–16); <code>ALGORITHM</code> fine-dials Seed &amp; live Seed DNA.</td></tr>
-      <tr><td><code>ENV</code></td><td><strong>SOUND LAB</strong> — 2-page per-layer Voice Designer (press <code>ENV</code>/<code>EDIT</code> to flip Tone ↔ Env/LFO; turn <code>PRESETS</code> to browse 6 engines per layer; <code>OCT−</code>/<code>OCT+</code> sets layer octave).</td></tr>
-      <tr><td><code>FX</code></td><td><strong>FX RACK</strong> — 2-page Modulated Cathedral Shimmer Reverb &amp; Smooth Tape Echo / Master Tilt Filter. White keys 1–4 = <code>FREEZE</code>, <code>DEEPLP</code>, <code>SHIM+</code>, <code>DROP</code>; white key 5 = Hold/Latch mode.</td></tr>
-      <tr><td><code>PLAY</code> / <code>ARP</code> / <code>REC</code></td><td><code>PLAY</code> starts/pauses world · <code>ARP</code> rolls a brand-new 6-digit Seed (diverging tempo, progression, meter, timbre &amp; motif) · <code>REC</code> elastic-mutates current world.</td></tr>
-      <tr><td><code>LFO</code> / <code>SEL</code> / <code>EDIT</code></td><td><code>LFO</code> toggles <strong>Motif Lock</strong> (holds your favorite seed lullaby steady) · <code>SEL</code> cycles layer · <code>EDIT</code> cycles 9 scales (or flips page in ENV/FX/GLO).</td></tr>
-      <tr><td><code>PRESETS</code> / <code>ALGORITHM</code></td><td><code>PRESETS</code> browses 12 themed Worlds (moon stays fixed in its current phase!) · <code>ALGORITHM</code> adjusts BPM (32–130).</td></tr>
-      <tr><td><code>SAVE</code></td><td>Saves complete customized world &amp; instrument frequencies to dual-bank CRC32 Flash (<code>0xFC000..0xFDFFF</code>, supports P25Q80 &amp; UC25HQ80).</td></tr>
+      <tr><td><code>27 Keys</code> / <code>USB-MIDI</code></td><td><strong>Seed Input (Purely Generative)</strong> — In WORLD &amp; SOUND, keys never play dry notes over the synth; each pressed key reshapes the 6-digit World Seed and weaves its note into the lullaby memory (low keys F3–E4 pull the musical root).</td></tr>
+      <tr><td><code>HOME</code></td><td><strong>World View</strong> — Living landscape with the sad blood-weeping Moon, Distant Clock Tower, Hooded Knight, 4 layer meters with live frequency readouts, and Macro Knobs (<code>DARK</code>, <code>TENSN</code>, <code>SPACE</code>, <code>DRIFT</code>). Press <code>HOME</code> again in WORLD to reset voices &amp; release Freeze.</td></tr>
+      <tr><td><code>GLO</code></td><td><strong>Global Instrument Frequency &amp; Mix (2 Pages)</strong> — Page 1/2 (default): <code>KNOB 1–4</code> directly control <code>DRON F</code>, <code>SHAD F</code>, <code>BELL F</code>, <code>ATMO F</code> (0–100%). Press <code>GLO</code> or <code>EDIT</code> for Page 2/2: <code>LEVEL</code>, <code>THEME</code>, <code>LEDS</code>, <code>ROOT</code>. White keys 1–4 mute, 5–8 solo, 9 auto-play, 10 Time Speed.</td></tr>
+      <tr><td><code>SEQ</code></td><td><strong>Seed Lab</strong> — 6-digit <code>#SEED</code> and 4 rhythm loops. White keys 1–16 toggle step triggers; <code>OCT−</code>/<code>OCT+</code> adjust loop length (3–16); <code>ALGORITHM</code> dials the exact Seed.</td></tr>
+      <tr><td><code>ENV</code></td><td><strong>Sound Lab</strong> — 2-page per-layer Voice Designer (press <code>ENV</code>/<code>EDIT</code> to flip Tone ↔ Env/LFO; turn <code>PRESETS</code> to browse 6 original voices per layer; <code>OCT−</code>/<code>OCT+</code> sets layer octave).</td></tr>
+      <tr><td><code>FX</code></td><td><strong>FX Rack</strong> — 2-page Modulated Cathedral Shimmer Reverb &amp; Stereo Tape Echo / Master Tilt Filter. White keys 1–4 = <code>FREEZE</code>, <code>DEEPLP</code>, <code>SHIM+</code>, <code>DROP</code>; white key 5 = Hold/Latch mode.</td></tr>
+      <tr><td><code>PLAY</code> / <code>ARP</code> / <code>REC</code></td><td><code>PLAY</code> starts/pauses the world · <code>ARP</code> rolls a brand-new 6-digit Seed (shifting tempo, chords, meter, voice color &amp; motif) · <code>REC</code> gently mutates the current world.</td></tr>
+      <tr><td><code>LFO</code> / <code>SEL</code> / <code>EDIT</code></td><td><code>LFO</code> toggles <strong>Motif Lock</strong> (holds your favorite lullaby phrase steady) · <code>SEL</code> cycles active layer · <code>EDIT</code> cycles 9 scales (or flips page in ENV/FX/GLO).</td></tr>
+      <tr><td><code>PRESETS</code> / <code>ALGORITHM</code></td><td><code>PRESETS</code> browses 12 Bittersweet Worlds (the moon stays fixed in its current phase!) · <code>ALGORITHM</code> adjusts ambient BPM (32–84).</td></tr>
+      <tr><td><code>SAVE</code></td><td>Saves your complete customized world, seed, instrument frequencies, voices, FX, theme &amp; LED mode to onboard memory.</td></tr>
     </table>
   </div>
 
@@ -87,23 +87,23 @@
     <div class="card">
       <h2>2-Button Combos &amp; MIDI CCs</h2>
       <ul>
-        <li><code>SEL</code> + <code>EDIT</code> (WORLD) — Step forward 1 phase (<code>DAWN 1</code> → <code>FINAL!</code> → rebirth)</li>
+        <li><code>SEL</code> + <code>EDIT</code> (WORLD) — Step forward 1 phase (<code>DAWN 1</code> → <code>FINAL!</code> → dawn rebirth)</li>
         <li><code>SEL</code> + <code>OCT−</code> / <code>OCT+</code> — Control Time Speed (<code>FROZN</code>/<code>SLOW</code>/<code>NORM</code>/<code>SWIFT</code>/<code>HASTE</code>)</li>
         <li><code>SEL</code> + <code>ARP</code> — Restore active World's signature theme Seed</li>
         <li><code>SEL</code> + <code>EDIT</code> (GLO) — Toggle Seed Input Scale Snap (<code>SNAP</code> / <code>FREE</code>)</li>
         <li><code>EDIT</code> + <code>REC</code> — Toggle Cathedral Infinite <strong>FREEZE</strong></li>
         <li>USB-MIDI <code>CC 24–27</code> — External control of <code>DRON</code>/<code>SHAD</code>/<code>BELL</code>/<code>ATMO</code> frequency</li>
-        <li>Hold <code>OCT−</code> at power-on — Safe USB Rescue · <code>OCT−</code> + <code>OCT+</code> 3 s — ROM UBOOT</li>
+        <li>Hold <code>OCT−</code> at power-on — Safe USB Rescue · <code>OCT−</code> + <code>OCT+</code> 3 s — ROM Bootloader</li>
       </ul>
     </div>
     <div class="card">
-      <h2>7-Phase Arc, Living Ambience &amp; Final Hour Elegy</h2>
+      <h2>7-Phase Arc, Living Ambience &amp; Final Hour</h2>
       <ul>
-        <li><strong>Continuous Evolution:</strong> 4-Act arrangement swells spotlight &amp; recede layers with B-section harmonic bridges, 4-bar melody development (Statement → Answer → Inversion → Sigh), and dual-LFO weather squalls on all 6 <code>ATMO</code> engines</li>
-        <li><code>DAWN 1</code> / <code>DUSK 1</code> — Fragile bright bells in calm morning mist → warm evening shadows &amp; rising wind/rain</li>
-        <li><code>DAWN 2</code> / <code>DUSK 2</code> — Subdominant cracked-memory bridge, gathering squalls, growing pitch sag &amp; weeping strings</li>
-        <li><code>DAWN 3</code> / <code>DUSK 3</code> — Neapolitan/Phrygian sorrow, chromatic half-step tears, collapsed tempo &amp; howling storm ambience</li>
-        <li><code>THE FINAL HOUR</code> — 16-step 2-verse <strong>Countdown Elegy</strong> (relentless descending bass pendulum, soaring octave-6 lament &amp; clockwork ticks), culminating in midnight tolls &amp; white-gold rebirth back into <strong>Dawn 1</strong></li>
+        <li><strong>Harmonic Unity &amp; Evolution:</strong> Bass, harmony, and fragile leads stay locked together in clean breathing phrases as 4 shifting acts swell, recede, bridge, and weather squalls gather and clear</li>
+        <li><code>DAWN 1</code> / <code>DUSK 1</code> — Fragile bright lullabies in calm morning mist → warm evening shadows &amp; rising wind/rain</li>
+        <li><code>DAWN 2</code> / <code>DUSK 2</code> — Cracked nostalgic memory, gathering squalls, growing tape sag &amp; weeping strings</li>
+        <li><code>DAWN 3</code> / <code>DUSK 3</code> — Darkened grief harmonies, weary slowed pulse &amp; howling storm ambience beneath the weeping moon</li>
+        <li><code>THE FINAL HOUR</code> — Two-verse <strong>Countdown Elegy</strong> (solemn bass pendulum, soaring high lament &amp; distant clock ticks), culminating in midnight tolls &amp; white-gold rebirth back into <strong>Dawn 1</strong></li>
       </ul>
     </div>
   </div>
@@ -119,11 +119,11 @@
       </ul>
     </div>
     <div class="card">
-      <h2>24 Original Procedural Engines</h2>
+      <h2>24 Original Voices (Crafted by Xuneza)</h2>
       <ul>
         <li><strong>DRON:</strong> Mourn Sub, Worn Organ, Grief Bow, Hollow Chr, Toll Pedal, Fade Brass</li>
         <li><strong>SHAD:</strong> Heal Hymn, Weep Strng, Ash Choir, Reed Lamnt, Glass Veil, Last Breat</li>
-        <li><strong>BELL:</strong> Lull Box, Clay Flute, Felt Piano, Tin Harp, Toll Bell, Tear Chime</li>
+        <li><strong>BELL:</strong> Lull Box, Clay Flute, Felt Piano, Bowed Glas, Cath Toll, Weep Lute</li>
         <li><strong>ATMO:</strong> Cold Wind, Black Rain, Deep Rmbl, Dying Fire, Tape Hiss, Void Pulse</li>
       </ul>
     </div>

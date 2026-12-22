@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.3.0 — Dual-Bank Power-Loss-Safe Flash Storage (Magic DND4 / v4)
+ * Dusk & Dawn v0.5.0 — Dual-Bank Power-Loss-Safe Flash Storage (Magic DND4 / v4)
  *
  * Persists full customized World Seed, Realm, Scale, Root, all 4 Layers (24 engines,
  * cutoff/timbre/env/LFO/send/level/oct/mute), per-layer Global Instrument Frequencies,
@@ -109,7 +109,7 @@ static int store_load(synth_t *sy, gen_engine_t *g, uint8_t *out_theme,
     g->realm      = best->realm % REALM_COUNT;
     g->scale      = best->scale % SCALE_COUNT;
     g->root       = best->root % 12u;
-    g->bpm        = best->bpm < 32u ? 46u : (best->bpm > 130u ? 130u : best->bpm);
+    g->bpm        = best->bpm < 32u ? 46u : (best->bpm > 84u ? 84u : best->bpm);
     g->density    = best->density > 100u ? 100u : best->density;
     g->deja_vu    = best->deja_vu > 100u ? 100u : best->deja_vu;
     g->drift      = best->drift   > 100u ? 100u : best->drift;

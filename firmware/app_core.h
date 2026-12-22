@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.3.0 — Portable Application Core ("The Hero Is Lost")
+ * Dusk & Dawn v0.5.0 — Portable Application Core ("The Hero Is Lost")
  *
  * Full-customization melancholic generative seed synth controller for M-VAVE FM-1:
  *   - 100% real printed FM-1 buttons & knobs (zero nonexistent "ENC" references)
@@ -511,8 +511,8 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             plat_audio_unlock();
             g_ui.seed_flash_ms = ts;
         } else {
-            /* Adjust Ambient Pulse BPM (32..130) */
-            app_clamp_add(&g_gen.bpm, enc_delta[ENC_ALGORITHM] * 2, 32, 130);
+            /* Adjust Ambient Pulse BPM (32..84 curated meditative sweet spot) */
+            app_clamp_add(&g_gen.bpm, enc_delta[ENC_ALGORITHM] * 2, 32, 84);
             gen_update_tempo(&g_gen);
         }
     }

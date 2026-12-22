@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.3.0 — Native Linux Host Simulator & Automated Verification Harness
+ * Dusk & Dawn v0.5.0 — Native Linux Host Simulator & Automated Verification Harness
  *
  * Tests under ASan + UBSan:
  *   1. Dual-bank CRC32 Flash persistence (DND4/v4) on UC25HQ80 & P25Q80 + power-loss fallback
@@ -599,13 +599,76 @@ static void test_living_evolution_and_ambience(void)
     printf("       PASS: 7-Phase arc, 4-Act arrangement swells & evolving ATMOS weather verified!\n");
 }
 
+static void test_harmonic_conductor_and_anti_jumble(void)
+{
+    printf("[TEST] Harmonic Conductor consonance, bell_cooldown spacing & BPM sweet-spot bounds...\n");
+    memset(sim_flash, 0xFF, sizeof(sim_flash));
+    app_init(FL_JEDEC_UC25HQ80, 1);
+
+    /* 1. Strong beats in all 7-note scales MUST resolve to chord tones {0, 2, 4, 6} rel to chord_deg */
+    for (uint8_t sc = 0u; sc < SCALE_COUNT; sc++) {
+        int32_t cnt = (int32_t)AMBIENT_SCALES[sc].count;
+        for (int32_t cd = 0; cd < cnt; cd++) {
+            for (int32_t cand = 0; cand < cnt; cand++) {
+                int32_t h = gen_harmonize_lead_deg(sc, cd, cand, 1u);
+                int32_t rel = (h - cd + cnt) % cnt;
+                if (cnt == 7) {
+                    assert(rel == 0 || rel == 2 || rel == 4 || rel == 6);
+                } else {
+                    assert(rel == 0 || rel == 2 || rel == 3);
+                }
+            }
+        }
+    }
+
+    /* 2. Even at density=100, BELL F=100, gate_mask=0xFFFF, bell_cooldown prevents back-to-back jumbles! */
+    gen_apply_realm(&g_gen, &g_synth, 0u, &g_ui.theme);
+    g_gen.playing = 1;
+    g_gen.density = 100;
+    g_gen.lay_freq[LAY_BELLS] = 100;
+    g_gen.gate_mask[LAY_BELLS] = 0xFFFFu;
+    g_gen.bell_cooldown = 0;
+    int32_t blk[NOCT_AUDIO_HALF_WORDS];
+    int prev_triggered = 0;
+    int total_bell_triggers = 0;
+    for (uint32_t step = 0u; step < 32u; step++) {
+        uint8_t prev_cd = g_gen.bell_cooldown;
+        g_gen.sample_acc = g_gen.step_samples;
+        app_audio_render(blk, NOCT_AUDIO_FRAMES);
+        int triggered = (prev_cd == 0u && g_gen.bell_cooldown > 0u) ? 1 : 0;
+        if (triggered) {
+            assert(!prev_triggered); /* Never two consecutive ticks! */
+            total_bell_triggers++;
+        }
+        prev_triggered = triggered;
+    }
+    assert(total_bell_triggers >= 6);
+
+    /* 3. BPM adjustment clamps cleanly to 32..84 curated meditative sweet spot */
+    uint32_t t = 0;
+    enter_world_mode(&t);
+    int32_t enc_hi[ENC_COUNT] = { 0, 50, 0, 0, 0, 0, 0 };
+    app_handle_input(0, 0, 0, enc_hi, 900, t += 30);
+    assert(g_gen.bpm == 84u);
+    int32_t enc_lo[ENC_COUNT] = { 0, -50, 0, 0, 0, 0, 0 };
+    app_handle_input(0, 0, 0, enc_lo, 900, t += 30);
+    assert(g_gen.bpm == 32u);
+
+    /* 4. Verify new Layer 2 voice names replaced all generic 1.0 bells */
+    assert(strncmp(ENGINE_NAMES[LAY_BELLS][3], "BOWED GLAS", 10) == 0);
+    assert(strncmp(ENGINE_NAMES[LAY_BELLS][4], "CATH TOLL ", 10) == 0);
+    assert(strncmp(ENGINE_NAMES[LAY_BELLS][5], "WEEP LUTE ", 10) == 0);
+    printf("       PASS: Harmonic Conductor, bell breath-spacing, BPM 32..84 & new Layer 2 voices verified!\n");
+}
+
 int main(void)
 {
     test_flash_both_chips();
     test_seed_determinism_and_realms();
     test_seed_input_and_glo_freq();
     test_living_evolution_and_ambience();
+    test_harmonic_conductor_and_anti_jumble();
     test_render_audio_and_screens();
-    printf("[ALL DUSK & DAWN v2.3.0 HOST TESTS PASSED]\n");
+    printf("[ALL DUSK & DAWN v0.5.0 HOST TESTS PASSED]\n");
     return 0;
 }

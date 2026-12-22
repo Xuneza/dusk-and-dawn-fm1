@@ -1,6 +1,6 @@
 {
   "displayname": "Dusk & Dawn",
-  "what": "Purely generative melancholic seed synth with 12 bittersweet lullaby worlds, 24 original engines, key-seeded DNA shaping, GLO instrument frequency knobs, modulated cathedral reverb, controllable time, and a 7-phase moon, clock tower & knight cycle that rebirths into dawn. Both flash chips.",
+  "what": "Generative melancholic lullaby instrument with 12 bittersweet worlds, 24 original voices, key-seeded shaping, global instrument frequency knobs, cathedral reverb, controllable time, and a 7-phase weeping moon, clock tower & knight cycle that rebirths into dawn. Both flash chips.",
   "author": "Xuneza",
   "kinds": ["synth"],
   "devices": ["m-vave-fm-1"],
@@ -8,5 +8,5 @@
   "cheat": "https://xuneza.github.io/dusk-and-dawn-fm1/cheatsheet.html",
   "image": "docs/card.png",
   "color": "#FBBF24",
-  "sounds": "own: all 24 synth engines, presets, and soundscapes synthesized from scratch in code by Xuneza"
+  "sounds": "own: all 24 original voices, 12 worlds, and evolving atmospheric textures crafted from scratch by Xuneza"
 }
