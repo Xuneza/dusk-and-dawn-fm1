@@ -45,7 +45,7 @@ def rgb565_to_png(src: Path, dst: Path):
     im.save(dst, optimize=True)
     print(f"[OK] rendered {dst} ({dst.stat().st_size} B)")
 
-for name in ("splash", "world", "seed", "sound", "fx", "custom"):
+for name in ("splash", "world", "day1", "day2", "day3", "seed", "sound", "fx", "custom"):
     rgb565_to_png(Path(f"build/screen_{name}.rgb565"), Path(f"build/screen_{name}.png"))
 
 # Use the live Dusk & Dawn "Lost Hero" WORLD screen capture (240x240 PNG) as The Firmware Hub card image!

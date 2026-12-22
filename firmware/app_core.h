@@ -300,6 +300,13 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         } else if (g_ui.mode == MODE_CUSTOM) {
             g_gen.scale_lock ^= 1u;
             ui_toast(g_gen.scale_lock ? "SCALE LOCK: ON" : "SCALE LOCK: FREE PLAY", COL_VIOLET, now_ms, 1000);
+        } else if (g_ui.mode == MODE_WORLD && (btn_held & (1u << BTN_SEL))) {
+            /* SEL + EDIT in WORLD: jump to next Day of the 3-day looming moon cycle! */
+            g_ui.moon_epoch_ms -= 60000u;
+            uint32_t day = (((now_ms - g_ui.moon_epoch_ms) % 180000u) / 60000u) + 1u;
+            ui_toast(day == 1u ? "DAWN OF THE FIRST DAY" :
+                     (day == 2u ? "DAWN OF THE SECOND DAY" : "DAWN OF THE FINAL DAY"),
+                     day == 3u ? COL_ROSE : (day == 2u ? COL_AMBER : COL_CYAN), now_ms, 1500);
         } else {
             /* In WORLD & SEED: EDIT swaps the 9 foreboding dark scales & flashes scale keys! */
             app_cycle_scale(1, now_ms);

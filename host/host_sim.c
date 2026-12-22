@@ -311,47 +311,69 @@ static void test_render_audio_and_screens(void)
             fwrite(pcm, sizeof(int16_t), NOCT_AUDIO_HALF_WORDS, wav);
 
             if (r == 0u && b == 140u) {
-                /* Exercise animated transitions + capture settled WORLD ("Lost Hero" card!) */
-                ui_set_mode(MODE_WORLD, 2200);
-                g_ui.knob_anim_ms[0] = 2240;
-                ui_toast("LOST PATH #041729", COL_AMBER, 2200, 100);
-                for (uint32_t ft = 2200; ft <= 2450; ft += 33) {
-                    ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
-                }
-                g_ui.toast_until = 0;
+                /* Verify SEL+EDIT in WORLD jumps forward 1 Day cleanly */
+                int32_t enc0[ENC_COUNT] = {0};
+                g_ui.mode = MODE_WORLD;
+                g_ui.moon_epoch_ms = 0u;
+                app_handle_input(1u << BTN_EDIT, 1u << BTN_SEL, 0, enc0, 900, 1000u);
+                assert(((1000u - g_ui.moon_epoch_ms) % 180000u) / 60000u == 1u);
+                g_ui.moon_epoch_ms = 0u;
+                g_ui.toast_until = 0u;
                 strcpy(g_ui.last_note, "D4");
                 g_synth.bell_flash = 22000;
-                ui_render_frame(&g_synth, &g_gen, &g_ui, 2600);
+
+                /* Capture all 3 Days of the Looming Smiling Moon (Day 1 -> Day 2 -> Final Day!) */
+                ui_set_mode(MODE_WORLD, 11700u);
+                ui_render_frame(&g_synth, &g_gen, &g_ui, 12000u);
+                dump_rgb565("build/screen_day1.rgb565");
+
+                ui_set_mode(MODE_WORLD, 84700u);
+                ui_render_frame(&g_synth, &g_gen, &g_ui, 85000u);
+                dump_rgb565("build/screen_day2.rgb565");
+
+                ui_set_mode(MODE_WORLD, 164700u);
+                ui_render_frame(&g_synth, &g_gen, &g_ui, 165000u);
+                dump_rgb565("build/screen_day3.rgb565");
+
+                /* Exercise animated transitions + capture settled WORLD ("Lost Hero" card at ~78% descent!) */
+                ui_set_mode(MODE_WORLD, 141600u);
+                g_ui.knob_anim_ms[0] = 141640u;
+                ui_toast("DAWN OF THE FINAL DAY", COL_ROSE, 141600u, 100u);
+                for (uint32_t ft = 141600u; ft <= 141900u; ft += 33u) {
+                    ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
+                }
+                g_ui.toast_until = 0u;
+                ui_render_frame(&g_synth, &g_gen, &g_ui, 142000u);
                 dump_rgb565("build/screen_world.rgb565");
 
                 /* SEED LAB screen */
-                ui_set_mode(MODE_SEED, 2620);
-                g_ui.step_flash_ms = 2640;
+                ui_set_mode(MODE_SEED, 142020u);
+                g_ui.step_flash_ms = 142040u;
                 g_ui.step_flash_idx = 3;
-                for (uint32_t ft = 2620; ft <= 2860; ft += 33) {
+                for (uint32_t ft = 142020u; ft <= 142260u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_seed.rgb565");
 
                 /* SOUND LAB screen (Page 2: ENV/LFO curve) */
-                ui_set_mode(MODE_SOUND, 2880);
+                ui_set_mode(MODE_SOUND, 142280u);
                 g_ui.sound_page = 1;
-                for (uint32_t ft = 2880; ft <= 3100; ft += 33) {
+                for (uint32_t ft = 142280u; ft <= 142500u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_sound.rgb565");
 
                 /* FX RACK screen */
-                ui_set_mode(MODE_FX, 3120);
+                ui_set_mode(MODE_FX, 142520u);
                 g_ui.fx_page = 0;
-                for (uint32_t ft = 3120; ft <= 3340; ft += 33) {
+                for (uint32_t ft = 142520u; ft <= 142740u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_fx.rgb565");
 
                 /* CUSTOMIZE & MIXER screen */
-                ui_set_mode(MODE_CUSTOM, 3360);
-                for (uint32_t ft = 3360; ft <= 3580; ft += 33) {
+                ui_set_mode(MODE_CUSTOM, 142760u);
+                for (uint32_t ft = 142760u; ft <= 142980u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_custom.rgb565");
@@ -365,7 +387,7 @@ static void test_render_audio_and_screens(void)
     printf("       Audio metrics: peak_q23=%d (%.1f%% FS), rms_q15=%.1f, stereo_diff=%.1f\n",
            max_abs, 100.0 * max_abs / 8388607.0, rms, stereo_diff);
     assert(rms > 400.0 && stereo_diff > 40.0);
-    printf("       PASS: Dark ambient WAV, animations & all 6 240x240 UI screens rendered cleanly!\n");
+    printf("       PASS: Dark ambient WAV, 3-day moon stages & all UI screens rendered cleanly!\n");
 }
 
 int main(void)
@@ -374,6 +396,6 @@ int main(void)
     test_seed_determinism_and_realms();
     test_no_stuck_notes();
     test_render_audio_and_screens();
-    printf("[ALL DUSK & DAWN v2.0 HOST TESTS PASSED]\n");
+    printf("[ALL DUSK & DAWN v2.0.2 HOST TESTS PASSED]\n");
     return 0;
 }

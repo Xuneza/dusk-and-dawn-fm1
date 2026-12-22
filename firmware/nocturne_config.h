@@ -10,10 +10,10 @@
 
 /* ---- Firmware Identity (The Firmware Hub unique FM-1_ ID) ---- */
 #ifndef DUSKDAWN_ID
-#define DUSKDAWN_ID "FM-1_7390201"
+#define DUSKDAWN_ID "FM-1_7390202"
 #endif
 #ifndef DUSKDAWN_VER
-#define DUSKDAWN_VER "2.0.1"
+#define DUSKDAWN_VER "2.0.2"
 #endif
 #define DUSKDAWN_NAME "Dusk & Dawn"
 

@@ -314,6 +314,7 @@ typedef struct {
     uint32_t flash_jedec;
     uint8_t  usb_connected;
     uint32_t splash_start_ms;
+    uint32_t moon_epoch_ms;    /* 3-day looming moon cycle origin (180 s = 3 days) */
     uint32_t scale_flash_until;
     uint32_t seed_flash_ms;    /* golden flare when rolling a new seed */
     uint32_t mode_anim_ms;
@@ -508,6 +509,140 @@ static void ui_draw_knob_bar(const char *const lbl[4], const int32_t val[4],
     }
 }
 
+/* ---- Ominous 3-Day Looming Moon (Cratered Stone, Glowing Eyes & Wide Grimacing Smile) ---- */
+static void ui_draw_ominous_moon(int32_t mx, int32_t my, int32_t r, uint32_t prog,
+                                 const ui_theme_t *th, uint32_t now_ms, int32_t audio_pk)
+{
+    uint32_t pulse = ui_pulse16(now_ms, 4u); /* 0..16 fiery eye flicker */
+    uint32_t dread = (prog * 16u) / 1000u;   /* 0..16 intensifies from Day 1 -> Final Day */
+
+    /* 1. Looming Atmospheric Halo (shifts pale lunar -> ominous fiery crimson-amber on Day 3!) */
+    uint16_t aura_col = ui_blend565(th->moon, COL_ROSE, (dread * 12u) >> 4);
+    ui_halo(mx, my, r + 11 + (int32_t)(dread >> 2), aura_col, 5u + (dread >> 3));
+
+    /* 2. 3D Shaded Cratered Moon Sphere */
+    uint16_t stone_dk  = ui_blend565(COL_BG, th->moon, 6u);
+    uint16_t stone_mid = ui_blend565(th->mtn_far, th->moon, 11u);
+    uint16_t stone_hi  = ui_blend565(stone_mid, th->moon, 11u);
+    uint16_t cavity    = RGB565(12, 6, 18); /* deep shadowy sockets & mouth recess */
+
+    ui_circle_fill(mx, my, r, stone_dk);
+    ui_circle_fill(mx - (r >> 4), my - (r >> 4), r - 1, stone_mid);
+    if (r >= 14) {
+        ui_circle_fill(mx - (r >> 3), my - (r >> 2), (r * 2) / 3, stone_hi);
+    }
+
+    /* Organic asymmetric lunar stone craters on forehead & temples */
+    int32_t cr1 = r / 6;
+    if (cr1 >= 2) {
+        uint16_t cr_in = ui_blend565(stone_dk, stone_mid, 6u);
+        /* Upper-left crown crater */
+        ui_circle_fill(mx - (r * 2) / 5, my - (r * 3) / 5, cr1, stone_dk);
+        if (cr1 >= 3) ui_circle_fill(mx - (r * 2) / 5 + 1, my - (r * 3) / 5 + 1, cr1 - 2, cr_in);
+        /* Upper-right small crater */
+        ui_circle_fill(mx + (r * 1) / 3, my - (r * 5) / 8, cr1 - 1, stone_dk);
+        /* Left temple crater */
+        ui_circle_fill(mx - (r * 7) / 10, my - (r * 1) / 10, cr1 - 1, stone_dk);
+        /* Right lower cheek crater */
+        ui_circle_fill(mx + (r * 2) / 3, my + (r * 1) / 7, cr1 - 1, stone_dk);
+        /* High forehead pockmark */
+        if (r >= 20) ui_circle_fill(mx + (r * 1) / 12, my - (r * 7) / 10, 2, stone_dk);
+    }
+
+    /* 3. Deep Furrowed V-Brows & Glowing Menacing Eyes */
+    int32_t ex = (r * 3) / 8;
+    int32_t ey = my - (r / 5);
+    int32_t ew = (r >= 16) ? ((r / 5) + 1) : (r / 5); /* eye half-width */
+    int32_t eh = (r >= 16) ? ((r / 6) + 1) : (r / 6); /* eye half-height */
+    if (ew < 2) ew = 2;
+    if (eh < 2) eh = 2;
+
+    /* Sunken dark eye sockets */
+    ui_circle_fill(mx - ex, ey, eh + (r >= 18 ? 1 : 0), cavity);
+    ui_circle_fill(mx + ex, ey, eh + (r >= 18 ? 1 : 0), cavity);
+    ui_rect(mx - ex - ew, ey - eh + 1, ew * 2 + 1, eh * 2 - 1, cavity);
+    ui_rect(mx + ex - ew, ey - eh + 1, ew * 2 + 1, eh * 2 - 1, cavity);
+
+    /* Burning fiery amber/crimson sclera pulsing with audio + LFO */
+    uint32_t eye_glow = (pulse >> 2) + ((uint32_t)(audio_pk > 0 ? audio_pk : 0) >> 13);
+    if (eye_glow > 16u) eye_glow = 16u;
+    uint16_t eye_col = ui_blend565(COL_PEACH, COL_AMBER, eye_glow);
+    if (dread >= 10u) eye_col = ui_blend565(COL_ROSE, COL_AMBER, 10u + (pulse >> 3));
+
+    int32_t er = eh > 1 ? eh - 1 : 1;
+    ui_circle_fill(mx - ex, ey, er, eye_col);
+    ui_circle_fill(mx + ex, ey, er, eye_col);
+    /* Piercing glowing pinpoint pupils staring slightly down-left toward the Lost Hero! */
+    int32_t px_off = (r >= 18) ? -1 : 0;
+    int32_t py_off = (r >= 20) ? 1 : 0;
+    ui_pset(mx - ex + px_off, ey + py_off, COL_TEXT);
+    ui_pset(mx + ex + px_off, ey + py_off, COL_TEXT);
+    if (r >= 24) {
+        ui_pset(mx - ex + px_off + 1, ey + py_off, COL_TEXT);
+        ui_pset(mx + ex + px_off + 1, ey + py_off, COL_TEXT);
+    }
+
+    /* Heavy slanted V-scowl brow ridges overhanging the eyes (classic Majora intensity!) */
+    int32_t b;
+    int32_t brow_len = ew + (r / 6) + 2;
+    for (b = 0; b < brow_len; b++) {
+        int32_t drop = (b * (eh + 1)) / (brow_len > 1 ? brow_len : 1);
+        /* Left brow slants down-right toward bridge; Right brow slants down-left toward bridge */
+        int32_t lx_b = (mx - ex - ew - 1) + b;
+        int32_t rx_b = (mx + ex + ew + 1) - b;
+        int32_t by_b = (ey - eh - 2) + drop;
+        ui_rect(lx_b, by_b, 2, (r >= 22) ? 3 : 2, cavity);
+        ui_rect(rx_b - 1, by_b, 2, (r >= 22) ? 3 : 2, cavity);
+        /* Lit stone ridge just above furrowed brow */
+        ui_pset(lx_b, by_b - 1, stone_hi);
+        ui_pset(rx_b, by_b - 1, stone_hi);
+    }
+
+    /* Sculpted Nose Bridge & Shadowed Nostrils */
+    int32_t ny = my + (r / 14);
+    if (r >= 15) {
+        ui_rect(mx - 1, ey + 1, 2, (ny - ey) + 2, stone_dk);
+        ui_pset(mx - 2, ny + 1, cavity);
+        ui_pset(mx + 2, ny + 1, cavity);
+    }
+
+    /* 4. Wide Unsettling Smiling Grimace with Clenched Teeth! */
+    int32_t sy = my + (r * 3) / 7;
+    int32_t mw = (r * 5) / 8;
+    int32_t tooth_h = (r >= 26) ? 4 : ((r >= 18) ? 3 : 2);
+    int32_t tooth_step = (r >= 24) ? 4 : 3;
+    uint16_t teeth_col = ui_blend565(th->moon, COL_TEXT, 10u);
+
+    int32_t dx;
+    for (dx = -mw; dx <= mw; dx++) {
+        /* Upward-curving smile cheeks */
+        int32_t adx = dx < 0 ? -dx : dx;
+        int32_t curve = (dx * dx) / (r + 5);
+        int32_t cy = sy - curve;
+        /* Taper height gracefully at the upturned smile corners */
+        int32_t th_local = tooth_h - (adx * tooth_h) / (mw + 4);
+        if (th_local < 1) th_local = 1;
+
+        /* Dark recessed grimace outline */
+        ui_rect(mx + dx, cy - th_local - 1, 1, th_local * 2 + 2, cavity);
+
+        /* Clenched ivory teeth with vertical gap seams & horizontal bite line */
+        if (adx < mw - 1) {
+            uint8_t is_gap = ((adx % tooth_step) == 0 && adx > 0) ? 1u : 0u;
+            if (!is_gap) {
+                ui_rect(mx + dx, cy - th_local + 1, 1, th_local * 2 - 1, teeth_col);
+                if (th_local >= 3) ui_pset(mx + dx, cy, cavity); /* clenched bite seam! */
+            }
+        }
+    }
+
+    /* Subtle sculpted chin crease below the grin */
+    if (r >= 20) {
+        int32_t cw = mw / 2;
+        ui_rect(mx - (cw >> 1), sy + tooth_h + 2, cw, 1, stone_dk);
+    }
+}
+
 /* ---- Mode 1 (HOME): Living Procedural "Lost Hero" Landscape Canvas! ---- */
 static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us,
                           int32_t ox, uint32_t now_ms)
@@ -516,10 +651,17 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
     uint32_t i, y, x;
     int32_t horizon_y = 132;
 
-    /* 1. Atmospheric Twilight Sky Gradient (y = 27..131) */
+    /* 3-Day Looming Moon Cycle (180 s = 3 Days: Day 1 -> Day 2 -> Final Day!) */
+    uint32_t moon_elapsed = (now_ms - us->moon_epoch_ms) % 180000u;
+    uint32_t moon_day     = (moon_elapsed / 60000u) + 1u;          /* 1, 2, or 3 */
+    uint32_t moon_prog    = (moon_elapsed * 1000u) / 180000u;      /* 0..999 */
+    uint32_t dread16      = (moon_prog * 10u) / 1000u;             /* 0..10 sky dread warmth */
+
+    /* 1. Atmospheric Twilight Sky Gradient (subtle dread tint deepens on Day 2 & Final Day!) */
+    uint16_t sky_lo = ui_blend565(th->sky_bot, COL_ROSE, dread16 >> 1);
     for (y = 27u; y < (uint32_t)horizon_y; y++) {
         uint32_t t = ((y - 27u) * 16u) / 105u;
-        ui_rect(0, (int32_t)y, 240, 1, ui_blend565(th->sky_top, th->sky_bot, t));
+        ui_rect(0, (int32_t)y, 240, 1, ui_blend565(th->sky_top, sky_lo, t));
     }
 
     /* 2. Seeded Twinkling Constellation Stars */
@@ -530,20 +672,25 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
         ui_star(sx, sy_p, now_ms + i * 211u, (i & 3u) == 0u ? th->lantern : th->moon);
     }
 
-    /* 3. Seeded Moon / Eclipse with Atmospheric Halo */
-    int32_t mx = (int32_t)g->moon_x + ox;
-    int32_t my = (int32_t)g->moon_y;
-    int32_t moon_pulse = (int32_t)(ui_pulse16(now_ms, 6u) >> 2);
-    ui_halo(mx, my, 24 + moon_pulse, th->moon, 5u);
-    if (g->moon_phase == 3u) {
-        /* Foreboding Total Eclipse Corona! */
-        ui_circle_fill(mx, my, 12, th->moon);
-        ui_circle_fill(mx, my, 10, th->sky_top);
-    } else {
-        ui_circle_fill(mx, my, 11, th->moon);
-        if (g->moon_phase == 1u) ui_circle_fill(mx + 4, my - 1, 10, ui_blend565(th->sky_top, th->sky_bot, 4u));
-        if (g->moon_phase == 2u) ui_circle_fill(mx - 4, my - 1, 10, ui_blend565(th->sky_top, th->sky_bot, 4u));
+    /* 3. 3-Day Looming Ominous Smiling Moon (grows r: 12->32 px, descends y: 44->74!) */
+    int32_t base_mx = (int32_t)g->moon_x;
+    if (base_mx < 104) base_mx = 104;
+    if (base_mx > 176) base_mx = 176;
+    /* Gently drifts toward looming center-right (134) as it descends over the Hero */
+    int32_t mx = base_mx + (((134 - base_mx) * (int32_t)moon_prog) / 1000) + ox;
+    int32_t my = 44 + (int32_t)((moon_prog * 30u) / 1000u);
+    int32_t mr = 12 + (int32_t)((moon_prog * 20u) / 1000u);
+    /* Ominous subtle tremor on the Final Day! */
+    if (moon_prog > 800u && ((now_ms >> 5) & 1u)) {
+        mx += ((now_ms >> 6) & 1u) ? 1 : -1;
     }
+    ui_draw_ominous_moon(mx, my, mr, moon_prog, th, now_ms, (int32_t)sy->peak_l + (int32_t)sy->peak_r);
+
+    /* Subtle Majora-inspired Day countdown badge in top-right sky */
+    uint32_t dpulse = ui_pulse16(now_ms, 4u);
+    uint16_t dcol = (moon_day == 1u) ? COL_DIM :
+                    ((moon_day == 2u) ? COL_AMBER : ui_blend565(COL_ROSE, COL_AMBER, dpulse >> 1));
+    ui_text(204 + ox, 31, moon_day == 1u ? "DAY 1" : (moon_day == 2u ? "DAY 2" : "DAY 3"), dcol, 1);
 
     /* 4. Far Parallax Mountain Silhouette (interpolated from g->mtn_far[32]) */
     for (x = 0; x < 240u; x++) {
@@ -648,12 +795,15 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
     /* 9. Moonlit Dark Water Reflection + Live Audio Oscilloscope Ripple (y = 132..155) */
     ui_rect(0, horizon_y, 240, 24, th->water);
     ui_rect(0, horizon_y, 240, 1, ui_blend565(th->water, th->mist, 8u));
-    /* Shimmering moon column on water */
+    /* Shimmering moon column on water (widens & turns blood-tinted on Day 3!) */
+    uint16_t refl_col = ui_blend565(th->moon, COL_ROSE, dread16 >> 1);
+    int32_t refl_base = 16 + (int32_t)(moon_prog / 50u);
     for (i = 0; i < 6u; i++) {
         int32_t wy = horizon_y + 3 + (int32_t)i * 3;
         int32_t wshift = (int32_t)ui_pulse16(now_ms + i * 190u, 5u) - 8;
-        int32_t ww = 18 - (int32_t)i * 2;
-        ui_blend_rect(mx - (ww >> 1) + (wshift >> 2), wy, ww, 1, th->moon, 6u);
+        int32_t ww = refl_base - (int32_t)i * 2;
+        if (ww < 6) ww = 6;
+        ui_blend_rect(mx - (ww >> 1) + (wshift >> 2), wy, ww, 1, refl_col, 6u);
         /* Golden lantern shimmer reflected on the water below the cliff */
         ui_blend_rect(lx - 5 + (wshift >> 3), wy, 10 - (int32_t)i, 1, th->lantern, 5u);
     }
@@ -1009,13 +1159,14 @@ static void ui_render_frame(const synth_t *sy, const gen_engine_t *g,
     int32_t ox = ui_ease_out(now_ms, us->mode_anim_ms, 150u, us->mode_anim_dir >= 0 ? 22 : -22);
 
     ui_clear(COL_BG);
-    ui_draw_header(sy, g, us, now_ms);
 
     if (us->mode == MODE_WORLD)       ui_draw_world(sy, g, us, ox, now_ms);
     else if (us->mode == MODE_SEED)   ui_draw_seed(sy, g, us, ox, now_ms);
     else if (us->mode == MODE_SOUND)  ui_draw_sound(sy, g, us, ox, now_ms);
     else if (us->mode == MODE_FX)     ui_draw_fx(sy, us, ox, now_ms);
     else                              ui_draw_custom(sy, g, us, ox, now_ms);
+
+    ui_draw_header(sy, g, us, now_ms);
 
     /* Animated slide-up toast with remaining-time drain bar */
     if (us->toast[0] && (int32_t)(us->toast_until - now_ms) > 0) {
