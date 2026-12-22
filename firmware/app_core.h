@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.2.0 — Portable Application Core ("The Hero Is Lost")
+ * Dusk & Dawn v2.3.0 — Portable Application Core ("The Hero Is Lost")
  *
  * Full-customization melancholic generative seed synth controller for M-VAVE FM-1:
  *   - 100% real printed FM-1 buttons & knobs (zero nonexistent "ENC" references)

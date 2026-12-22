@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.2.0 — 4-Layer Bittersweet Elegy & Cathedral Shimmer DSP Engine
+ * Dusk & Dawn v2.3.0 — 4-Layer Bittersweet Elegy & Cathedral Shimmer DSP Engine
  *
  * 100% procedural real-time fixed-point DSP @ 44,117.647 Hz (zero samples, zero float):
  *   Layer 0 (DRONE): 6 mourning bass/organ/bowed/choir/pedal/brass engines w/ pitch sigh & glide
@@ -120,10 +120,14 @@ typedef struct {
     /* Live global macro offsets driven by 7-Phase Cycle & Director Evolve (-48..+48) */
     int8_t         evolve_dark;          /* modulates darkness slowly */
     int8_t         evolve_space;         /* modulates reverb/shimmer slowly */
+    int8_t         evolve_dly_fb;        /* modulates tape echo feedback swells (-20..+28) */
     uint8_t        moon_wow;             /* subtle escalating nostalgic tape wow (0..44) */
     uint8_t        culmination_shimmer;  /* 0..127 golden shimmer bloom during Final Moment */
     uint8_t        grief_level;          /* 0..127 escalating pitch sag, breath fragility & dying pulse */
     uint8_t        atmos_activity;       /* 0..100 scaled by GLO ATMO frequency knob (100 = full) */
+    uint8_t        atmos_intensity;      /* 0..127 storm/weather intensity across 7 phases & Director arc */
+    uint8_t        atmos_root;           /* 0..11 tunes VOID PULSE & wind resonance to active key */
+    uint8_t        evolve_gain[LAY_COUNT]; /* 32..127 dynamic arrangement spotlight swells (100 = unity) */
 
     /* Deterministic Seed DNA timbral offsets (gives every seed a genuinely distinct voice!) */
     int8_t         seed_cut_off[LAY_COUNT];
@@ -137,10 +141,12 @@ typedef struct {
     uint8_t        shade_rr;
     uint8_t        bells_rr;
 
-    /* Slow LFOs for breathing ambience */
+    /* Slow LFOs for breathing ambience & non-repeating organic weather squalls */
     uint32_t       lfo_ph[LAY_COUNT];
     uint32_t       wow_ph;
     uint32_t       trem_ph;      /* fragile slow dying-pulse / bellows flutter LFO */
+    uint32_t       weather_ph1;  /* ~18 s organic squall & mist swell LFO */
+    uint32_t       weather_ph2;  /* ~11 s stereo sweep & gust resonance LFO */
     uint32_t       shim_ph;      /* double-speed shimmer read offset */
 
     /* Delay & 4-line Modulated Cathedral Shimmer Reverb states */
@@ -183,9 +189,12 @@ static void synth_init(synth_t *s)
     for (i = 0; i < sizeof(*s); i++) ((uint8_t *)s)[i] = 0;
     synth_clear_buffers();
 
-    s->master_vol     = 108;
-    s->master_smooth  = 27000;
-    s->atmos_activity = 100u;
+    s->master_vol      = 108;
+    s->master_smooth   = 27000;
+    s->atmos_activity  = 100u;
+    s->atmos_intensity = 56u;
+    s->atmos_root      = 2u;
+    for (i = 0; i < LAY_COUNT; i++) s->evolve_gain[i] = 100u;
 
     /* Default bittersweet lullaby layer defaults */
     s->lay[LAY_DRONE] = (layer_params_t){ 0, 42, 34, 96, 114, 38, 52, 20, 82,  76,  0, 0 };
@@ -391,7 +400,7 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     int32_t s_det_e = clamp_i32((int32_t)ps->detune + (int32_t)s->seed_det_off[LAY_SHADE] + (grief >> 3), 0, 127);
     int32_t b_det_e = clamp_i32((int32_t)pb->detune + (int32_t)s->seed_det_off[LAY_BELLS] + (grief >> 3), 0, 127);
 
-    /* Precompute Drone block constants (silky resonance so low notes stay smooth on small speakers!) */
+    /* Precompute Drone block constants (modulated smoothly by Director arrangement spotlight!) */
     int32_t d_cut_idx = clamp_i32((int32_t)pd->cutoff + (int32_t)s->seed_cut_off[LAY_DRONE] + (int32_t)s->evolve_dark +
                                   mul_q15(lfo_val[LAY_DRONE], (int32_t)pd->lfo_depth * 48) / 256, 8, 112);
     int32_t d_f    = DSP_SVF_F[d_cut_idx];
@@ -399,7 +408,8 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     int32_t d_atk  = synth_atk_step(pd->attack);
     int32_t d_rel  = synth_rel_mul(pd->decay);
     int32_t d_det  = d_det_e * 72 + 96;
-    int32_t d_lvl  = pd->mute ? 0 : ((int32_t)pd->level * 175);
+    int32_t d_eg   = (int32_t)(s->evolve_gain[LAY_DRONE] ? s->evolve_gain[LAY_DRONE] : 100u);
+    int32_t d_lvl  = pd->mute ? 0 : (((int32_t)pd->level * 175 * d_eg) / 100);
     int32_t d_snd  = (int32_t)pd->fx_send * 240;
 
     /* Precompute Shade block constants (clear lush mid/high presence floating above drone!) */
@@ -409,7 +419,8 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     int32_t s_qd   = clamp_i32(30000 - s_timb * 72, 18800, 31000);
     int32_t s_atk  = synth_atk_step(ps->attack);
     int32_t s_rel  = synth_rel_mul(ps->decay);
-    int32_t s_lvl  = ps->mute ? 0 : ((int32_t)ps->level * 265);
+    int32_t s_eg   = (int32_t)(s->evolve_gain[LAY_SHADE] ? s->evolve_gain[LAY_SHADE] : 100u);
+    int32_t s_lvl  = ps->mute ? 0 : (((int32_t)ps->level * 265 * s_eg) / 100);
     int32_t s_snd  = (int32_t)ps->fx_send * 256;
     int32_t s_vib  = mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 36) + (grief_warble >> 2);
 
@@ -418,19 +429,40 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     int32_t b_f    = DSP_SVF_F[b_cut_idx];
     int32_t b_atk  = synth_atk_step(pb->attack);
     int32_t b_rel  = synth_rel_mul(pb->decay);
-    int32_t b_lvl  = pb->mute ? 0 : ((int32_t)pb->level * 285);
+    int32_t b_eg   = (int32_t)(s->evolve_gain[LAY_BELLS] ? s->evolve_gain[LAY_BELLS] : 100u);
+    int32_t b_lvl  = pb->mute ? 0 : (((int32_t)pb->level * 285 * b_eg) / 100);
     int32_t b_snd  = (int32_t)pb->fx_send * 256;
     int32_t b_vib  = mul_q15(lfo_val[LAY_BELLS], (int32_t)pb->lfo_depth * 28) + (grief_warble >> 2);
 
-    /* Precompute Atmos block constants (scaled smoothly by GLO ATMO frequency knob 0..100) */
+    /* Precompute Living Evolving ATMOS constants (dual non-repeating weather squall LFOs + 7-Phase intensity!) */
+    s->weather_ph1 += 5350u * frames; /* ~18.2 s squall/recede cycle */
+    s->weather_ph2 += 8850u * frames; /* ~11.0 s stereo wind/gust cycle */
+    int32_t w1 = dsp_sin(s->weather_ph1); /* -32767..32767 */
+    int32_t w2 = dsp_sin(s->weather_ph2); /* -32767..32767 */
+    /* Organic storm/squall wave 0..127 combining slow weather LFOs with 7-Phase atmos_intensity */
+    int32_t weather_wave = clamp_i32((int32_t)s->atmos_intensity + (w1 >> 10) + (w2 >> 11), 8, 127);
     int32_t a_act  = (int32_t)(s->atmos_activity > 100u ? 100u : s->atmos_activity);
-    int32_t a_lvl  = (pa->mute || a_act == 0) ? 0 : (((int32_t)pa->level * 200 * a_act) / 100);
-    int32_t a_snd  = (int32_t)pa->fx_send * 240;
-    int32_t a_cut_l = clamp_i32((int32_t)pa->cutoff + (lfo_val[LAY_ATMOS] >> 10), 10, 112);
-    int32_t a_cut_r = clamp_i32((int32_t)pa->cutoff - (lfo_val[LAY_ATMOS] >> 10) + 6, 10, 115);
+    int32_t a_eg   = (int32_t)(s->evolve_gain[LAY_ATMOS] ? s->evolve_gain[LAY_ATMOS] : 100u);
+    /* Ambience breathes organically from ~55% hush in calm valleys up to ~145% surging storm squall! */
+    int32_t a_swell = 55 + ((weather_wave * 90) >> 7);
+    int32_t a_lvl   = 0;
+    if (!pa->mute && a_act > 0) {
+        int32_t base_a = ((int32_t)pa->level * 195 * a_act) / 100;
+        int32_t mod_a  = (a_swell * a_eg) / 100;
+        a_lvl = (base_a * mod_a) / 100;
+        if (a_lvl > 30000) a_lvl = 30000;
+    }
+    int32_t a_snd  = clamp_i32((int32_t)pa->fx_send * 230 + (weather_wave * 40), 0, 32000);
+    /* Wide sweeping stereo filter motion across the horizon (wind gusts travel L <-> R!) */
+    int32_t a_sweep = (w2 >> 10) + (lfo_val[LAY_ATMOS] >> 11); /* -48..+48 stereo push */
+    int32_t a_base_c = (int32_t)pa->cutoff + ((weather_wave - 56) >> 2) + ((int32_t)s->evolve_dark >> 2);
+    int32_t a_cut_l = clamp_i32(a_base_c + (a_sweep >> 1), 10, 114);
+    int32_t a_cut_r = clamp_i32(a_base_c - (a_sweep >> 1) + 5, 10, 118);
     int32_t a_f_l  = DSP_SVF_F[a_cut_l];
     int32_t a_f_r  = DSP_SVF_F[a_cut_r];
-    int32_t a_qd   = clamp_i32(24000 - (int32_t)pa->timbre * 105, 8500, 27000);
+    /* Resonance tightens during storm gusts & late phases so wind audibly whistles & howls! */
+    int32_t a_qd   = clamp_i32(24800 - (int32_t)pa->timbre * 95 - weather_wave * 68, 6200, 27500);
+    uint32_t sonar_inc = dsp_midi_inc(48 + (int32_t)(s->atmos_root % 12u)) >> 1;
 
     /* Precompute Delay & 4-Line Cathedral Shimmer Reverb constants */
     int32_t eff_wow = clamp_i32((int32_t)s->fx.tape_wow + (int32_t)s->moon_wow, 0, 127);
@@ -439,7 +471,8 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     int32_t wow_off = mul_q15(dsp_sin(s->wow_ph), eff_wow * 12);
     uint32_t dly_len_l = 4200u + (uint32_t)s->fx.dly_time * 92u;
     if (dly_len_l > DLY_BUF_LEN - 256u) dly_len_l = DLY_BUF_LEN - 256u;
-    int32_t  dly_fb_q15 = freeze_on ? 31900 : ((int32_t)s->fx.dly_fb * 235);
+    int32_t  eff_dly_fb = clamp_i32((int32_t)s->fx.dly_fb + (int32_t)s->evolve_dly_fb, 12, 122);
+    int32_t  dly_fb_q15 = freeze_on ? 31900 : (eff_dly_fb * 235);
 
     int32_t verb_fb_q15;
     if (freeze_on) {
@@ -448,7 +481,8 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
         int32_t vsz = clamp_i32((int32_t)s->fx.verb_size + (int32_t)s->evolve_space, 12, 125);
         verb_fb_q15 = 16500 + vsz * 120; /* up to ~31500 (~96% long cavern decay!) */
     }
-    int32_t verb_damp_q15 = 10000 + (int32_t)s->fx.verb_damp * 165; /* LP feedback darkening */
+    int32_t eff_vdamp = clamp_i32((int32_t)s->fx.verb_damp - ((int32_t)s->evolve_dark >> 1), 24, 120);
+    int32_t verb_damp_q15 = 10000 + eff_vdamp * 165; /* LP feedback darkening breathes with phase! */
     int32_t shim_amt_q15  = (pfx & PFX_SHIMMER) ? 13000 :
                             clamp_i32((int32_t)s->fx.verb_shimmer * 96 + (int32_t)s->culmination_shimmer * 56, 0, 14500);
     int32_t verb_mix_q15  = clamp_i32(((int32_t)s->fx.verb_mix + (int32_t)s->evolve_space) * 240, 0, 31000);
@@ -712,7 +746,7 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
             }
         }
 
-        /* ==================== LAYER 3: ATMOS (Procedural Environment) ==================== */
+        /* ==================== LAYER 3: ATMOS (Living Evolving Environment) ==================== */
         if (a_lvl > 0) {
             atmos_state_t *at = &s->atmos;
             int32_t wn = dsp_noise_q15();
@@ -725,54 +759,72 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
             int32_t al = 0, ar = 0;
             uint8_t eng = pa->engine % ENGINES_PER_LAYER;
             if (eng == 0u) {
-                /* COLD WIND: howling stereo swept bandpass gusts */
-                al = dsp_svf_bp(&at->svf_l, pink, a_f_l, a_qd);
-                ar = dsp_svf_bp(&at->svf_r, pink, a_f_r, a_qd);
+                /* COLD WIND: howling stereo swept bandpass gusts that whistle mournfully as storms rise */
+                int32_t wl = dsp_svf_bp(&at->svf_l, pink, a_f_l, a_qd);
+                int32_t wr = dsp_svf_bp(&at->svf_r, pink, a_f_r, a_qd);
+                /* Subtle low gust rumble swell beneath the whistling wind */
+                int32_t gust = mul_q15(at->pink_b0, 4000 + weather_wave * 110);
+                al = clamp_q15(wl + gust);
+                ar = clamp_q15(wr + (gust >> 1));
             } else if (eng == 1u) {
-                /* BLACK RAIN: mist bed + stochastic stereo raindrop clicks */
+                /* BLACK RAIN: evolves smoothly between quiet drizzle valleys and dense stereo rain squalls */
                 uint32_t r = dsp_rand32();
-                uint32_t thresh = 1400000u + (uint32_t)pa->detune * 45000u;
+                uint32_t thresh = 700000u + (uint32_t)pa->detune * 38000u + (uint32_t)weather_wave * 42000u;
                 if (r < thresh) {
-                    if (r & 1u) at->drop_env_l = 16000;
-                    else        at->drop_env_r = 16000;
+                    int32_t dpk = 11000 + weather_wave * 95;
+                    if (r & 1u) at->drop_env_l = dpk;
+                    else        at->drop_env_r = dpk;
                 }
                 at->drop_env_l = mul_q15(at->drop_env_l, 31900);
                 at->drop_env_r = mul_q15(at->drop_env_r, 31900);
-                int32_t bed = dsp_svf_lp(&at->svf_l, wn >> 2, a_f_l, 26000);
-                al = clamp_q15(bed + mul_q15(wn, at->drop_env_l));
-                ar = clamp_q15(bed + mul_q15(wn, at->drop_env_r));
+                int32_t bed_l = dsp_svf_lp(&at->svf_l, wn >> 2, a_f_l, 25000);
+                int32_t bed_r = dsp_svf_lp(&at->svf_r, wn >> 2, a_f_r, 25000);
+                al = clamp_q15(bed_l + mul_q15(wn, at->drop_env_l));
+                ar = clamp_q15(bed_r + mul_q15(wn, at->drop_env_r));
             } else if (eng == 2u) {
-                /* DEEP RUMBLE: smooth distant cavern wind/thunder (no harsh resonant speaker rattle!) */
-                int32_t rum = dsp_svf_lp(&at->svf_l, pink >> 1, DSP_SVF_F[clamp_i32((int32_t)pa->cutoff >> 1, 8, 44)], 24000);
-                int32_t swl = 16384 + (lfo_val[LAY_ATMOS] >> 1);
-                al = mul_q15(rum, swl);
-                ar = mul_q15(rum, 32767 - (swl >> 1));
+                /* DEEP RUMBLE: cavern wind & rolling distant thunder swells that grow across the days */
+                int32_t rcut = clamp_i32(((int32_t)pa->cutoff >> 1) + (weather_wave >> 3), 8, 52);
+                int32_t rum = dsp_svf_lp(&at->svf_l, pink >> 1, DSP_SVF_F[rcut], 22500);
+                if (at->drop_env_l > 4) at->drop_env_l = mul_q15(at->drop_env_l, 32720);
+                else if (dsp_rand32() < (uint32_t)(10000u + (uint32_t)weather_wave * 450u)) at->drop_env_l = 24000;
+                int32_t thun = mul_q15(rum, 14000 + (at->drop_env_l >> 1));
+                int32_t swl = 16384 + (w2 >> 1);
+                al = clamp_q15(mul_q15(thun, swl));
+                ar = clamp_q15(mul_q15(thun, 32767 - (swl >> 1)));
             } else if (eng == 3u) {
-                /* DYING FIRE: low warm hearth + crisp stereo ember crackles */
+                /* DYING FIRE: pulsing hearth glow & ember crackles that flare and sputter as days darken */
                 uint32_t r = dsp_rand32();
-                if (r < (900000u + (uint32_t)pa->detune * 35000u)) {
-                    if (r & 1u) at->drop_env_l = 24000;
-                    else        at->drop_env_r = 24000;
+                uint32_t flare = (uint32_t)(600000u + (uint32_t)pa->detune * 30000u + (uint32_t)weather_wave * 24000u);
+                if (r < flare) {
+                    int32_t cpk = 16000 + (weather_wave << 6);
+                    if (r & 1u) at->drop_env_l = cpk;
+                    else        at->drop_env_r = cpk;
                 }
                 at->drop_env_l = mul_q15(at->drop_env_l, 30600);
                 at->drop_env_r = mul_q15(at->drop_env_r, 30600);
-                int32_t glow = dsp_svf_lp(&at->svf_l, pink >> 2, 720, 24000);
+                int32_t gcut = clamp_i32(480 + weather_wave * 6, 360, 1400);
+                int32_t glow = dsp_svf_lp(&at->svf_l, pink >> 2, gcut, 23500);
                 al = clamp_q15(glow + mul_q15(wn, at->drop_env_l));
                 ar = clamp_q15(glow + mul_q15(wn, at->drop_env_r));
             } else if (eng == 4u) {
-                /* TAPE HISS: nostalgic degraded cassette bed + dust ticks */
-                int32_t hiss = dsp_svf_hp(&at->svf_l, wn >> 3, 2400, 24000);
-                int32_t pop = (dsp_rand32() < 350000u) ? (wn >> 1) : 0;
-                al = clamp_q15(hiss + pop);
-                ar = clamp_q15(hiss - (pop >> 1));
+                /* TAPE HISS: nostalgic cassette bed whose flutter, warmth & dust pops age with grief */
+                int32_t hcut = clamp_i32(1600 + ((127 - grief) * 14) + (w2 >> 6), 900, 3800);
+                int32_t hiss = dsp_svf_hp(&at->svf_l, wn >> 3, hcut, 24000);
+                uint32_t pop_th = 220000u + (uint32_t)grief * 4200u + (uint32_t)weather_wave * 2200u;
+                int32_t pop = (dsp_rand32() < pop_th) ? (wn >> 1) : 0;
+                /* Subtle cassette flutter dip */
+                int32_t flt = 28000 + (w1 >> 3);
+                al = clamp_q15(mul_q15(hiss, flt) + pop);
+                ar = clamp_q15(mul_q15(hiss, flt) - (pop >> 1));
             } else {
-                /* VOID PULSE: distant abyssal sonar / dark heartbeat */
-                at->sonar_ph += dsp_midi_inc(50) >> 1;
+                /* VOID PULSE: root-tuned abyssal sonar & distant clock-tower heartbeat that deepens with grief */
+                at->sonar_ph += sonar_inc;
                 if (at->sonar_env > 2) at->sonar_env = mul_q15(at->sonar_env, 32748);
-                else if (dsp_rand32() < 28000u) at->sonar_env = 22000;
+                else if (dsp_rand32() < (uint32_t)(18000u + (uint32_t)weather_wave * 620u)) at->sonar_env = 24000;
                 int32_t p = mul_q15(dsp_sin(at->sonar_ph), at->sonar_env);
-                al = clamp_q15((p >> 1) + (pink >> 4));
-                ar = clamp_q15((p >> 1) - (pink >> 4));
+                int32_t mist = dsp_svf_bp(&at->svf_l, pink >> 2, a_f_l, a_qd);
+                al = clamp_q15((p >> 1) + (mist >> 1));
+                ar = clamp_q15((p >> 1) - (mist >> 1));
             }
 
             al = mul_q15(al, a_lvl) >> 2;

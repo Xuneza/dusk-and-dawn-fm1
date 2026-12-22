@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.2.0 — Native Linux Host Simulator & Automated Verification Harness
+ * Dusk & Dawn v2.3.0 — Native Linux Host Simulator & Automated Verification Harness
  *
  * Tests under ASan + UBSan:
  *   1. Dual-bank CRC32 Flash persistence (DND4/v4) on UC25HQ80 & P25Q80 + power-loss fallback
@@ -517,12 +517,95 @@ static void test_render_audio_and_screens(void)
     printf("       PASS: Melancholic WAV, 7 phases (incl. Final Hour Elegy & rebirth) & all UI screens rendered!\n");
 }
 
+static void test_living_evolution_and_ambience(void)
+{
+    printf("[TEST] Living 4-Act Evolution, 7-Phase Story Arc & Dynamic ATMOS Weather Sweeps...\n");
+    memset(sim_flash, 0xFF, sizeof(sim_flash));
+    app_init(FL_JEDEC_UC25HQ80, 1);
+    gen_apply_realm(&g_gen, &g_synth, 0u, &g_ui.theme);
+    g_gen.playing = 1;
+
+    /* 1. Verify Dawn 1 vs Dusk 3 vs Final Hour genuinely diverge in darkness, grief, ambience & mix! */
+    int32_t blk[NOCT_AUDIO_HALF_WORDS];
+    g_gen.cycle_phase = 0u;
+    g_gen.tick_count  = 0u;
+    g_gen.sample_acc  = g_gen.step_samples;
+    app_audio_render(blk, NOCT_AUDIO_FRAMES);
+    int8_t  dark_d1   = g_synth.evolve_dark;
+    uint8_t grief_d1  = g_synth.grief_level;
+    uint8_t atmo_d1   = g_synth.atmos_intensity;
+    uint8_t bgain_d1  = g_synth.evolve_gain[LAY_BELLS];
+    uint8_t dgain_d1  = g_synth.evolve_gain[LAY_DRONE];
+
+    g_gen.cycle_phase = 5u; /* Dusk 3 */
+    g_gen.sample_acc  = g_gen.step_samples;
+    app_audio_render(blk, NOCT_AUDIO_FRAMES);
+    int8_t  dark_d3   = g_synth.evolve_dark;
+    uint8_t grief_d3  = g_synth.grief_level;
+    uint8_t atmo_d3   = g_synth.atmos_intensity;
+    uint8_t bgain_d3  = g_synth.evolve_gain[LAY_BELLS];
+    uint8_t dgain_d3  = g_synth.evolve_gain[LAY_DRONE];
+
+    assert(dark_d3 < dark_d1 - 20);
+    assert(grief_d3 > grief_d1 + 60);
+    assert(atmo_d3 > atmo_d1 + 50);
+    assert(dgain_d3 > dgain_d1 + 15);
+    assert(bgain_d3 < bgain_d1 - 15);
+
+    /* 2. Verify within-phase 4-Act Evolution shifts arrangement gains & delay feedback across Acts 0..3! */
+    g_gen.cycle_phase = 1u;
+    uint8_t min_sg = 255, max_sg = 0;
+    int8_t  min_fb = 127, max_fb = -127;
+    for (uint32_t act = 0u; act < 4u; act++) {
+        g_gen.tick_count = act * 16u + 1u;
+        g_gen.sample_acc = g_gen.step_samples;
+        app_audio_render(blk, NOCT_AUDIO_FRAMES);
+        if (g_synth.evolve_gain[LAY_SHADE] < min_sg) min_sg = g_synth.evolve_gain[LAY_SHADE];
+        if (g_synth.evolve_gain[LAY_SHADE] > max_sg) max_sg = g_synth.evolve_gain[LAY_SHADE];
+        if (g_synth.evolve_dly_fb < min_fb) min_fb = g_synth.evolve_dly_fb;
+        if (g_synth.evolve_dly_fb > max_fb) max_fb = g_synth.evolve_dly_fb;
+    }
+    assert(max_sg - min_sg >= 15);
+    assert(max_fb - min_fb >= 10);
+
+    /* 3. Verify ATMOS-only RMS genuinely swells & recedes over weather LFO cycle (not static noise!) */
+    synth_init(&g_synth);
+    g_gen.playing = 0;
+    for (uint8_t j = 0; j < LAY_COUNT; j++) g_synth.lay[j].mute = (j == LAY_ATMOS) ? 0 : 1;
+    g_synth.lay[LAY_ATMOS].engine = 0u; /* COLD WIND */
+    g_synth.lay[LAY_ATMOS].level  = 100u;
+    g_synth.atmos_activity        = 100u;
+    g_synth.atmos_intensity       = 64u;
+    double min_rms = 1e12, max_rms = 0.0;
+    for (uint32_t seg = 0u; seg < 12u; seg++) {
+        /* Advance weather LFOs by 1/12 of a full squall cycle each segment */
+        g_synth.weather_ph1 = seg * (0xFFFFFFFFu / 12u);
+        g_synth.weather_ph2 = seg * (0xFFFFFFFFu / 7u);
+        double sq = 0.0;
+        for (int b = 0; b < 24; b++) {
+            synth_render(&g_synth, blk, NOCT_AUDIO_FRAMES);
+            for (uint32_t i = 0; i < NOCT_AUDIO_HALF_WORDS; i++) {
+                double s = (double)(blk[i] >> 8);
+                sq += s * s;
+            }
+        }
+        double r = sqrt(sq / (double)(24u * NOCT_AUDIO_HALF_WORDS));
+        if (r < min_rms) min_rms = r;
+        if (r > max_rms) max_rms = r;
+    }
+    printf("       ATMOS wind squall swell: min_rms=%.1f -> max_rms=%.1f (ratio=%.2fx)\n",
+           min_rms, max_rms, max_rms / (min_rms + 1.0));
+    assert(max_rms > min_rms * 1.45);
+    printf("       PASS: 7-Phase arc, 4-Act arrangement swells & evolving ATMOS weather verified!\n");
+}
+
 int main(void)
 {
     test_flash_both_chips();
     test_seed_determinism_and_realms();
     test_seed_input_and_glo_freq();
+    test_living_evolution_and_ambience();
     test_render_audio_and_screens();
-    printf("[ALL DUSK & DAWN v2.2.0 HOST TESTS PASSED]\n");
+    printf("[ALL DUSK & DAWN v2.3.0 HOST TESTS PASSED]\n");
     return 0;
 }

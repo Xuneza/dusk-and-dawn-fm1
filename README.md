@@ -1,4 +1,4 @@
-# Dusk & Dawn (`v2.2.0`)
+# Dusk & Dawn (`v2.3.0`)
 
 **Original Purely Generative Melancholic Seed Synth for the M-VAVE FM-1** (by **Xuneza**) — *bittersweet healing lullabies that carry fragile hope inside deep sorrow, sculpted by Seed DNA and key-seeded input beneath a cracked, weeping moon, a distant clock tower ticking toward midnight, and a weary hooded knight keeping vigil until dawn breaks anew.*
 
@@ -21,10 +21,11 @@ Every single sound in Dusk & Dawn—all **24 real-time synthesis engines, 12 the
   - **`DRON` (Mourning Foundations w/ Pitch Sigh & Dying-Pulse Flutter)**: `MOURN SUB`, `WORN ORGAN`, `GRIEF BOW` (bowed contrabass w/ rosin friction), `HOLLOW CHR`, `TOLL PEDAL`, `FADE BRASS` — tuned with a 35 Hz sub-sonic protector for clean speaker-safe bass.
   - **`SHAD` (3-Voice Bittersweet Harmony w/ Release Pitch Sag)**: `HEAL HYMN`, `WEEP STRNG`, `ASH CHOIR`, `REED LAMNT`, `GLASS VEIL`, `LAST BREAT`.
   - **`BELL` (3-Voice Fragile Lullaby & Elegy Leads)**: `LULL BOX` (winding antique music box), `CLAY FLUTE` (breathy ceramic vessel flute), `FELT PIANO`, `TIN HARP`, `TOLL BELL` (2.43× minor-third bronze partial), `TEAR CHIME`.
-  - **`ATMO` (Real-Time Physical-Model Environments — Preserved Intact)**: `COLD WIND`, `BLACK RAIN`, `DEEP RMBL`, `DYING FIRE`, `TAPE HISS`, `VOID PULSE`.
-- **Dramatic 7-Phase Evolution & Original Final Hour Countdown Elegy**:
-  - Progresses across **7 visible & musical phases** (`DAWN 1` → `DUSK 1` → `DAWN 2` → `DUSK 2` → `DAWN 3` → `DUSK 3` → **`THE FINAL HOUR`**): Day 1 opens with tender nostalgic clarity; Day 2 introduces cracks, tape sag, and sighing fragments; Day 3 bends bright 3rds/6ths/7ths into weeping minor grief as tempo drags and fragile amplitude flutter grows.
-  - **`THE FINAL HOUR` Countdown Elegy**: Transforms into a dedicated solemn farewell mode — a relentless low pendulum ostinato (`i → bVI → iv → v`), sinking fatalistic cathedral chords, a sparse weeping high lullaby melody, and distant clockwork pulses — culminating in two Clock Tower midnight tolls and a blinding white-gold cathedral shimmer dissolve that carries directly back into **`DAWN OF THE FIRST DAY`**.
+  - **`ATMO` (Living Evolving Environments — 0 Samples)**: `COLD WIND`, `BLACK RAIN`, `DEEP RMBL`, `DYING FIRE`, `TAPE HISS`, `VOID PULSE` — driven by dual incommensurate weather squall LFOs (`~11 s` & `~18 s`) and the 7-phase storm arc so wind gusts sweep stereo & whistle, rain builds into squalls and eases to drizzle, thunder rolls, embers flare & sputter, tape ages, and sonar tracks the active root key.
+- **Dramatic 7-Phase Evolution, 4-Act Living Arrangement & Final Hour Countdown Elegy**:
+  - **Continuous Within-Phase Evolution**: A 4-Act arrangement engine dynamically spotlights and recedes each layer (`DRON`/`SHAD`/`BELL`/`ATMO`), modulates into a harmonic B-section bridge (`iv`/`bVI`), swells delay feedback & reverb space, and develops melodies across a 4-bar phrase form (Statement → Hopeful Answer → Weeping Inversion → Hollow Cadence).
+  - **7 Distinct Chapters (`DAWN 1` → `DUSK 3` → `THE FINAL HOUR`)**: Each phase transforms chord progressions, layer mix balance, register, tempo (`108% → 70% → 82%`), filter darkness, pitch sag, and weather intensity — introducing chromatic half-step weeping tears and minor-darkened harmonies on Day 3.
+  - **`THE FINAL HOUR` 16-Step Countdown Elegy**: Transforms into a two-verse tragic farewell — Verse A inevitable descending lament bass (`i → bVII → bVI → v`) and Verse B soaring octave-6 reach & collapse (`iv → bVI → bII → v`) over rhythmic clockwork ticks and surging storm ambience — culminating in two Clock Tower midnight tolls and a blinding white-gold shimmer dissolve back into **`DAWN OF THE FIRST DAY`**.
   - **Controllable Time Movement**: Adjust time across 5 speeds (`FROZEN`, `SLOW 4m`, `NORMAL 2m`, `SWIFT 40s`, `HASTE 10s`) via **`SEL + OCT−`/`OCT+`**, `GLO` white key 10, or the browser Time dropdown — or step phases on demand with **`SEL + EDIT`** in `WORLD`.
   - **Living 30 FPS Visual Canvas**: Preset-invariant looming cracked & weeping Moon (`mx = 134`), Distant Clock Tower (`x = 198`) with live sweeping clock hand, 4-stage progressively exhausted Hooded Knight, 4 Visual Themes (`LANTERN`, `BLOODMOON`, `GHOSTMIST`, `MOSS RUIN`), and 4 LED Presets (`LANTERN`, `THEORY`, `NIGHT`, `STEALTH`).
 - **Polished Dual-Stage Spatial FX Rack (128 KB `.pool` Audio Buffers)**:
@@ -32,7 +33,7 @@ Every single sound in Dusk & Dawn—all **24 real-time synthesis engines, 12 the
   - **Smooth Linearly Interpolated Stereo Tape Echo** with zipper-free delay-time glide, analog Wow/Flutter, bass-cleaning feedback HP filter, Tape Drive saturation, and **Master Tilt LP/HP Filter**.
 - **Full New-Chip & Firmware Hub Compliance**:
   - Supports **both** 1 MiB NOR flash chips: original **Puya P25Q80 (`0x856014`)** AND autumn 2026+ **UC25HQ80 (`0xB36014`)** in both the app and RAM update loader.
-  - Reports the detected flash JEDEC ID in the USB-MIDI `cmd 0x11` handshake reply (bytes 24–26), unique identity **`FM-1_7390220`**, bundled Felucca RAM update loader (`ota.bin`), AC79 `CPU.md` erratum auditing, and GitHub-signed attestation via `zvenson/fm1-build@v1`.
+  - Reports the detected flash JEDEC ID in the USB-MIDI `cmd 0x11` handshake reply (bytes 24–26), unique identity **`FM-1_7390230`**, bundled Felucca RAM update loader (`ota.bin`), AC79 `CPU.md` erratum auditing, and GitHub-signed attestation via `zvenson/fm1-build@v1`.
 
 ## Hardware Controls (Exact Printed FM-1 Panel)
 
@@ -59,7 +60,7 @@ Every single sound in Dusk & Dawn—all **24 real-time synthesis engines, 12 the
 
 - **Play in Browser (No Device Needed)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/`](https://xuneza.github.io/dusk-and-dawn-fm1/)** — compiles and runs the exact same C firmware via WebAssembly with live 44.1 kHz audio, pixel-accurate 240×240 display, key-seeded input, GLO instrument frequency knobs, Time Speed control, and Web-MIDI support.
 - **1-Click Web-MIDI Installer (Chrome / Edge)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/flash.html`](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html)**, plug in your FM-1 over USB, click **Connect FM-1**, then **Install to FM-1**.
-- **Command-Line / Firmware Hub**: Install `dusk-and-dawn-2.2.0.fwsc` from [Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases) using [The Firmware Hub](https://thefirmwarehub.com/) or `python3 bsp/tools/fm1_install.py build/dusk-and-dawn-2.2.0.fwsc`.
+- **Command-Line / Firmware Hub**: Install `dusk-and-dawn-2.3.0.fwsc` from [Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases) using [The Firmware Hub](https://thefirmwarehub.com/) or `python3 bsp/tools/fm1_install.py build/dusk-and-dawn-2.3.0.fwsc`.
 - **Return to Stock V15/V16**: Install official `FM-1.fwsc` directly over USB-MIDI while Dusk & Dawn is running, or hold **`OCT−`** at power-on for Safe USB Rescue mode.
 
 ## Code Architecture Walkthrough
