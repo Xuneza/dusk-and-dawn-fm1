@@ -74,7 +74,7 @@ Every sound in Dusk & Dawn — all **24 original instruments, 12 bittersweet wor
 
 - **Play in Browser (No Device Required)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/`](https://xuneza.github.io/dusk-and-dawn-fm1/)** to listen, turn every knob, feed keys into the World Seed, control Time Speed, step through all 10 phases & 4 biomes, and connect a USB-MIDI controller right in your browser.
 - **Install to Your M-VAVE FM-1 (Chrome / Edge)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/flash.html`](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html)**, connect your FM-1 with a USB data cable, click **Connect FM-1**, then click **Install to FM-1**. Do not unplug USB while writing.
-- **Firmware Hub / Release Download**: Download `dusk-and-dawn-0.6.1.fwsc` from [Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases) to install through [The Firmware Hub](https://thefirmwarehub.com/).
+- **Actively working on getting this on the firmware hub!!
 - **Return to Stock Firmware**: At any time, connect your FM-1 to the Web-MIDI Flasher or The Firmware Hub and install M-VAVE's official `FM-1.fwsc`. If ever needed, hold **`OCT−`** while powering on to enter Safe USB Rescue mode.
 
 ## License
