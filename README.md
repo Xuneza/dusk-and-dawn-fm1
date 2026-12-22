@@ -1,6 +1,6 @@
 # Dusk & Dawn (`v2.1.1`)
 
-**Original Melancholic Dark Ambient Seed Synthesizer for the M-VAVE FM-1** (by **Xuneza**).
+**Original Melancholic Dark Ambient Seed Synthesizer for the M-VAVE FM-1** (by **Xuneza**) — *nostalgic grief and quiet farewell beneath a cracked, weeping moon, a distant clock tower ticking toward midnight, and a weary hooded knight keeping vigil until dawn breaks anew.*
 
 ![Dusk & Dawn](docs/card.png)
 
@@ -12,7 +12,7 @@
 
 Every single sound in Dusk & Dawn—all **24 real-time synthesis engines, 12 curated realms, and procedural environmental textures**—is synthesized 100% from scratch in original fixed-point C code by **Xuneza**, with **zero external audio samples, ROMs, or third-party sound banks**.
 
-- **Nostalgic Grief & Spacious Dark Ambience**: Rooted in the quiet ache of sadness during a moment of fading joy — glacial ambient phrasing (`40–54 BPM`), long overlapping pad & chime swells, zero busy arpeggios, and 12 curated original realms (`CLOCKWORK`, `STAR TOWER`, `WISTFUL SNG`, `ABYSSAL SEA`, `SPRING MIST`, `AUTUMN MILL`, `HOLLOW WIND`, `OLD CARNVAL`, `LANTERN INN`, `MOSSY GROVE`, `MISTY SHORE`, and `LAST BELLS`).
+- **Nostalgic Grief & Veiled Dark Ambience**: Rooted in the quiet ache of sorrow carrying fragile glimmers of remembered warmth — minor, Dorian, Hirajoshi, and Phrygian realms (`38–56 BPM`), somber cello-register `SHAD` pads, lingering chimes, zero busy arpeggios, and 12 curated original realms (`CLOCKWORK`, `STAR TOWER`, `WISTFUL SNG`, `ABYSSAL SEA`, `SPRING MIST`, `AUTUMN MILL`, `HOLLOW WIND`, `OLD CARNVAL`, `LANTERN INN`, `MOSSY GROVE`, `MISTY SHORE`, and `LAST BELLS`).
 - **Deterministic 6-Digit World Seeds (`#000000`–`#999999`)**: Every seed deterministically generates 4 unequal coprime polyrhythmic loop lengths, editable step gates, a shift-register melodic memory, far mountain silhouettes, distant ruins, and constellation stars. Roll a new seed with `ARP`, fine-dial an exact seed with `ALGORITHM` in `SEQ`, or gently `MUTATE` with `REC`.
 - **4 Mixable Procedural Layers — 24 Original DSP Engines (0 Samples)**:
   - **`DRON` (Foundation & Sub)**: `ABYSS SUB`, `REESE FOG`, `CATHEDRAL`, `BOWED IRON`, `VOID CHOIR` (dual-formant vowel morphing), `HOLLOW HRN` — tuned for silky, speaker-safe bass warmth with a 35 Hz sub-sonic protector.
