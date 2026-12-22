@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.5.0 — "The Hero Is Lost" Atmospheric 240x240 IPS Renderer (RGB565)
+ * Dusk & Dawn v0.6.0 — "The Hero Is Lost" Atmospheric 240x240 IPS Renderer (RGB565)
  *
  * Pure 32-bit integer graphics @ 30 FPS (zero float, zero heap, zero 64-bit mul):
- *   - Living procedural "Lost Hero" landscape driven deterministically by the 6-digit Seed:
- *     twilight sky, twinkling stars, seeded moon/eclipse, 3-layer parallax mountains & ruins,
- *     drifting translucent mist ribbons, cloaked wanderer with LFO-breathing golden lantern,
- *     16 audio-reactive embers/fireflies/rain particles, and moonlit oscilloscope water reflection!
+ *   - 10-Phase Dawn/Day/Dusk/Final Hour Journey across 4 Biomes (Fields -> Swamp -> Volcano -> Graveyard)
+ *   - Always-visible Sad Blood-Weeping Moon (no arms) & Always-visible Clock Tower
+ *   - Clear 8-pose Hooded Knight progression: campfires, daytime lantern travel, graveyard prayer & giving up
+ *   - Diagonal multi-layer Blood Rain with ground splashes on Day 3 & The Final Hour (water effect cleared)
  *   - 4 customizable Visual Atmosphere Themes (LANTERN, BLOODMOON, GHOSTMIST, MOSSRUIN)
- *   - Smooth 150ms ease-out transitions, knob-turn glow flashes & slide-up drain toasts
  *   - Deep customizable menus: WORLD (HOME), SEED LAB (SEQ), SOUND LAB (ENV), FX RACK (FX), CUSTOM (GLO)
  */
 #pragma once
@@ -519,36 +518,38 @@ static void ui_draw_knob_bar(const char *const lbl[4], const int32_t val[4],
     }
 }
 
-/* ---- Unique 7-Phase Sad Weeping Moon (Clean Sphere, Sorrowful Face & Profuse Bloody Tears) ---- */
+/* ---- 10-Phase Always-Visible Sad Weeping Moon (Day & Night Clarity, Zero Arms, Bloody Tears) ---- */
 static void ui_draw_ominous_moon(int32_t mx, int32_t my, int32_t r, uint32_t prog,
-                                 uint32_t phase, uint8_t culm,
+                                 uint32_t phase, uint8_t is_day, uint8_t culm,
                                  const ui_theme_t *th, uint32_t now_ms, int32_t audio_pk)
 {
     uint32_t pulse  = ui_pulse16(now_ms, 4u); /* 0..16 gentle glow & tear shimmer */
     uint32_t dread  = (prog * 16u) / 1000u;   /* 0..16 intensifies Dawn 1 -> Final Hour */
     uint32_t culm16 = (uint32_t)culm >> 3;    /* 0..15 golden-white climax flare */
 
-    /* 1. Solemn Atmospheric Halo (clean celestial aura — zero side rings/arms!) */
-    uint16_t aura_col = ui_blend565(th->moon, COL_ROSE, (dread * 12u) >> 4);
+    /* 1. Soft Celestial Halo (lighter & airy during daytime, eerie rose-amber at dusk/final hour) */
+    uint16_t aura_col = is_day ? ui_blend565(COL_TEXT, COL_ROSE, phase >= 6u ? 5u : 1u)
+                               : ui_blend565(th->moon, COL_ROSE, (dread * 10u) >> 4);
     if (culm16 > 0u) aura_col = ui_blend565(aura_col, COL_TEXT, culm16);
-    ui_halo(mx, my, r + 12 + (int32_t)(dread >> 2) + (int32_t)culm16, aura_col, 5u + (dread >> 3));
+    ui_halo(mx, my, r + (is_day ? 7 : 11) + (int32_t)(dread >> 2) + (int32_t)culm16,
+            aura_col, is_day ? 4u : (4u + (dread >> 3)));
 
-    /* 2. 3D Shaded Cratered Stone Sphere */
-    uint16_t stone_dk  = ui_blend565(COL_BG, th->moon, 6u);
-    uint16_t stone_mid = ui_blend565(th->mtn_far, th->moon, 11u);
-    uint16_t stone_hi  = ui_blend565(stone_mid, th->moon, 11u);
-    uint16_t cavity    = RGB565(14, 6, 18);  /* deep shadowed eye sockets & sorrowful mouth */
+    /* 2. High-Contrast Shaded Lunar Sphere (crisp pale alabaster in daylight, silver-stone at night) */
+    uint16_t stone_dk  = is_day ? RGB565(94, 98, 122)  : ui_blend565(COL_BG, th->moon, 7u);
+    uint16_t stone_mid = is_day ? RGB565(204, 206, 220) : ui_blend565(th->mtn_far, th->moon, 12u);
+    uint16_t stone_hi  = is_day ? RGB565(238, 238, 248) : ui_blend565(stone_mid, th->moon, 11u);
+    uint16_t cavity    = RGB565(18, 8, 22);
     uint16_t blood_dk  = RGB565(132, 10, 24);
-    uint16_t blood_mid = RGB565(208, 20, 44);
-    uint16_t blood_hi  = RGB565(250, 74, 96);
+    uint16_t blood_mid = RGB565(212, 22, 46);
+    uint16_t blood_hi  = RGB565(252, 82, 102);
 
     ui_circle_fill(mx, my, r, stone_dk);
     ui_circle_fill(mx - (r >> 4), my - (r >> 4), r - 1, stone_mid);
-    if (r >= 14) {
+    if (r >= 13) {
         ui_circle_fill(mx - (r >> 3), my - (r >> 2), (r * 2) / 3, stone_hi);
     }
 
-    /* Organic asymmetric lunar stone craters on forehead & temples */
+    /* Subtle lunar craters on forehead & temples */
     int32_t cr1 = r / 6;
     if (cr1 >= 2) {
         uint16_t cr_in = ui_blend565(stone_dk, stone_mid, 6u);
@@ -557,14 +558,13 @@ static void ui_draw_ominous_moon(int32_t mx, int32_t my, int32_t r, uint32_t pro
         ui_circle_fill(mx + (r * 1) / 3, my - (r * 5) / 8, cr1 - 1, stone_dk);
         ui_circle_fill(mx - (r * 7) / 10, my - (r * 1) / 10, cr1 - 1, stone_dk);
         ui_circle_fill(mx + (r * 2) / 3, my + (r * 1) / 7, cr1 - 1, stone_dk);
-        if (r >= 20) ui_circle_fill(mx + (r * 1) / 12, my - (r * 7) / 10, 2, stone_dk);
     }
 
-    /* 3. Weathered Lunar Fractures (deepen into crimson grief veins on Day 3 & Final Hour) */
+    /* 3. Weathered Lunar Fractures (crimson grief veins glow on Day 3 & Final Hour) */
     if (r >= 15) {
         uint16_t crack_col = stone_dk;
-        if (phase >= 4u) {
-            uint16_t vein = (phase >= 6u) ? ui_blend565(blood_mid, COL_AMBER, 4u + (pulse >> 2))
+        if (phase >= 6u) {
+            uint16_t vein = (phase >= 9u) ? ui_blend565(blood_mid, COL_AMBER, 4u + (pulse >> 2))
                                           : ui_blend565(stone_dk, blood_mid, 8u + (pulse >> 2));
             if (culm16 > 0u) vein = ui_blend565(vein, COL_TEXT, culm16);
             crack_col = vein;
@@ -588,193 +588,177 @@ static void ui_draw_ominous_moon(int32_t mx, int32_t my, int32_t r, uint32_t pro
     if (ew < 2) ew = 2;
     if (eh < 2) eh = 2;
 
-    /* Deep shadowed sad eye hollows */
     ui_circle_fill(mx - ex, ey, eh + (r >= 18 ? 1 : 0), cavity);
     ui_circle_fill(mx + ex, ey, eh + (r >= 18 ? 1 : 0), cavity);
     ui_rect(mx - ex - ew, ey - eh + 1, ew * 2 + 1, eh * 2 - 1, cavity);
     ui_rect(mx + ex - ew, ey - eh + 1, ew * 2 + 1, eh * 2 - 1, cavity);
 
-    /* Soulful grieving eyes (pale tearful silver-amber -> bloodshot crimson grief) */
     uint32_t eye_glow = (pulse >> 2) + ((uint32_t)(audio_pk > 0 ? audio_pk : 0) >> 13);
     if (eye_glow > 16u) eye_glow = 16u;
-    uint16_t eye_col = ui_blend565(th->moon, blood_hi, 6u + (dread >> 1));
-    if (phase >= 4u) eye_col = ui_blend565(blood_mid, COL_AMBER, 5u + (eye_glow >> 2));
+    uint16_t eye_col = ui_blend565(stone_hi, blood_hi, 6u + (dread >> 1));
+    if (phase >= 6u) eye_col = ui_blend565(blood_mid, COL_AMBER, 5u + (eye_glow >> 2));
     if (culm16 > 0u) eye_col = ui_blend565(eye_col, COL_TEXT, culm16);
 
     int32_t er = eh > 1 ? eh - 1 : 1;
     ui_circle_fill(mx - ex, ey + 1, er, eye_col);
     ui_circle_fill(mx + ex, ey + 1, er, eye_col);
-    /* Glistening tear catch-light in lower corners of both eyes */
     ui_pset(mx - ex + (er > 1 ? 1 : 0), ey + 1, COL_TEXT);
     ui_pset(mx + ex - (er > 1 ? 1 : 0), ey + 1, COL_TEXT);
 
-    /* Heavy drooping upper eyelids + upturned-inner sad brows (/  \) */
-    int32_t b;
-    int32_t brow_len = ew * 2 + 2;
+    int32_t b, brow_len = ew * 2 + 2;
     for (b = 0; b < brow_len; b++) {
-        /* b=0 is outer temple (LOW), b=brow_len-1 is inner nose bridge (HIGH) -> heartbreaking sad slant! */
         int32_t lift = (b * (eh + 2)) / (brow_len > 1 ? brow_len : 1);
         int32_t lx_b = (mx - ex - ew - 1) + b;
         int32_t rx_b = (mx + ex + ew + 1) - b;
         int32_t by_b = (ey - 1) - lift;
-        /* Soft stone upper eyelid hooding the eye sadly */
         ui_rect(lx_b, by_b, 2, (r >= 22) ? 2 : 1, cavity);
         ui_rect(rx_b - 1, by_b, 2, (r >= 22) ? 2 : 1, cavity);
         ui_pset(lx_b, by_b - 1, stone_hi);
         ui_pset(rx_b, by_b - 1, stone_hi);
     }
 
-    /* Subtle sorrowful nose bridge */
     int32_t ny = my + (r / 8);
-    if (r >= 15) {
-        ui_rect(mx - 1, ey + 1, 2, (ny - ey) + 1, stone_dk);
-    }
+    if (r >= 15) ui_rect(mx - 1, ey + 1, 2, (ny - ey) + 1, stone_dk);
 
-    /* 5. PROFUSE BLOODY TEARS — Streaming Twin Crimson Rivers Down Cheeks & Falling Blood Drops! */
+    /* 5. Profuse Crimson Bloody Tears Streaming Down Cheeks & Dripping Below the Moon */
     {
-        int32_t tear_w = (phase >= 4u && r >= 22) ? 3 : ((r >= 15) ? 2 : 1);
-        int32_t stream_len = (r * 7) / 8 + (int32_t)phase * 2;
+        int32_t tear_w = (phase >= 6u && r >= 22) ? 3 : ((r >= 15) ? 2 : 1);
+        int32_t stream_len = (r * 7) / 8 + (int32_t)(phase >= 6u ? 6 : 2);
         int32_t t;
-        /* Thick continuous crimson tear streams pouring down from BOTH eyes across the moon's face */
         for (t = 0; t < stream_len; t++) {
             int32_t ty = ey + eh + t;
             int32_t sway = ((t >> 2) + (int32_t)((now_ms / 180u) & 1u)) & 1;
             int32_t lx_t = mx - ex - (t / 7) + sway;
             int32_t rx_t = mx + ex + (t / 7) - sway;
-            /* Check if inside moon disc (solid stained blood) or dripping below rim (falling tear!) */
-            int32_t dy_c = ty - my;
-            int32_t dxl  = lx_t - mx;
-            int32_t dxr  = rx_t - mx;
-            uint8_t in_l = (dxl * dxl + dy_c * dy_c <= r * r) ? 1u : 0u;
-            uint8_t in_r = (dxr * dxr + dy_c * dy_c <= r * r) ? 1u : 0u;
+            int32_t dy_c = ty - my, dxl = lx_t - mx, dxr = rx_t - mx;
             uint16_t c_main = (t & 3) == 0 ? blood_hi : blood_mid;
-            if (in_l) {
+            if (dxl * dxl + dy_c * dy_c <= r * r) {
                 ui_rect(lx_t, ty, tear_w, 1, c_main);
                 if (tear_w >= 2) ui_pset(lx_t - 1, ty, blood_dk);
             }
-            if (in_r) {
+            if (dxr * dxr + dy_c * dy_c <= r * r) {
                 ui_rect(rx_t - tear_w + 1, ty, tear_w, 1, c_main);
                 if (tear_w >= 2) ui_pset(rx_t + 1, ty, blood_dk);
             }
-            /* Secondary inner crimson rivulet pouring from inner corners of both eyes! */
             if (r >= 14 && t < (stream_len * 3) / 4) {
                 int32_t lx2 = mx - ex + (ew >> 1) + ((t >> 3) & 1);
                 int32_t rx2 = mx + ex - (ew >> 1) - ((t >> 3) & 1);
                 int32_t d2l = lx2 - mx, d2r = rx2 - mx;
-                if (d2l * d2l + dy_c * dy_c <= r * r) ui_rect(lx2, ty, (phase >= 3u) ? 2 : 1, 1, blood_dk);
-                if (d2r * d2r + dy_c * dy_c <= r * r) ui_rect(rx2, ty, (phase >= 3u) ? 2 : 1, 1, blood_dk);
+                if (d2l * d2l + dy_c * dy_c <= r * r) ui_rect(lx2, ty, (phase >= 5u) ? 2 : 1, 1, blood_dk);
+                if (d2r * d2r + dy_c * dy_c <= r * r) ui_rect(rx2, ty, (phase >= 5u) ? 2 : 1, 1, blood_dk);
             }
         }
 
-        /* Profuse animated crimson blood droplets cascading continuously below the weeping Moon! */
-        uint32_t drop_cnt = 4u + (phase >= 2u ? 2u : 0u) + (phase >= 4u ? 2u : 0u);
+        uint32_t drop_cnt = 4u + (phase >= 3u ? 2u : 0u) + (phase >= 6u ? 2u : 0u);
         uint32_t k;
         for (k = 0; k < drop_cnt; k++) {
             int32_t side = (k & 1u) ? 1 : -1;
             int32_t x_off = side * (ex + (int32_t)((k >> 1) * 3) - 2);
             if (x_off > r - 2) x_off = r - 2;
             if (x_off < -(r - 2)) x_off = -(r - 2);
-            uint32_t fall_span = 26u + (uint32_t)r + phase * 4u;
+            uint32_t fall_span = 26u + (uint32_t)r + (phase >= 6u ? 18u : 6u);
             uint32_t spd = 34u + (k & 3u) * 7u;
             uint32_t dt = (now_ms / spd + k * 19u) % fall_span;
             int32_t dx_p = mx + x_off;
             int32_t dy_p = ey + eh + (int32_t)dt;
-            /* Blood drop head + crimson tail streaking downward */
-            ui_pset(dx_p, dy_p, blood_hi);
-            ui_pset(dx_p, dy_p + 1, blood_mid);
-            if (r >= 18) ui_pset(dx_p + side, dy_p + 1, blood_dk);
-            ui_pblend(dx_p, dy_p - 1, blood_mid, 11u);
-            ui_pblend(dx_p, dy_p - 2, blood_dk, 7u);
-            if (phase >= 4u) ui_pblend(dx_p, dy_p - 3, blood_dk, 4u);
+            if (dy_p < 144) {
+                ui_pset(dx_p, dy_p, blood_hi);
+                ui_pset(dx_p, dy_p + 1, blood_mid);
+                if (r >= 18) ui_pset(dx_p + side, dy_p + 1, blood_dk);
+                ui_pblend(dx_p, dy_p - 1, blood_mid, 11u);
+                ui_pblend(dx_p, dy_p - 2, blood_dk, 7u);
+            }
         }
     }
 
-    /* 6. Mournful Downturned Weeping Mouth (︵ — heartbroken trembling sigh, zero teeth!) */
+    /* 6. Mournful Downturned Weeping Frown (zero teeth) */
     int32_t sy = my + (r * 3) / 8;
     int32_t mw = (r * 2) / 5;
     if (mw < 3) mw = 3;
     int32_t m_thick = (r >= 24) ? 3 : ((r >= 15) ? 2 : 1);
     int32_t dx;
     for (dx = -mw; dx <= mw; dx++) {
-        /* Positive curve (+dx*dx) bows DOWNWARD at the corners -> deeply sad frown! */
         int32_t curve = (dx * dx) / (r > 12 ? (r / 2 + 2) : 6);
         int32_t cy = sy + curve;
         int32_t adx = dx < 0 ? -dx : dx;
         int32_t local_h = m_thick - (adx * m_thick) / (mw + 3);
         if (local_h < 1) local_h = 1;
         ui_rect(mx + dx, cy, 1, local_h + 1, cavity);
-        /* Pale shadowed lower lip highlight beneath the weeping frown */
         if (adx < (mw * 3) / 4) ui_pset(mx + dx, cy + local_h + 1, stone_dk);
     }
 }
 
-/* ---- Distant Ancient Clock Tower (Far Horizon Spire with Live Moving Dial Hands!) ---- */
-static void ui_draw_clock_tower(int32_t tx, int32_t horizon_y, uint32_t moon_time_ms,
-                                uint32_t phase, uint8_t culm, const ui_theme_t *th, uint32_t now_ms)
+/* ---- Always-Visible Ancient Clock Tower (Scales by Distance Across All 4 Biomes!) ---- */
+static void ui_draw_clock_tower(int32_t tx, int32_t base_y, uint8_t dist_scale,
+                                uint32_t moon_time_ms, uint32_t phase, uint8_t is_day,
+                                uint8_t culm, const ui_theme_t *th, uint32_t now_ms)
 {
-    uint16_t tower_col = ui_blend565(th->mtn_far, COL_BG, 5u);
-    uint16_t edge_col  = ui_blend565(th->mtn_far, th->moon, 4u);
+    /* dist_scale: 0 = far distant (Swamp/Volcano), 1 = mid-distance (Fields), 2 = looming close (Graveyard) */
+    uint16_t tower_col = is_day ? RGB565(64, 72, 92) : ui_blend565(th->mtn_far, COL_BG, 5u);
+    uint16_t edge_col  = is_day ? RGB565(118, 128, 148) : ui_blend565(th->mtn_far, th->moon, 5u);
     uint32_t pulse     = ui_pulse16(now_ms, 5u);
     uint32_t culm16    = (uint32_t)culm >> 3;
 
-    /* Tall tapered spire rising out of the distant valley mist */
-    int32_t base_y = horizon_y;
-    ui_rect(tx - 9, base_y - 16, 18, 16, tower_col); /* wide stone foundation */
-    ui_rect(tx - 7, base_y - 54, 14, 38, tower_col); /* main clock shaft */
-    ui_rect(tx - 8, base_y - 56, 16,  3, tower_col); /* upper belfry ledge */
-    ui_rect(tx - 5, base_y - 68, 10, 12, tower_col); /* belfry chamber */
+    int32_t sh_w = (dist_scale == 2u) ? 16 : ((dist_scale == 1u) ? 14 : 10);
+    int32_t sh_h = (dist_scale == 2u) ? 58 : ((dist_scale == 1u) ? 46 : 36);
+    int32_t bf_w = sh_w - 4;
+    int32_t bf_h = (dist_scale == 2u) ? 14 : ((dist_scale == 1u) ? 11 : 9);
+    int32_t roof_h = (dist_scale == 2u) ? 14 : ((dist_scale == 1u) ? 11 : 8);
+    int32_t dial_r = (dist_scale == 2u) ? 6 : ((dist_scale == 1u) ? 5 : 4);
 
-    /* Steep gothic gable roof & needle spire pinnacle (y ~ base_y - 84, cleanly below badge!) */
+    /* Stone base, tower shaft, belfry ledge, belfry chamber & gothic spire */
+    ui_rect(tx - (sh_w >> 1) - 2, base_y - 14, sh_w + 4, 16, tower_col);
+    ui_rect(tx - (sh_w >> 1), base_y - sh_h, sh_w, sh_h, tower_col);
+    ui_rect(tx - (sh_w >> 1) - 1, base_y - sh_h - 2, sh_w + 2, 3, tower_col);
+    ui_rect(tx - (bf_w >> 1), base_y - sh_h - bf_h, bf_w, bf_h, tower_col);
+
     int32_t k;
-    for (k = 0; k < 12; k++) {
-        int32_t hw = 6 - (k / 2);
+    for (k = 0; k < roof_h; k++) {
+        int32_t hw = (bf_w >> 1) + 1 - ((k * ((bf_w >> 1) + 1)) / (roof_h + 1));
         if (hw < 1) hw = 1;
-        ui_rect(tx - hw, base_y - 68 - k, hw * 2, 1, tower_col);
+        ui_rect(tx - hw, base_y - sh_h - bf_h - k, hw * 2, 1, tower_col);
     }
-    ui_rect(tx, base_y - 85, 1, 7, tower_col); /* finial needle */
+    ui_rect(tx, base_y - sh_h - bf_h - roof_h - 6, 1, 7, tower_col);
+    ui_rect(tx - (sh_w >> 1), base_y - sh_h + 1, 1, sh_h - 4, edge_col);
 
-    /* Subtle moonlit stone edge highlight facing the moon (left rim) */
-    ui_rect(tx - 7, base_y - 53, 1, 35, edge_col);
+    /* Warm belfry slit windows */
+    uint16_t slit_c = ui_blend565(th->lantern, COL_ROSE, phase >= 8u ? 7u : 2u);
+    ui_rect(tx - 2, base_y - sh_h - bf_h + 3, 1, 4, slit_c);
+    ui_rect(tx + 1, base_y - sh_h - bf_h + 3, 1, 4, slit_c);
 
-    /* Tiny warm slit windows in belfry & lower shaft */
-    uint16_t slit_c = ui_blend565(th->lantern, COL_ROSE, phase >= 5u ? 7u : 2u);
-    ui_rect(tx - 2, base_y - 65, 1, 4, slit_c);
-    ui_rect(tx + 1, base_y - 65, 1, 4, slit_c);
-    ui_pset(tx, base_y - 34, ui_blend565(tower_col, th->lantern, 8u + (pulse >> 2)));
-    ui_pset(tx, base_y - 25, ui_blend565(tower_col, th->lantern, 6u));
-
-    /* Luminous Clock Face centered at (tx, base_y - 45), radius 5 */
-    int32_t dy = base_y - 45;
+    /* Luminous Clock Face */
+    int32_t dy = base_y - sh_h + 10;
     uint16_t dial_halo = (culm16 > 0u) ? ui_blend565(th->lantern, COL_TEXT, culm16)
-                                       : ((phase >= 5u) ? COL_PEACH : th->lantern);
-    ui_halo(tx, dy, 10 + (int32_t)(culm16 >> 1), dial_halo, 5u + (culm16 >> 2));
-    ui_circle_fill(tx, dy, 6, COL_BG);
+                                       : ((phase >= 8u) ? COL_PEACH : th->lantern);
+    if (!is_day || culm16 > 0u) {
+        ui_halo(tx, dy, dial_r + 5 + (int32_t)(culm16 >> 1), dial_halo, 5u + (culm16 >> 2));
+    }
+    ui_circle_fill(tx, dy, dial_r + 1, COL_BG);
     uint16_t face_col = (culm16 > 0u) ? ui_blend565(COL_AMBER, COL_TEXT, 6u + (culm16 >> 1))
-                                      : ui_blend565(th->lantern, COL_TEXT, 6u);
-    ui_circle_fill(tx, dy, 5, face_col);
-    /* Subtle antique bronze cardinal ticks (keeps the glowing clock circle crisp and round!) */
-    uint16_t tick_c = ui_blend565(COL_BG, face_col, 6u);
-    ui_pset(tx, dy - 4, tick_c);
-    ui_pset(tx + 4, dy, tick_c);
-    ui_pset(tx, dy + 4, tick_c);
-    ui_pset(tx - 4, dy, tick_c);
+                                      : ui_blend565(th->lantern, COL_TEXT, is_day ? 10u : 6u);
+    ui_circle_fill(tx, dy, dial_r, face_col);
 
-    /* Live Clock Hand: sweeps from 6 o'clock (Dawn 1) clockwise to 12 o'clock midnight (Final Hour)! */
+    uint16_t tick_c = ui_blend565(COL_BG, face_col, 5u);
+    ui_pset(tx, dy - (dial_r - 1), tick_c);
+    ui_pset(tx + (dial_r - 1), dy, tick_c);
+    ui_pset(tx, dy + (dial_r - 1), tick_c);
+    ui_pset(tx - (dial_r - 1), dy, tick_c);
+
+    /* Live Clock Hand: sweeps from 6:00 (Dawn 1) clockwise to 12:00 midnight (Final Culmination)! */
     static const int8_t HDX[12] = {  0,  2,  3,  4,  3,  2,  0, -2, -3, -4, -3, -2 };
     static const int8_t HDY[12] = { -4, -3, -2,  0,  2,  3,  4,  3,  2,  0, -2, -3 };
     uint32_t cyc_pos = (moon_time_ms % CYCLE_TOTAL_MS);
-    /* 0 -> index 6 (6:00 sunrise), sweeping clockwise 6->7->8->9->10->11->0 (12:00 midnight!) */
     uint32_t h_idx = (6u + (cyc_pos * 6u) / CYCLE_TOTAL_MS) % 12u;
-    if (phase == 6u && culm > 48u) h_idx = 0u; /* strikes 12:00 at Final Culmination! */
-    int32_t hx_end = HDX[h_idx];
-    int32_t hy_end = HDY[h_idx];
+    if (phase == (CYCLE_PHASE_COUNT - 1u) && culm > 48u) h_idx = 0u;
+    int32_t hx_end = (HDX[h_idx] * dial_r) / 5;
+    int32_t hy_end = (HDY[h_idx] * dial_r) / 5;
     ui_pset(tx, dy, COL_BG);
     ui_pset(tx + (hx_end / 2), dy + (hy_end / 2), COL_BG);
     ui_pset(tx + hx_end, dy + hy_end, COL_BG);
 
-    /* Expanding golden chime pulse ring when the tower tolls during Final Culmination! */
+    /* Expanding golden chime pulse ring at Final Culmination */
     if (culm > 16u) {
-        int32_t rr = 8 + (int32_t)((now_ms / 24u) % 20u);
+        int32_t rr = 9 + (int32_t)((now_ms / 24u) % 20u);
         uint16_t chime_c = ui_blend565(COL_AMBER, COL_TEXT, culm16);
         int32_t a;
         for (a = -rr; a <= rr; a += 2) {
@@ -782,390 +766,774 @@ static void ui_draw_clock_tower(int32_t tx, int32_t horizon_y, uint32_t moon_tim
             ui_pblend(tx + a, dy + (rr - (a < 0 ? -a : a)), chime_c, 7u);
         }
     }
+    (void)pulse;
 }
 
-/* ---- 4-Stage Progressively Tired & Beat-Up Hooded Knight (Day 1 -> Final Hour) ---- */
-static void ui_draw_hooded_knight(int32_t hx, int32_t hy, int32_t horizon_y, uint32_t phase,
-                                  uint8_t culm, const synth_t *sy, const ui_theme_t *th,
-                                  const ui_state_t *us, uint32_t now_ms, int32_t *out_lx)
+/* ---- Warm Crackling Campfire (Dawn & Dusk Rest Stops Across Fields, Swamp & Volcano!) ---- */
+static void ui_draw_campfire(int32_t cx, int32_t cy, uint8_t dying, uint8_t is_day, uint32_t now_ms)
 {
-    uint32_t stage = (phase < 2u) ? 0u : ((phase < 4u) ? 1u : ((phase < 6u) ? 2u : 3u));
-    uint16_t body  = th->mtn_mid;
-    uint16_t steel = ui_blend565(th->mtn_mid, th->moon, 9u);   /* steel armor & greatsword glint */
-    uint16_t wound = ui_blend565(th->mtn_mid, COL_ROSE, 10u);  /* subtle battle-worn scar on Day 3+ */
-    int32_t wind   = (int32_t)(ui_pulse16(now_ms, 5u) >> 3) - 1;
-    int32_t lfo_r  = (sy->drone_lfo_q15 >> 13);
-    int32_t pk_r   = (sy->peak_l + sy->peak_r) >> 14;
-    if (pk_r > 4) pk_r = 4;
-    int32_t sflash = ui_ease_out(now_ms, us->seed_flash_ms, 240u, 14);
-    uint32_t culm16 = (uint32_t)culm >> 3;
+    uint32_t f1 = ui_pulse16(now_ms, 3u);
+    uint32_t f2 = ui_pulse16(now_ms + 90u, 2u);
+    int32_t  fh = dying ? (4 + (int32_t)(f1 >> 3)) : (8 + (int32_t)(f1 >> 2));
+    int32_t  sw = (int32_t)(f2 >> 3) - 1;
 
-    /* Solid cliff promontory rock beneath the Hooded Knight */
-    ui_rect(hx - 15, hy + 2, 28, horizon_y - (hy + 2), body);
-    ui_rect(hx - 11, hy,     21, 3, body);
-    ui_rect(hx + 9,  hy + 4,  7, horizon_y - (hy + 4), body);
-    if (stage == 3u) {
-        /* Jagged stone backrest rock on left for the collapsed Knight in The Final Hour */
-        ui_rect(hx - 13, hy - 9, 6, 11, body);
-        ui_rect(hx - 11, hy - 12, 4, 4, body);
+    /* Warm radial campfire glow lighting the earth & knight */
+    int32_t halo_r = dying ? 14 : (24 + (int32_t)(f1 >> 2));
+    ui_halo(cx, cy - 4, halo_r, dying ? RGB565(214, 72, 34) : COL_AMBER, is_day ? 5u : (dying ? 6u : 10u));
+    if (!dying) ui_halo(cx, cy - 3, halo_r >> 1, COL_PEACH, 7u);
+
+    /* Stone fire ring & crossed dark firewood logs */
+    uint16_t stone_c = RGB565(74, 68, 78);
+    uint16_t log_c   = RGB565(78, 42, 24);
+    uint16_t ember_c = RGB565(228, 62, 28);
+    ui_rect(cx - 7, cy - 1, 3, 2, stone_c);
+    ui_rect(cx + 5, cy - 1, 3, 2, stone_c);
+    ui_rect(cx - 2, cy,     5, 2, stone_c);
+    ui_rect(cx - 5, cy - 2, 11, 2, log_c);
+    ui_pset(cx - 4, cy - 3, log_c);
+    ui_pset(cx + 4, cy - 3, log_c);
+    ui_rect(cx - 3, cy - 2, 7, 1, ember_c);
+
+    /* Multi-layered flickering flame tongues */
+    int32_t k;
+    for (k = 0; k < fh; k++) {
+        int32_t hw = ((fh - k) * (dying ? 2 : 4)) / (fh + 1);
+        if (hw < 1) hw = 1;
+        int32_t fx = cx + ((k * sw) / (fh + 1));
+        uint16_t c = (k < fh / 3) ? COL_TEXT : ((k < (fh * 2) / 3) ? COL_AMBER : RGB565(232, 68, 28));
+        ui_rect(fx - hw, cy - 3 - k, hw * 2 + 1, 1, c);
     }
 
-    int32_t lx, ly, halo_rad;
-    uint32_t halo_alpha;
-    uint16_t l_col = th->lantern;
-
-    if (stage == 0u) {
-        /* STAGE 0 (DAY 1): Tall, vigilant Hooded Knight with back-strapped sword & raised bright lantern */
-        lx = hx + 12;
-        ly = hy - 10;
-        halo_rad   = 20 + lfo_r + pk_r + sflash;
-        halo_alpha = 9u;
-        if (halo_rad < 13) halo_rad = 13;
-        ui_halo(lx, ly, halo_rad, l_col, halo_alpha);
-        ui_halo(lx, ly, (halo_rad >> 1) + 2, COL_TEXT, 6u);
-
-        /* Greatsword strapped diagonally across back (pommel over left shoulder!) */
-        ui_pset(hx - 6, hy - 20, steel);
-        ui_rect(hx - 5, hy - 19, 2, 2, steel); /* pommel */
-        ui_rect(hx - 6, hy - 17, 4, 1, steel); /* crossguard */
-        ui_pset(hx + 3, hy - 3, steel);        /* lower scabbard tip */
-
-        /* Tall Hooded Knight silhouette */
-        ui_pset(hx - 1, hy - 21, body);                  /* pointed hood peak */
-        ui_rect(hx - 2, hy - 20, 4, 2, body);            /* hood crest */
-        ui_circle_fill(hx, hy - 16, 3, body);            /* hooded helm */
-        ui_pset(hx + 2, hy - 16, steel);                 /* faint steel visor glint */
-        ui_rect(hx - 3, hy - 13, 7, 14, body);           /* armored torso + cloak */
-        ui_rect(hx + 1, hy - 12, 3, 2, steel);           /* steel pauldron glint */
-        ui_rect(hx - 6 + wind, hy - 8, 5, 9, body);      /* full sweeping cape */
-        ui_rect(hx - 2, hy - 1, 5, 3, body);             /* firm boots */
-        ui_rect(hx + 3, hy - 11, 8, 2, body);            /* steady outstretched lantern arm */
-        ui_rect(lx, ly - 3, 1, 3, body);                 /* lantern handle */
-        ui_rect(lx - 1, ly, 3, 4, l_col);
-        ui_pset(lx, ly + 1, COL_TEXT);
-        /* Warm rim-light facing lantern */
-        ui_rect(hx + 3, hy - 10, 1, 9, ui_blend565(body, l_col, 11u));
-        ui_rect(hx + 2, hy, 8, 1, ui_blend565(body, l_col, 8u));
-    } else if (stage == 1u) {
-        /* STAGE 1 (DAY 2): Weary hunched Hooded Knight leaning on sword planted in cliff stone */
-        lx = hx + 11;
-        ly = hy - 5;
-        halo_rad   = 16 + lfo_r + (pk_r >> 1) + sflash;
-        halo_alpha = 7u;
-        if (halo_rad < 10) halo_rad = 10;
-        ui_halo(lx, ly, halo_rad, l_col, halo_alpha);
-        ui_halo(lx, ly, (halo_rad >> 1) + 1, COL_TEXT, 4u);
-
-        /* Greatsword planted tip-down in front of knight */
-        ui_rect(hx + 6, hy - 12, 2, 13, steel); /* blade planted into rock */
-        ui_rect(hx + 4, hy - 12, 6, 1, steel);  /* crossguard */
-        ui_rect(hx + 6, hy - 15, 2, 3, body);   /* hilt */
-
-        /* Hunched weary posture & frayed tattered cape */
-        ui_pset(hx, hy - 18, body);                       /* lowered hood tip */
-        ui_circle_fill(hx + 1, hy - 14, 3, body);         /* head bowed forward */
-        ui_rect(hx - 3, hy - 11, 7, 12, body);            /* slumped torso */
-        ui_rect(hx + 1, hy - 10, 2, 2, steel);            /* scuffed pauldron */
-        ui_rect(hx - 6 + wind, hy - 6, 4, 6, body);       /* frayed cloak (notched hem) */
-        ui_pset(hx - 6 + wind, hy, body);                 /* torn cape strip */
-        ui_rect(hx + 3, hy - 10, 4, 2, body);             /* hand bracing on sword hilt */
-        ui_rect(hx + 4, hy - 8, 7, 1, body);              /* lowered tired lantern arm */
-        ui_rect(lx, ly - 3, 1, 3, body);
-        ui_rect(lx - 1, ly, 3, 4, l_col);
-        ui_pset(lx, ly + 1, COL_TEXT);
-        ui_rect(hx + 3, hy - 9, 1, 8, ui_blend565(body, l_col, 8u));
-        ui_rect(hx + 2, hy, 8, 1, ui_blend565(body, l_col, 6u));
-    } else if (stage == 2u) {
-        /* STAGE 2 (DAY 3): Beat-up & kneeling on one knee, clutching sword hilt, dimmer shuddering lantern */
-        lx = hx + 11;
-        ly = hy - 2;
-        int32_t shudder = ((now_ms >> 6) & 1u) ? -1 : 0;
-        halo_rad   = 13 + (lfo_r >> 1) + shudder + sflash;
-        halo_alpha = 6u;
-        if (halo_rad < 8) halo_rad = 8;
-        l_col = ui_blend565(th->lantern, COL_PEACH, 6u);
-        ui_halo(lx, ly, halo_rad, l_col, halo_alpha);
-        ui_halo(lx, ly, halo_rad >> 1, COL_AMBER, 4u);
-
-        /* Planted greatsword supporting the wounded kneeling knight */
-        ui_rect(hx + 5, hy - 11, 2, 12, steel);
-        ui_rect(hx + 3, hy - 11, 6, 1, steel);
-        ui_rect(hx + 5, hy - 14, 2, 3, body);
-
-        /* Kneeling, head bowed low, tattered cloak & subtle crimson wound glint */
-        ui_circle_fill(hx + 1, hy - 10, 3, body);         /* bowed hooded head */
-        ui_rect(hx - 3, hy - 7, 7, 8, body);              /* kneeling torso */
-        ui_rect(hx - 1, hy - 6, 2, 2, wound);             /* battle-worn crimson scar glint */
-        ui_rect(hx - 7 + (wind >> 1), hy - 4, 5, 5, body);/* tattered cloak dragging on stone */
-        ui_pset(hx - 8, hy, body);
-        ui_rect(hx + 3, hy - 8, 4, 2, body);              /* hands clinging to sword guard */
-        ui_rect(lx - 1, ly - 1, 3, 3, l_col);             /* low resting lantern */
-        ui_pset(lx, ly, COL_TEXT);
-        ui_rect(hx + 3, hy - 6, 1, 5, ui_blend565(body, l_col, 6u));
-    } else {
-        /* STAGE 3 (THE FINAL HOUR): Collapsed resting back against cliff rock beside upright sword!
-         * Lantern sits guttering on the rock with rising ember wisps — flares golden at Final Culmination! */
-        lx = hx + 11;
-        ly = hy - 2;
-        uint32_t gut = ui_pulse16(now_ms, 3u);
-        halo_rad   = 9 + (int32_t)(gut >> 3) + (int32_t)culm16 + sflash;
-        halo_alpha = 4u + (culm16 >> 1);
-        l_col = (culm16 > 4u) ? ui_blend565(COL_AMBER, COL_TEXT, culm16)
-                              : ui_blend565(COL_PEACH, COL_ROSE, 5u);
-        ui_halo(lx, ly, halo_rad, l_col, halo_alpha);
-        if (culm16 > 4u) ui_halo(lx, ly, halo_rad >> 1, COL_TEXT, 8u);
-
-        /* Upright planted greatsword standing vigil beside the fallen knight */
-        ui_rect(hx + 5, hy - 13, 2, 14, steel);
-        ui_rect(hx + 3, hy - 13, 6, 1, steel);
-        ui_rect(hx + 5, hy - 16, 2, 3, body);
-
-        /* Slumped/collapsed hooded knight leaning back against the cliff boulder */
-        uint16_t rim_moon = ui_blend565(body, th->moon, 7u);
-        uint16_t rim_glow = ui_blend565(body, l_col, 9u);
-        ui_circle_fill(hx - 4, hy - 9, 3, body);          /* head slumped down against rock */
-        ui_rect(hx - 6, hy - 12, 4, 1, rim_moon);         /* moonlit hood crest rim */
-        ui_pset(hx - 1, hy - 9, rim_glow);                /* faint lantern edge on bowed hood */
-        ui_rect(hx - 7, hy - 6, 8, 7, body);              /* collapsed cloaked torso */
-        ui_rect(hx - 2, hy - 3, 6, 4, body);              /* outstretched resting legs */
-        ui_rect(hx - 5, hy - 5, 2, 2, wound);             /* faint crimson scar */
-        ui_rect(hx,     hy - 5, 1, 4, rim_glow);          /* warm lantern rim along cloak fold */
-        ui_rect(hx + 2, hy - 3, 2, 1, rim_glow);          /* lantern catch-light on knee */
-        ui_rect(lx - 1, ly - 1, 3, 3, l_col);             /* lantern resting on cliff rock */
-        ui_pset(lx, ly, (culm16 > 2u || gut > 8u) ? COL_TEXT : COL_AMBER);
-
-        /* Faint rising smoke/ember wisp curling upward from the guttering lantern */
-        int32_t wy = (int32_t)((now_ms / 55u) % 14u);
-        int32_t wx = lx + ((wy & 4) ? 1 : -1);
-        ui_pblend(wx, ly - 3 - wy, (culm16 > 4u) ? COL_AMBER : th->mist, 7u);
-        ui_pblend(lx, ly - 2 - ((wy + 6) % 14), COL_PEACH, 5u);
+    /* Rising glowing campfire sparks */
+    uint32_t sp;
+    for (sp = 0; sp < (dying ? 2u : 4u); sp++) {
+        uint32_t st = (now_ms / (28u + sp * 9u) + sp * 17u) % 24u;
+        int32_t sx = cx + ((int32_t)((st + sp * 3u) & 3u) - 2);
+        int32_t sy = cy - 6 - (int32_t)st;
+        ui_pblend(sx, sy, (sp & 1u) ? COL_AMBER : COL_PEACH, st < 16u ? 12u : 6u);
     }
-
-    if (out_lx) *out_lx = lx;
 }
 
-/* ---- Mode 1 (HOME): Living Procedural Landscape Canvas! ---- */
+/* ---- 4 Distinct Biomes (Zero Water Effect — Full 129px Tall Living Canvas!) ----
+ * Biome 0 (Ph 0-1): Fields outside the Clock Tower
+ * Biome 1 (Ph 2-4): The Swamp (West)
+ * Biome 2 (Ph 5-7): The Mountains / Volcano (North)
+ * Biome 3 (Ph 8-9): Creative Gothic Graveyard outside the Clock Tower */
+static void ui_draw_biome_landscape(uint8_t biome, uint32_t phase, uint8_t is_day, uint8_t culm,
+                                    const gen_engine_t *g, const ui_theme_t *th,
+                                    int32_t ox, uint32_t now_ms)
+{
+    int32_t ground_y = 144;
+    uint32_t x, i;
+
+    if (biome == 0u) {
+        /* ==================== BIOME 0: FIELDS OUTSIDE THE CLOCK TOWER ==================== */
+        uint16_t hill_far = is_day ? RGB565(82, 128, 94)  : RGB565(42, 54, 58);
+        uint16_t hill_mid = is_day ? RGB565(58, 108, 66)  : RGB565(28, 44, 42);
+        uint16_t grass_hi = is_day ? RGB565(92, 148, 72)  : RGB565(46, 74, 52);
+        uint16_t grass_lo = is_day ? RGB565(46, 86, 48)   : RGB565(20, 34, 28);
+        uint16_t path_col = is_day ? RGB565(146, 124, 92) : RGB565(64, 52, 46);
+        uint16_t town_col = is_day ? RGB565(72, 78, 96)   : RGB565(32, 28, 46);
+
+        /* Soft rolling pastoral meadow hills (kept low so knight & moon stand clear against sky!) */
+        for (x = 0; x < 240u; x++) {
+            uint32_t seg = (x * 31u) / 240u, rem = (x * 31u) % 240u;
+            int32_t h0 = (g->mtn_far[seg] * 2) / 5 + 6;
+            int32_t h1 = (g->mtn_far[seg + 1u] * 2) / 5 + 6;
+            int32_t h  = h0 + (((h1 - h0) * (int32_t)rem) / 240);
+            ui_rect((int32_t)x + ox, ground_y - h, 1, h, hill_far);
+        }
+        /* Distant town wall & rooftops nestled beside the Clock Tower (right horizon) */
+        ui_rect(176 + ox, ground_y - 18, 64, 18, town_col);
+        ui_rect(180 + ox, ground_y - 24, 10, 8, town_col);
+        ui_rect(218 + ox, ground_y - 26, 12, 10, town_col);
+        ui_pset(184 + ox, ground_y - 20, COL_AMBER);
+        ui_pset(223 + ox, ground_y - 21, COL_AMBER);
+
+        /* Clock Tower clearly visible above the town horizon */
+        ui_draw_clock_tower(204 + ox, ground_y - 12, 1u, g_ui.moon_time_ms, phase, is_day, culm, th, now_ms);
+
+        /* Gentle closer meadow slope */
+        for (x = 0; x < 240u; x++) {
+            int32_t wave = 8 + ((int32_t)dsp_sin(x * 0x04800000u) >> 13);
+            ui_rect((int32_t)x + ox, ground_y - wave, 1, wave, hill_mid);
+        }
+        /* Foreground grass meadow & sunlit earthen road (y = 142..155) */
+        ui_rect(0, ground_y - 2, 240, 14, grass_lo);
+        ui_rect(0, ground_y - 2, 240, 2, grass_hi);
+        ui_rect(0, ground_y + 2, 240, 6, path_col);
+        ui_rect(0, ground_y + 2, 240, 1, ui_blend565(path_col, grass_hi, 6u));
+
+        /* Rustic wooden meadow fence on far left + tiny sunlit wildflowers */
+        uint16_t wood_c = is_day ? RGB565(98, 68, 44) : RGB565(50, 34, 28);
+        for (i = 0; i < 3u; i++) {
+            int32_t fx = 10 + (int32_t)i * 12 + ox;
+            ui_rect(fx, ground_y - 10, 2, 11, wood_c);
+        }
+        ui_rect(8 + ox, ground_y - 8, 28, 1, wood_c);
+        ui_rect(8 + ox, ground_y - 4, 28, 1, wood_c);
+        for (i = 0; i < 14u; i++) {
+            int32_t wx = 12 + (int32_t)((gen_hash(g->seed, 800u + i) % 216u)) + ox;
+            ui_pset(wx, ground_y - 1, (i & 1u) ? COL_AMBER : COL_TEXT);
+            ui_pset(wx + 2, ground_y + 9, grass_hi);
+        }
+    } else if (biome == 1u) {
+        /* ==================== BIOME 1: THE SWAMP (WEST) ==================== */
+        uint16_t bog_far  = is_day ? RGB565(58, 86, 82)  : RGB565(22, 36, 40);
+        uint16_t tree_col = is_day ? RGB565(36, 54, 48)  : RGB565(14, 24, 26);
+        uint16_t moss_col = is_day ? RGB565(64, 98, 76)  : RGB565(28, 54, 44);
+        uint16_t mud_col  = is_day ? RGB565(62, 68, 54)  : RGB565(24, 28, 26);
+
+        /* Low misty swamp hills */
+        for (x = 0; x < 240u; x++) {
+            uint32_t seg = (x * 31u) / 240u, rem = (x * 31u) % 240u;
+            int32_t h0 = (g->mtn_far[seg] / 3) + 5;
+            int32_t h1 = (g->mtn_far[seg + 1u] / 3) + 5;
+            int32_t h  = h0 + (((h1 - h0) * (int32_t)rem) / 240);
+            ui_rect((int32_t)x + ox, ground_y - h, 1, h, bog_far);
+        }
+
+        /* Clock Tower gleaming far in the eastern distance above the swamp mist */
+        ui_draw_clock_tower(212 + ox, ground_y - 8, 0u, g_ui.moon_time_ms, phase, is_day, culm, th, now_ms);
+
+        /* Gnarled Swamp Cypress / Willow Silhouettes with Organic Arched Canopies & Hanging Moss! */
+        static const int16_t TX[3] = { 18, 44, 168 };
+        static const int16_t TH[3] = { 46, 35, 39 };
+        for (i = 0; i < 3u; i++) {
+            int32_t tx = TX[i] + ox, th_t = TH[i];
+            /* Tapered gnarled trunk & buttress roots */
+            ui_rect(tx - 1, ground_y - th_t + 2, 3, th_t - 2, tree_col);
+            ui_rect(tx - 2, ground_y - 16, 5, 16, tree_col);
+            ui_rect(tx - 4, ground_y - 6,  9,  6, tree_col);
+            /* Organic arched stepped willow/cypress canopy (not boxy!) */
+            ui_circle_fill(tx,      ground_y - th_t - 1, 7, tree_col);
+            ui_circle_fill(tx - 7,  ground_y - th_t + 2, 6, tree_col);
+            ui_circle_fill(tx + 7,  ground_y - th_t + 2, 6, tree_col);
+            ui_circle_fill(tx - 12, ground_y - th_t + 5, 4, tree_col);
+            ui_circle_fill(tx + 12, ground_y - th_t + 5, 4, tree_col);
+            /* Subtle mossy highlights on upper canopy dome */
+            ui_rect(tx - 5, ground_y - th_t - 6, 10, 1, moss_col);
+            /* Hanging Spanish moss strands swaying gently */
+            int32_t m;
+            for (m = -13; m <= 13; m += 5) {
+                int32_t mlen = 7 + ((m * m) & 7);
+                int32_t sway = ((int32_t)((now_ms / 340u + (uint32_t)(m + 16)) & 1u));
+                ui_rect(tx + m + sway, ground_y - th_t + 6, 1, mlen, moss_col);
+            }
+        }
+
+        /* Soft drifting low swamp fog (keeps upper sky & knight completely crisp!) */
+        int32_t fm = (int32_t)((now_ms >> 5) % 260u) - 20;
+        ui_blend_rect(0, ground_y - 12, 240, 12, is_day ? RGB565(180, 196, 188) : th->mist, is_day ? 4u : 3u);
+        ui_blend_rect(fm + ox, ground_y - 8, 96, 5, RGB565(160, 190, 174), 4u);
+
+        /* Marshy ground path & swaying cattail reeds */
+        ui_rect(0, ground_y - 1, 240, 13, mud_col);
+        ui_rect(0, ground_y - 1, 240, 2, moss_col);
+        ui_rect(0, ground_y + 3, 240, 5, is_day ? RGB565(84, 78, 62) : RGB565(36, 34, 30));
+        for (i = 0; i < 10u; i++) {
+            int32_t rx = 10 + (int32_t)i * 23 + ox;
+            if (rx > 54 && rx < 122) continue; /* keep campfire/path clear */
+            ui_rect(rx, ground_y - 8, 1, 9, moss_col);
+            ui_rect(rx + 2, ground_y - 6, 1, 7, tree_col);
+            ui_pset(rx, ground_y - 8, RGB565(96, 58, 36)); /* cattail head */
+        }
+    } else if (biome == 2u) {
+        /* ==================== BIOME 2: MOUNTAINS / VOLCANO (NORTH) ==================== */
+        uint16_t mtn_far  = is_day ? RGB565(74, 70, 86)  : RGB565(32, 24, 40);
+        uint16_t vol_dark = is_day ? RGB565(56, 48, 60)  : RGB565(24, 16, 26);
+        uint16_t vol_rim  = is_day ? RGB565(104, 88, 98) : RGB565(58, 38, 48);
+        uint16_t rock_gnd = is_day ? RGB565(72, 62, 66)  : RGB565(28, 22, 28);
+        uint16_t lava_col = ui_blend565(RGB565(232, 64, 24), COL_AMBER, ui_pulse16(now_ms, 4u) >> 1);
+
+        /* Jagged far mountain crags (lower in center-left so sky clearly frames the knight!) */
+        for (x = 0; x < 240u; x++) {
+            uint32_t seg = (x * 31u) / 240u, rem = (x * 31u) % 240u;
+            int32_t h0 = (g->mtn_far[seg] * 3) / 5 + 6;
+            int32_t h1 = (g->mtn_far[seg + 1u] * 3) / 5 + 6;
+            int32_t h  = h0 + (((h1 - h0) * (int32_t)rem) / 240);
+            if (x > 184u) h = (h * 2) / 5;
+            ui_rect((int32_t)x + ox, ground_y - h, 1, h, mtn_far);
+        }
+
+        /* Prominent Smoking Volcano Peak on Far-Left (vx = 36, caldera y = 72 -> leaves glowing sky behind knight!) */
+        int32_t vx = 36 + ox;
+        int32_t vy = 72;
+        int32_t row;
+        for (row = 0; row < (ground_y - vy); row++) {
+            int32_t hw = 6 + (row * 2) / 3;
+            ui_rect(vx - hw, vy + row, hw * 2, 1, vol_dark);
+            ui_pset(vx - hw, vy + row, vol_rim);
+            ui_pset(vx + hw - 1, vy + row, vol_rim);
+        }
+        /* Glowing volcanic magma caldera rim & subtle lava fissure */
+        ui_halo(vx, vy, 16, RGB565(220, 62, 26), is_day ? 4u : 7u);
+        ui_rect(vx - 5, vy, 10, 2, lava_col);
+        ui_rect(vx - 3, vy + 2, 6, 1, COL_AMBER);
+        ui_pset(vx - 1, vy + 4, lava_col);
+        ui_pset(vx,     vy + 7, lava_col);
+        ui_pset(vx + 1, vy + 10, RGB565(180, 44, 24));
+        /* Rising drifting volcanic ash plume */
+        for (i = 0; i < 6u; i++) {
+            uint32_t pt = (now_ms / 95u + i * 7u) % 36u;
+            int32_t px = vx + (int32_t)(pt >> 1) - 2;
+            int32_t py = vy - 3 - (int32_t)pt;
+            int32_t pr = 3 + (int32_t)(pt >> 3);
+            if (py > 29) ui_halo(px, py, pr, is_day ? RGB565(120, 108, 114) : RGB565(78, 56, 66), 6u);
+        }
+
+        /* Clock Tower still clearly visible in the far southern valley on right! */
+        ui_draw_clock_tower(210 + ox, ground_y - 8, 0u, g_ui.moon_time_ms, phase, is_day, culm, th, now_ms);
+
+        /* Rocky basalt foreground trail & boulders */
+        ui_rect(0, ground_y - 2, 240, 14, rock_gnd);
+        ui_rect(0, ground_y - 2, 240, 2, vol_rim);
+        ui_rect(0, ground_y + 3, 240, 5, is_day ? RGB565(94, 80, 82) : RGB565(42, 32, 38));
+        ui_rect(14 + ox, ground_y - 7, 12, 7, vol_dark);
+        ui_rect(16 + ox, ground_y - 9,  7, 3, vol_rim);
+        ui_rect(162 + ox, ground_y - 6, 10, 6, vol_dark);
+    } else {
+        /* ==================== BIOME 3: CREATIVE GRAVEYARD OUTSIDE CLOCK TOWER ==================== */
+        uint16_t hill_c   = RGB565(24, 18, 34);
+        uint16_t fence_c  = RGB565(14, 10, 20);
+        uint16_t stone_dk = RGB565(56, 52, 68);
+        uint16_t stone_hi = RGB565(128, 122, 146);
+        uint16_t earth_c  = RGB565(28, 22, 32);
+        uint16_t moss_dk  = RGB565(34, 44, 42);
+
+        /* Soft dark rolling cemetery hills */
+        for (x = 0; x < 240u; x++) {
+            int32_t h = 14 + ((int32_t)dsp_sin(x * 0x05200000u) >> 13);
+            ui_rect((int32_t)x + ox, ground_y - h, 1, h, hill_c);
+        }
+
+        /* Clock Tower looming TALL & CLOSE just beyond the graveyard fence! */
+        ui_draw_clock_tower(202 + ox, ground_y - 8, 2u, g_ui.moon_time_ms, phase, is_day, culm, th, now_ms);
+
+        /* Wrought-Iron Spiked Cemetery Fence & Open Gothic Stone Gate Archway (x = 148..172) */
+        ui_rect(0, ground_y - 18, 240, 1, fence_c);
+        ui_rect(0, ground_y - 11, 240, 1, fence_c);
+        for (x = 4; x < 236u; x += 6u) {
+            if (x >= 148u && x <= 172u) continue; /* open cemetery gate */
+            ui_rect((int32_t)x + ox, ground_y - 22, 1, 21, fence_c);
+            ui_pset((int32_t)x + ox, ground_y - 23, stone_dk); /* pointed iron finial glint */
+        }
+        /* Stone Gate Pillars & Arch */
+        ui_rect(147 + ox, ground_y - 28, 5, 28, stone_dk);
+        ui_rect(168 + ox, ground_y - 28, 5, 28, stone_dk);
+        ui_rect(146 + ox, ground_y - 30, 7, 2, stone_hi);
+        ui_rect(167 + ox, ground_y - 30, 7, 2, stone_hi);
+        ui_rect(152 + ox, ground_y - 29, 16, 2, fence_c);
+        ui_rect(155 + ox, ground_y - 32, 10, 2, fence_c);
+
+        /* Organic Gnarled Bare Weeping Tree on Far Left (curving diagonal limbs!) */
+        int32_t tx_g = 17 + ox;
+        int32_t k_t;
+        for (k_t = 0; k_t < 42; k_t++) {
+            int32_t lean = (k_t > 16) ? ((k_t - 16) / 7) : 0;
+            int32_t tw   = (k_t < 10) ? (6 - (k_t / 3)) : ((k_t < 28) ? 3 : 2);
+            ui_rect(tx_g - (tw >> 1) + lean, ground_y - k_t, tw, 1, fence_c);
+        }
+        /* Diagonal curving gnarled branches & delicate twigs */
+        for (k_t = 0; k_t < 16; k_t++) {
+            /* Right arching bough */
+            ui_rect(tx_g + 3 + k_t, ground_y - 34 - (k_t / 2) + ((k_t > 10) ? (k_t - 10) : 0), 2, 2, fence_c);
+            /* Left crooked bough */
+            ui_rect(tx_g - 1 - k_t, ground_y - 30 - ((k_t * 2) / 3) + ((k_t > 11) ? (k_t - 11) : 0), 2, 2, fence_c);
+        }
+        for (k_t = 0; k_t < 11; k_t++) {
+            /* Upper crown fork */
+            ui_pset(tx_g + 4 + k_t, ground_y - 41 - (k_t / 2), fence_c);
+            ui_pset(tx_g + 2 - (k_t / 2), ground_y - 42 - k_t, fence_c);
+            ui_pset(tx_g + 15 + (k_t / 3), ground_y - 34 + k_t, fence_c); /* hanging willow twig */
+        }
+
+        /* Scattered Distant Weathered Headstones & Stone Crosses */
+        static const int16_t GX[5] = { 34, 46, 126, 138, 180 };
+        for (i = 0; i < 5u; i++) {
+            int32_t gx = GX[i] + ox;
+            int32_t gh = 11 + (int32_t)(i & 1u) * 4;
+            if ((i & 1u) == 1u) {
+                /* Stone Celtic Cross */
+                ui_rect(gx, ground_y - gh - 4, 2, gh + 4, stone_dk);
+                ui_rect(gx - 3, ground_y - gh, 8, 2, stone_dk);
+                ui_pset(gx, ground_y - gh - 4, stone_hi);
+            } else {
+                /* Tilted arched tombstone */
+                ui_rect(gx - 3, ground_y - gh, 7, gh, stone_dk);
+                ui_rect(gx - 2, ground_y - gh - 2, 5, 2, stone_hi);
+            }
+        }
+        /* Flickering amber vigil candles by distant graves + rising pale spirit wisps */
+        uint32_t cp = ui_pulse16(now_ms, 3u);
+        ui_pset(45 + ox, ground_y - 2, COL_AMBER);
+        ui_pblend(45 + ox, ground_y - 3, COL_TEXT, 8u + (cp >> 2));
+        ui_pset(137 + ox, ground_y - 2, COL_AMBER);
+        ui_pblend(137 + ox, ground_y - 3, COL_TEXT, 8u + (cp >> 2));
+        for (i = 0; i < 3u; i++) {
+            uint32_t wt = (now_ms / 70u + i * 13u) % 34u;
+            int32_t wx = 32 + (int32_t)i * 58 + ((wt & 4u) ? 1 : -1) + ox;
+            int32_t wy = ground_y - 6 - (int32_t)wt;
+            ui_pblend(wx, wy, COL_CYAN, wt < 22u ? 7u : 3u);
+        }
+
+        /* Cemetery Earth Floor (y = 142..155) */
+        ui_rect(0, ground_y - 1, 240, 13, earth_c);
+        ui_rect(0, ground_y - 1, 240, 2, moss_dk);
+
+        /* PROMINENT FOREGROUND HERO'S GRAVE (Mound x = 54..94, Carved Gothic Headstone x = 96..110)! */
+        int32_t mx_g;
+        for (mx_g = 54; mx_g <= 94; mx_g++) {
+            int32_t d = mx_g - 74;
+            int32_t mh = 6 - (d * d) / 72;
+            if (mh < 1) mh = 1;
+            ui_rect(mx_g + ox, ground_y + 1 - mh, 1, mh + 3, moss_dk);
+            ui_pset(mx_g + ox, ground_y + 1 - mh, RGB565(64, 78, 72));
+        }
+        /* Tall Carved Gothic Headstone at x = 96..110 */
+        int32_t hx_st = 96 + ox;
+        ui_rect(hx_st - 1, ground_y + 1, 17, 3, stone_dk);      /* stone plinth base */
+        ui_rect(hx_st,     ground_y - 23, 15, 24, stone_dk);    /* main stone slab */
+        ui_rect(hx_st + 2, ground_y - 26, 11,  4, stone_dk);    /* gothic arch crown */
+        ui_rect(hx_st + 4, ground_y - 28,  7,  2, stone_hi);    /* moonlit arch crest */
+        ui_rect(hx_st,     ground_y - 23,  1, 23, stone_hi);    /* bright moonlit left bevel */
+        ui_rect(hx_st + 2, ground_y - 21, 11, 20, RGB565(38, 34, 48)); /* recessed inscription face */
+        /* Carved pale cross on headstone */
+        ui_rect(hx_st + 7, ground_y - 19, 1, 9, stone_hi);
+        ui_rect(hx_st + 4, ground_y - 16, 7, 1, stone_hi);
+        /* Tiny crimson flower & flickering vigil candle at base of headstone */
+        ui_pset(hx_st - 2, ground_y, RGB565(212, 32, 54));
+        ui_pset(hx_st - 3, ground_y + 1, RGB565(46, 86, 52));
+        ui_rect(hx_st + 16, ground_y - 2, 2, 3, COL_TEXT);
+        ui_pset(hx_st + 16, ground_y - 3, COL_AMBER);
+        ui_halo(hx_st + 16, ground_y - 3, 7, COL_AMBER, 5u);
+    }
+}
+
+/* ---- Crisp Pointed Medieval Hood Cowl (unmistakable Hooded Knight silhouette!) ---- */
+static void ui_draw_knight_hood(int32_t cx, int32_t cy, uint8_t bowed,
+                                uint16_t cloak, uint16_t cloak_hi, uint16_t visor_c)
+{
+    /* Pointed medieval hood tail trailing slightly back-left, recessed face shadow on right */
+    ui_circle_fill(cx, cy, 4, cloak);
+    ui_rect(cx - 5, cy - 2, 3, 4, cloak);              /* draped hood tail behind neck */
+    ui_rect(cx - 4, cy - 4, 5, 2, cloak);              /* pointed hood crown */
+    ui_pset(cx - 5, cy - 4, cloak_hi);                 /* crisp hood point rim */
+    ui_rect(cx - 4, cy - 5, 5, 1, cloak_hi);           /* bright upper cowl rim */
+    ui_pset(cx + 1, cy - 4, cloak_hi);
+    /* Recessed dark cowl opening + subtle steel knight visor glint */
+    ui_rect(cx + 1, cy - 2 + (bowed ? 1 : 0), 3, 4, RGB565(8, 6, 14));
+    ui_pset(cx + 2, cy - 1 + (bowed ? 1 : 0), visor_c);
+}
+
+/* ---- Crystal-Clear 8-Pose Hooded Knight (Campfires, Daytime Lantern Travel, Prayer & Giving Up!) ---- */
+static void ui_draw_hooded_knight(int32_t ground_y, uint32_t phase, uint32_t in_phase_ms,
+                                  uint8_t is_day, uint8_t culm, const synth_t *sy,
+                                  const ui_theme_t *th, const ui_state_t *us,
+                                  int32_t ox, uint32_t now_ms)
+{
+    /* Distinct high-contrast knight palette (100% readable in bright daytime AND dark dusk!) */
+    uint16_t cloak    = RGB565(24, 24, 44);     /* deep midnight navy-charcoal cloak */
+    uint16_t cloak_hi = is_day ? RGB565(120, 138, 176) : RGB565(96, 106, 138); /* crisp rim highlight */
+    uint16_t scarf    = RGB565(178, 38, 56);    /* weathered crimson shoulder scarf / hem */
+    uint16_t steel    = RGB565(204, 214, 232);  /* bright steel sword & pauldron */
+    uint16_t lantern_c = th->lantern;
+    uint16_t glow_rim = ui_blend565(cloak, COL_AMBER, 11u);
+
+    int32_t lfo_r = (sy->drone_lfo_q15 >> 13);
+    int32_t sflash = ui_ease_out(now_ms, us->seed_flash_ms, 240u, 10);
+    uint32_t culm16 = (uint32_t)culm >> 3;
+    int32_t wind = (int32_t)(ui_pulse16(now_ms, 5u) >> 3) - 1;
+
+    /* Helper: Day phases animate smooth horizontal travel carrying lantern toward next campfire! */
+    int32_t travel_pct = (int32_t)((in_phase_ms * 100u) / CYCLE_PHASE_MS);
+    if (travel_pct > 100) travel_pct = 100;
+    int32_t walk_x = 46 + (travel_pct * 74) / 100 + ox; /* walks cleanly across x=46..120! */
+    int32_t stride = (int32_t)((now_ms / (phase == 1u ? 190u : (phase == 4u ? 260u : 350u))) & 3u);
+    int32_t bob    = (stride & 1) ? -1 : 0;
+    int32_t leg_dx = (stride == 0) ? 3 : ((stride == 2) ? -3 : 0);
+
+    if (phase == 0u) {
+        /* ==================== DAWN 1 (FIELDS CAMPFIRE): Hopeful, Upright & Warm ==================== */
+        int32_t hx = 68 + ox, hy = ground_y;
+        ui_draw_campfire(96 + ox, ground_y + 1, 0u, is_day, now_ms);
+
+        ui_rect(hx - 6, hy - 5, 9, 6, RGB565(64, 72, 68));
+        ui_rect(hx - 6, hy - 22, 2, 16, steel);
+        ui_rect(hx - 8, hy - 19, 6, 1, steel);
+        ui_rect(hx - 4, hy - 14, 8, 10, cloak);
+        ui_rect(hx - 4, hy - 14, 1, 10, cloak_hi);
+        ui_rect(hx + 3, hy - 14, 1, 10, glow_rim);
+        ui_rect(hx - 3, hy - 14, 7, 2, scarf);
+        ui_rect(hx + 1, hy - 6,  6, 3, cloak);
+        ui_rect(hx + 5, hy - 4,  3, 5, cloak);
+        ui_rect(hx + 4, hy - 12, 6, 2, cloak);
+        ui_pset(hx + 10, hy - 12, glow_rim);
+        ui_draw_knight_hood(hx, hy - 18, 0u, cloak, cloak_hi, COL_AMBER);
+        int32_t lx = hx - 11, ly = hy - 3;
+        ui_halo(lx, ly, 10 + sflash, lantern_c, 6u);
+        ui_rect(lx - 1, ly - 1, 3, 4, lantern_c);
+        ui_pset(lx, ly, COL_TEXT);
+
+    } else if (phase == 1u) {
+        /* ==================== DAY 1 (FIELDS -> SWAMP): Tall Upright Walk Carrying Lantern ==================== */
+        int32_t hx = walk_x, hy = ground_y + bob;
+        ui_rect(148 + ox, ground_y - 9, 2, 10, RGB565(98, 68, 44));
+        ui_rect(148 + ox, ground_y - 9, 8, 3, RGB565(120, 86, 54));
+
+        int32_t lx = hx + 13, ly = hy - 14 + (bob ? 1 : 0);
+        ui_halo(lx, ly, 16 + lfo_r + sflash, lantern_c, 7u);
+        ui_halo(lx, ly, 8, COL_TEXT, 5u);
+
+        ui_rect(hx - 6, hy - 26, 2, 7, steel);
+        ui_rect(hx - 8, hy - 22, 6, 1, steel);
+        ui_rect(hx - 8 + wind, hy - 16, 6, 12, cloak);
+        ui_rect(hx - 8 + wind, hy - 5,  6, 2, scarf);
+        ui_rect(hx - 8 + wind, hy - 16, 1, 12, cloak_hi);
+        ui_rect(hx - 2 + leg_dx, hy - 8, 3, 9, cloak);
+        ui_rect(hx + 1 - leg_dx, hy - 8, 3, 9, cloak);
+        ui_pset(hx - 2 + leg_dx, hy - 6, cloak_hi);
+        ui_rect(hx - 4, hy - 18, 8, 11, cloak);
+        ui_rect(hx - 4, hy - 18, 1, 11, cloak_hi);
+        ui_rect(hx + 3, hy - 18, 1, 11, glow_rim);
+        ui_rect(hx - 3, hy - 18, 7, 2, scarf);
+        ui_rect(hx + 1, hy - 17, 3, 2, steel);
+        ui_draw_knight_hood(hx, hy - 22, 0u, cloak, cloak_hi, steel);
+        ui_rect(hx + 4, hy - 16, 9, 2, cloak);
+        ui_rect(lx, ly - 3, 1, 3, steel);
+        ui_rect(lx - 1, ly, 3, 4, lantern_c);
+        ui_pset(lx, ly + 1, COL_TEXT);
+
+    } else if (phase == 2u || phase == 3u) {
+        /* ==================== DUSK 1 / DAWN 2 (SWAMP CAMPFIRE): Visibly Slouching & Tired ==================== */
+        int32_t hx = 68 + ox, hy = ground_y;
+        uint8_t deeper = (phase == 3u) ? 1u : 0u;
+        ui_draw_campfire(96 + ox, ground_y + 1, 0u, is_day, now_ms);
+
+        ui_rect(hx - 6, hy - 4, 10, 5, RGB565(42, 54, 48));
+        ui_rect(hx - 8, hy - 17, 2, 17, steel);
+        ui_rect(hx - 10, hy - 15, 6, 1, steel);
+        ui_rect(hx - 4, hy - 12 + deeper, 8, 9 - deeper, cloak);
+        ui_rect(hx - 4, hy - 12 + deeper, 1, 9 - deeper, cloak_hi);
+        ui_rect(hx + 3, hy - 12 + deeper, 1, 8, glow_rim);
+        ui_rect(hx - 3, hy - 12 + deeper, 7, 2, scarf);
+        ui_rect(hx + 2, hy - 6, 6, 6, cloak);
+        if (deeper) ui_rect(hx + 3, hy - 9, 4, 3, cloak_hi);
+        ui_draw_knight_hood(hx + 2, hy - 15 + (deeper * 2), 1u, cloak, cloak_hi, glow_rim);
+        int32_t lx = hx + 11, ly = hy - 2;
+        ui_halo(lx, ly, 11 + sflash, lantern_c, 6u);
+        ui_rect(lx - 1, ly - 1, 3, 4, lantern_c);
+        ui_pset(lx, ly, COL_TEXT);
+
+    } else if (phase == 4u) {
+        /* ==================== DAY 2 (SWAMP -> VOLCANO): Weary Hunched Walk, Lantern Lowered ==================== */
+        int32_t hx = walk_x, hy = ground_y + bob;
+        int32_t lx = hx + 11, ly = hy - 7;
+        ui_halo(lx, ly, 14 + (lfo_r >> 1) + sflash, lantern_c, 6u);
+
+        ui_rect(hx - 7 + (wind >> 1), hy - 13, 6, 10, cloak);
+        ui_rect(hx - 7 + (wind >> 1), hy - 4,  4, 2, scarf);
+        ui_rect(hx - 7 + (wind >> 1), hy - 13, 1, 10, cloak_hi);
+        ui_rect(hx - 5, hy - 21, 2, 7, steel);
+        ui_rect(hx - 7, hy - 18, 6, 1, steel);
+        ui_rect(hx - 2 + (leg_dx >> 1), hy - 7, 3, 8, cloak);
+        ui_rect(hx + 1 - (leg_dx >> 1), hy - 7, 3, 8, cloak);
+        ui_rect(hx - 3, hy - 15, 8, 9, cloak);
+        ui_rect(hx - 3, hy - 15, 1, 9, cloak_hi);
+        ui_rect(hx + 4, hy - 14, 1, 8, glow_rim);
+        ui_rect(hx - 2, hy - 15, 7, 2, scarf);
+        ui_draw_knight_hood(hx + 3, hy - 18, 1u, cloak, cloak_hi, steel);
+        ui_rect(hx + 4, hy - 12, 6, 2, cloak);
+        ui_rect(lx, ly - 4, 1, 4, steel);
+        ui_rect(lx - 1, ly, 3, 4, lantern_c);
+        ui_pset(lx, ly + 1, COL_TEXT);
+
+    } else if (phase == 5u || phase == 6u) {
+        /* ==================== DUSK 2 / DAWN 3 (VOLCANO CAMPFIRE): Exhausted & Falling to One Knee ==================== */
+        int32_t hx = 68 + ox, hy = ground_y;
+        uint8_t dawn3 = (phase == 6u) ? 1u : 0u;
+        ui_draw_campfire(96 + ox, ground_y + 1, dawn3, is_day, now_ms);
+
+        ui_rect(hx + 7, hy - 16, 2, 17, steel);
+        ui_rect(hx + 4, hy - 16, 8, 1, steel);
+        ui_rect(hx + 7, hy - 19, 2, 3, cloak);
+
+        int32_t drop = dawn3 ? 3 : 0;
+        ui_rect(hx - 7, hy - 7 + drop, 6, 7 - drop, cloak);
+        ui_rect(hx - 7, hy - 2, 4, 1, scarf);
+        ui_rect(hx - 3, hy - 12 + drop, 8, 10 - drop, cloak);
+        ui_rect(hx - 3, hy - 12 + drop, 1, 9 - drop, cloak_hi);
+        ui_rect(hx + 4, hy - 11 + drop, 1, 8 - drop, glow_rim);
+        ui_rect(hx - 2, hy - 12 + drop, 6, 2, scarf);
+        ui_draw_knight_hood(hx + 2, hy - 14 + drop, 1u, cloak, cloak_hi, glow_rim);
+        ui_rect(hx + 4, hy - 12 + drop, 4, 2, cloak);
+
+        int32_t lx = hx + 13, ly = hy - 2;
+        ui_halo(lx, ly, (dawn3 ? 8 : 11) + sflash, COL_PEACH, 5u);
+        ui_rect(lx - 1, ly - 1, 3, 3, COL_PEACH);
+        ui_pset(lx, ly, COL_AMBER);
+
+    } else if (phase == 7u) {
+        /* ==================== DAY 3 (VOLCANO -> GRAVEYARD): Heavily Limping Under Blood Rain ==================== */
+        int32_t hx = walk_x, hy = ground_y + (stride == 0 ? 1 : 0);
+        int32_t sx = hx + 9;
+        ui_rect(sx, hy - 15, 2, 16, steel);
+        ui_rect(sx - 2, hy - 15, 6, 1, steel);
+        ui_rect(sx, hy - 18, 2, 3, cloak);
+
+        int32_t lx = hx - 8, ly = hy - 4;
+        ui_halo(lx, ly, 10 + sflash, COL_PEACH, 5u);
+        ui_rect(lx, ly - 4, 1, 4, steel);
+        ui_rect(lx - 1, ly, 3, 3, COL_PEACH);
+        ui_pset(lx, ly + 1, COL_AMBER);
+
+        ui_rect(hx - 7, hy - 9, 6, 8, cloak);
+        ui_pset(hx - 8, hy - 1, scarf);
+        ui_rect(hx - 3 + (leg_dx >> 2), hy - 6, 3, 7, cloak);
+        ui_rect(hx + 1,                 hy - 6, 3, 7, cloak);
+        ui_rect(hx - 3, hy - 12, 9, 7, cloak);
+        ui_rect(hx - 3, hy - 12, 8, 1, cloak_hi);
+        ui_rect(hx - 1, hy - 11, 6, 2, scarf);
+        ui_draw_knight_hood(hx + 5, hy - 14, 1u, cloak, cloak_hi, steel);
+        ui_rect(hx + 5, hy - 12, 5, 2, cloak);
+
+    } else if (phase == 8u) {
+        /* ==================== DUSK 3 (GRAVEYARD): KNEELING & PRAYING ON THE GRAVE ==================== */
+        int32_t hx = 80 + ox, hy = ground_y - 3;
+
+        ui_rect(94 + ox, ground_y - 18, 2, 19, steel);
+        ui_rect(92 + ox, ground_y - 18, 6, 1, steel);
+
+        int32_t lx = 63 + ox, ly = ground_y - 3;
+        ui_halo(lx, ly, 15 + (lfo_r >> 1) + sflash, COL_AMBER, 7u);
+        ui_rect(lx - 1, ly - 1, 3, 4, COL_AMBER);
+        ui_pset(lx, ly, COL_TEXT);
+
+        ui_rect(hx - 9, hy - 3, 9, 5, cloak);
+        ui_rect(hx - 9, hy - 3, 8, 1, cloak_hi);
+        ui_rect(hx - 4, hy - 14, 8, 12, cloak);
+        ui_rect(hx - 4, hy - 14, 1, 12, glow_rim);
+        ui_rect(hx - 3, hy - 14, 7, 2, scarf);
+        ui_draw_knight_hood(hx + 2, hy - 17, 1u, cloak, cloak_hi, glow_rim);
+        /* Raised forearms & CLASPED PRAYING HANDS clearly silhouetted against the night sky! */
+        ui_rect(hx + 3, hy - 12, 5, 2, cloak);
+        ui_rect(hx + 6, hy - 15, 3, 4, cloak_hi);
+        ui_pset(hx + 8, hy - 15, COL_TEXT);
+
+    } else {
+        /* ==================== FINAL HOUR (GRAVEYARD): LYING ON THE GRAVE, GIVING UP ==================== */
+        int32_t gy = ground_y - 4;
+
+        ui_rect(112 + ox, ground_y - 20, 2, 21, steel);
+        ui_rect(109 + ox, ground_y - 20, 8, 1, steel);
+        ui_rect(112 + ox, ground_y - 23, 2, 3, cloak);
+
+        int32_t lx = 52 + ox, ly = ground_y + 1;
+        uint32_t gut = ui_pulse16(now_ms, 3u);
+        uint16_t lcol = (culm16 > 4u) ? ui_blend565(COL_AMBER, COL_TEXT, culm16)
+                                      : ui_blend565(COL_PEACH, COL_ROSE, 5u);
+        ui_halo(lx, ly, 8 + (int32_t)(gut >> 3) + (int32_t)culm16 + sflash, lcol, 5u + (culm16 >> 1));
+        ui_rect(lx - 2, ly - 1, 4, 3, lcol);
+        ui_pset(lx, ly, (culm16 > 2u || gut > 9u) ? COL_TEXT : COL_AMBER);
+
+        /* UNMISTAKABLE SUPINE LYING FIGURE stretched horizontally along the grave mound! */
+        ui_rect(58 + ox, gy + 1, 5, 3, cloak);
+        ui_rect(58 + ox, gy,     4, 1, cloak_hi);
+        ui_rect(63 + ox, gy - 1, 10, 5, cloak);
+        ui_rect(63 + ox, gy - 2, 10, 1, cloak_hi);
+        ui_rect(73 + ox, gy - 3, 12, 7, cloak);
+        ui_rect(73 + ox, gy - 4, 12, 1, cloak_hi);
+        ui_rect(81 + ox, gy - 3, 3, 6, scarf);
+        ui_rect(76 + ox, gy + 2, 3, 4, cloak);
+        ui_pset(77 + ox, gy + 5, cloak_hi);
+        ui_circle_fill(89 + ox, gy - 2, 4, cloak);
+        ui_rect(86 + ox, gy - 6, 6, 1, cloak_hi);
+        ui_pset(92 + ox, gy - 2, steel);
+    }
+}
+
+/* ---- Dramatic Multi-Layer Diagonal Blood Rain (Day 3 & The Final Hour!) ---- */
+static void ui_draw_blood_rain(uint32_t phase, uint8_t is_day, int32_t ox, uint32_t now_ms)
+{
+    /* Active on Day 3 (Ph 6 Dawn3, Ph 7 Day3, Ph 8 Dusk3) & Ph 9 Final Hour */
+    if (phase < 6u) return;
+
+    uint32_t drop_cnt = (phase == 6u) ? 20u : ((phase == 7u) ? 32u : ((phase == 8u) ? 44u : 56u));
+    uint16_t col_tail = is_day ? RGB565(132, 22, 36) : RGB565(112, 10, 24);
+    uint16_t col_mid  = RGB565(214, 24, 46);
+    uint16_t col_tip  = RGB565(252, 92, 112);
+
+    uint32_t i;
+    for (i = 0; i < drop_cnt; i++) {
+        uint32_t h   = gen_hash(0xB100Du + i * 31u, i + 7u);
+        uint32_t spd = 8u + (h & 7u);
+        uint32_t t   = (now_ms / spd + (h & 255u)) % 128u;
+        int32_t  py  = 27 + (int32_t)t;
+        int32_t  px  = (int32_t)((h >> 8) % 240u) - (int32_t)((t * 3u) >> 3) + ox;
+        while (px < 0) px += 240;
+        while (px >= 240) px -= 240;
+        int32_t  len = 4 + (int32_t)((h >> 4) & 3u) + (phase >= 8u ? 2 : 0);
+
+        /* Slanted crimson streak (head bright scarlet -> dark blood tail) */
+        int32_t s;
+        for (s = 0; s < len; s++) {
+            int32_t sx = px + ((s * 3) >> 3);
+            int32_t sy = py - s;
+            if (sy >= 27 && sy < 154) {
+                uint16_t c = (s == 0) ? col_tip : ((s < (len >> 1) + 1) ? col_mid : col_tail);
+                ui_pblend(sx, sy, c, (s == 0) ? 15u : ((s < len - 1) ? 12u : 7u));
+            }
+        }
+    }
+
+    /* Animated crimson ground & headstone splashes! */
+    uint32_t splash_cnt = (phase == 6u) ? 6u : ((phase == 7u) ? 10u : 15u);
+    for (i = 0; i < splash_cnt; i++) {
+        uint32_t h  = gen_hash(0x5A1A5u + i * 19u, (now_ms / 110u) + i);
+        int32_t  sx = 6 + (int32_t)(h % 228u) + ox;
+        int32_t  sy = 143 + (int32_t)((h >> 8) % 10u);
+        /* Extra splash droplets bouncing off the grave headstone in Biome 3! */
+        if (phase >= 8u && i < 3u) {
+            sx = 97 + (int32_t)(i * 5u) + ox;
+            sy = 117;
+        }
+        uint32_t frame = (now_ms / 55u + i) & 3u;
+        if (frame < 2u) {
+            ui_pset(sx, sy, col_tip);
+            ui_pset(sx - 1 - (int32_t)frame, sy - 1 - (int32_t)frame, col_mid);
+            ui_pset(sx + 1 + (int32_t)frame, sy - 1 - (int32_t)frame, col_mid);
+        }
+    }
+}
+
+/* ---- Mode 1 (HOME): Living 10-Phase, 4-Biome Journey Canvas (Water-Free!) ---- */
 static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us,
                           int32_t ox, uint32_t now_ms)
 {
     const ui_theme_t *th = &UI_THEMES[us->theme % THEME_COUNT];
-    uint32_t i, y, x;
-    int32_t horizon_y = 132;
+    uint32_t i, y;
 
-    /* 7-Phase Escalating Cycle:
-     * 0: DAWN 1 -> 1: DUSK 1 -> 2: DAWN 2 -> 3: DUSK 2 -> 4: DAWN 3 -> 5: DUSK 3 -> 6: THE FINAL HOUR
-     * Moon track changes ONLY with these 7 phases — NEVER when switching presets! */
-    uint32_t elapsed = us->moon_time_ms % CYCLE_TOTAL_MS;
-    uint32_t phase   = elapsed / CYCLE_PHASE_MS;
+    /* 10-Phase Escalating Cycle across 4 Biomes:
+     *  0: DAWN 1 (Fields)  1: DAY 1 (Fields->Swamp)   2: DUSK 1 (Swamp)
+     *  3: DAWN 2 (Swamp)   4: DAY 2 (Swamp->Volcano)  5: DUSK 2 (Volcano)
+     *  6: DAWN 3 (Volcano) 7: DAY 3 (Volcano->Graves) 8: DUSK 3 (Graveyard Prayer)
+     *  9: FINAL! (Graveyard — Laying on Grave) -> White-gold rebirth into Dawn 1! */
+    uint32_t elapsed     = us->moon_time_ms % CYCLE_TOTAL_MS;
+    uint32_t phase       = elapsed / CYCLE_PHASE_MS;
     if (phase >= CYCLE_PHASE_COUNT) phase = CYCLE_PHASE_COUNT - 1u;
-    uint8_t  is_dawn = (phase < 6u && (phase & 1u) == 0u) ? 1u : 0u;
-    uint32_t moon_prog = (phase * 1000u) / (CYCLE_PHASE_COUNT - 1u);
-    uint32_t dread16   = (phase * 12u) / 6u; /* 0..12 escalating dread */
-    uint8_t  culm      = (phase == 6u) ? us->culmination : 0u;
+    uint32_t in_phase_ms = elapsed % CYCLE_PHASE_MS;
 
-    /* Distinct Dawn vs Dusk vs Eclipse-Black Final Hour Atmospheric Sky Gradient */
-    static const uint16_t DAWN_TOP[3] = {
-        RGB565(28, 34, 68),   /* Dawn 1: crisp nostalgic morning indigo */
-        RGB565(24, 22, 50),   /* Dawn 2: cooler muted morning slate */
-        RGB565(26, 12, 26)    /* Dawn 3: bruised blood-dawn sky */
+    uint8_t is_day  = (phase == 1u || phase == 4u || phase == 7u) ? 1u : 0u;
+    uint8_t biome   = (phase <= 1u) ? 0u : ((phase <= 4u) ? 1u : ((phase <= 7u) ? 2u : 3u));
+    uint32_t moon_prog = (phase * 1000u) / (CYCLE_PHASE_COUNT - 1u);
+    uint8_t  culm      = (phase == (CYCLE_PHASE_COUNT - 1u)) ? us->culmination : 0u;
+
+    /* 1. Non-Oppressive Atmospheric Sky Gradient (Bright Daytime, Golden Dawns, Rich Dusks!) */
+    static const uint16_t SKY_TOP[CYCLE_PHASE_COUNT] = {
+        RGB565(46, 64, 118),   /* 0 Dawn 1: crisp nostalgic morning indigo */
+        RGB565(74, 138, 206),  /* 1 Day 1: bright open sunlit azure daylight! */
+        RGB565(36, 30, 72),    /* 2 Dusk 1: rich twilight plum-indigo */
+        RGB565(38, 52, 78),    /* 3 Dawn 2: cool misty swamp morning */
+        RGB565(94, 124, 148),  /* 4 Day 2: clear wistful overcast sage daylight! */
+        RGB565(34, 22, 54),    /* 5 Dusk 2: dusky mountain twilight */
+        RGB565(48, 30, 46),    /* 6 Dawn 3: ash-tinted rose dawn */
+        RGB565(118, 98, 114),  /* 7 Day 3: pale crimson-grey daylight (knight crystal clear!) */
+        RGB565(22, 12, 34),    /* 8 Dusk 3: solemn graveyard twilight */
+        RGB565(12,  5, 16),    /* 9 Final Hour: deep midnight vigil */
     };
-    static const uint16_t DAWN_BOT[3] = {
-        RGB565(132, 74, 62),  /* Dawn 1: warm rose-gold sunrise glow */
-        RGB565(104, 52, 64),  /* Dawn 2: wistful dusty peach-plum */
-        RGB565(126, 36, 36)   /* Dawn 3: ominous burning orange-crimson */
+    static const uint16_t SKY_BOT[CYCLE_PHASE_COUNT] = {
+        RGB565(214, 136, 98),  /* 0 Dawn 1: warm rose-gold sunrise */
+        RGB565(222, 204, 164), /* 1 Day 1: warm sunlit golden horizon */
+        RGB565(142, 74, 78),   /* 2 Dusk 1: amber-copper sunset */
+        RGB565(140, 114, 108), /* 3 Dawn 2: pale dusty peach mist */
+        RGB565(184, 192, 182), /* 4 Day 2: pale misty horizon */
+        RGB565(152, 68, 50),   /* 5 Dusk 2: glowing volcanic ember dusk */
+        RGB565(154, 70, 64),   /* 6 Dawn 3: burning copper-crimson dawn */
+        RGB565(184, 132, 130), /* 7 Day 3: pale weeping rose horizon */
+        RGB565(108, 32, 48),   /* 8 Dusk 3: smoldering wine-rose horizon */
+        RGB565(98,  24, 36),   /* 9 Final Hour: crimson-ember vigil horizon */
     };
-    uint32_t day_idx = phase >> 1; /* 0, 1, 2, or 3 (Final Hour) */
-    uint16_t sky_hi, sky_lo;
-    if (phase == 6u) {
-        /* THE FINAL HOUR: eclipse-black zenith melting into smoldering crimson-ember horizon! */
-        sky_hi = RGB565(6, 2, 8);
-        sky_lo = ui_blend565(RGB565(88, 18, 28), COL_AMBER, (uint32_t)culm >> 4);
-    } else if (is_dawn) {
-        sky_hi = ui_blend565(th->sky_top, DAWN_TOP[day_idx], 10u);
-        sky_lo = ui_blend565(th->sky_bot, DAWN_BOT[day_idx], 11u);
-    } else {
-        sky_hi = ui_blend565(th->sky_top, COL_BG, (day_idx == 2u) ? 6u : 2u);
-        sky_lo = ui_blend565(th->sky_bot, COL_ROSE, (day_idx == 0u) ? 1u : ((day_idx == 1u) ? 4u : 7u));
+
+    /* Subtle 20% theme tint keeps Visual Themes expressive without darkening Daytime! */
+    uint16_t sky_hi = is_day ? SKY_TOP[phase] : ui_blend565(SKY_TOP[phase], th->sky_top, 3u);
+    uint16_t sky_lo = is_day ? SKY_BOT[phase] : ui_blend565(SKY_BOT[phase], th->sky_bot, 3u);
+    if (culm > 0u) {
+        sky_lo = ui_blend565(sky_lo, COL_AMBER, (uint32_t)culm >> 4);
     }
-    for (y = 27u; y < (uint32_t)horizon_y; y++) {
-        uint32_t t = ((y - 27u) * 16u) / 105u;
+    for (y = 27u; y < 146u; y++) {
+        uint32_t t = ((y - 27u) * 16u) / 119u;
         ui_rect(0, (int32_t)y, 240, 1, ui_blend565(sky_hi, sky_lo, t));
     }
 
-    /* 2. Seeded Twinkling Constellation Stars */
-    uint32_t star_cnt = is_dawn ? (day_idx == 0u ? 6u : 10u) : 14u;
-    for (i = 0; i < star_cnt; i++) {
-        uint32_t hs = gen_hash(g->seed, 500u + i);
-        int32_t sx = (int32_t)(hs % 232u) + 4 + ox;
-        int32_t sy_p = 30 + (int32_t)((hs >> 8) % 58u);
-        ui_star(sx, sy_p, now_ms + i * 211u, (i & 3u) == 0u ? th->lantern : th->moon);
+    /* 2. Gentle Twinkling Stars (visible at Dawn/Dusk/Final Hour; clear sky during Daytime!) */
+    if (!is_day) {
+        uint32_t star_cnt = (phase == 0u || phase == 3u || phase == 6u) ? 7u : 14u;
+        for (i = 0; i < star_cnt; i++) {
+            uint32_t hs = gen_hash(g->seed, 500u + i);
+            int32_t sx = (int32_t)(hs % 232u) + 4 + ox;
+            int32_t sy_p = 30 + (int32_t)((hs >> 8) % 58u);
+            ui_star(sx, sy_p, now_ms + i * 211u, (i & 3u) == 0u ? th->lantern : th->moon);
+        }
     }
 
-    /* 3. 7-Phase Unique Looming Moon — FIXED X=134 across presets, descends gently in Final Culmination! */
-    static const int16_t PHASE_MY[CYCLE_PHASE_COUNT] = { 39, 44, 49, 55, 61, 66, 71 };
-    static const int16_t PHASE_MR[CYCLE_PHASE_COUNT] = { 10, 13, 17, 21, 25, 29, 33 };
-    int32_t mx = 134 + ox;
+    /* 3. ALWAYS-VISIBLE Sad Blood-Weeping Moon (clean sphere, zero arms, grows Dawn 1 -> Final Hour!) */
+    static const int16_t PHASE_MY[CYCLE_PHASE_COUNT] = { 43, 45, 48, 50, 52, 55, 57, 59, 62, 65 };
+    static const int16_t PHASE_MR[CYCLE_PHASE_COUNT] = { 11, 13, 15, 17, 19, 21, 24, 26, 28, 30 };
+    int32_t mx = 128 + ox;
     int32_t my = PHASE_MY[phase] + ((int32_t)culm / 18);
     int32_t mr = PHASE_MR[phase];
-    /* Apocalyptic tremor on Dusk 3 & The Final Hour (intensifies in Final Culmination!) */
-    if (phase >= 5u && ((now_ms >> (phase == 6u ? 4u : 5u)) & 1u)) {
+    if (phase >= 8u && ((now_ms >> (phase == 9u ? 4u : 5u)) & 1u)) {
         int32_t amp = (culm > 40u) ? 2 : 1;
         mx += ((now_ms >> 5) & 1u) ? amp : -amp;
     }
-    ui_draw_ominous_moon(mx, my, mr, moon_prog, phase, culm, th, now_ms,
+    ui_draw_ominous_moon(mx, my, mr, moon_prog, phase, is_day, culm, th, now_ms,
                          (int32_t)sy->peak_l + (int32_t)sy->peak_r);
 
-    /* Crisp 7-Phase badge in top-right sky (+ FROZN indicator if time paused!) */
+    /* Crisp Phase & Biome badge in top-right sky (dark backed in daytime for instant readability!) */
     static const char *const PHASE_BADGE[CYCLE_PHASE_COUNT] = {
-        "DAWN 1", "DUSK 1", "DAWN 2", "DUSK 2", "DAWN 3", "DUSK 3", "FINAL!"
+        "DAWN 1", "DAY 1 ", "DUSK 1", "DAWN 2", "DAY 2 ", "DUSK 2", "DAWN 3", "DAY 3 ", "DUSK 3", "FINAL!"
     };
+    static const char *const BIOME_BADGE[4] = { "FIELDS", "SWAMP ", "VOLCAN", "GRAVES" };
     uint32_t dpulse = ui_pulse16(now_ms, 4u);
-    uint16_t dcol = (phase == 0u) ? COL_PEACH :
-                    (phase == 1u) ? COL_CYAN :
-                    (phase == 2u) ? COL_AMBER :
-                    (phase == 3u) ? COL_VIOLET :
-                    (phase == 4u) ? COL_PEACH :
-                    (phase == 5u) ? COL_ROSE :
-                                    ui_blend565(COL_ROSE, COL_TEXT, dpulse >> 1);
-    ui_text(198 + ox, 31, PHASE_BADGE[phase], dcol, 1);
-    if (us->time_speed == 0u) {
-        ui_text(204 + ox, 40, "HOLD", COL_CYAN, 1);
-    }
+    uint16_t dcol = is_day ? COL_TEXT :
+                    ((phase == 0u || phase == 3u) ? COL_AMBER :
+                    ((phase == 2u || phase == 5u) ? COL_PEACH :
+                    ((phase == 6u || phase == 8u) ? COL_ROSE :
+                                                    ui_blend565(COL_ROSE, COL_TEXT, dpulse >> 1))));
+    if (is_day) ui_blend_rect(194 + ox, 29, 42, 19, COL_BG, 9u);
+    ui_text(197 + ox, 31, PHASE_BADGE[phase], dcol, 1);
+    ui_text(197 + ox, 40, us->time_speed == 0u ? "HOLD  " : BIOME_BADGE[biome],
+            us->time_speed == 0u ? COL_CYAN : (is_day ? COL_AMBER : COL_DIM), 1);
 
-    /* 4. Far Parallax Mountain Silhouette */
-    for (x = 0; x < 240u; x++) {
-        uint32_t seg = (x * 31u) / 240u;
-        uint32_t rem = (x * 31u) % 240u;
-        int32_t h0 = g->mtn_far[seg];
-        int32_t h1 = g->mtn_far[seg + 1u];
-        int32_t h  = h0 + (((h1 - h0) * (int32_t)rem) / 240);
-        int32_t top = horizon_y - h;
-        if (top < 28) top = 28;
-        ui_rect((int32_t)x + ox, top, 1, horizon_y - top, th->mtn_far);
-    }
+    /* 4. 4 Distinct Biomes + Always-Visible Clock Tower (ZERO water effect — fills y = 27..155!) */
+    ui_draw_biome_landscape(biome, phase, is_day, culm, g, th, ox, now_ms);
 
-    /* 5a. Ancient Distant Ruins / Dead Pines on far-left horizon (balances the Clock Tower!) */
-    int32_t rx = 20 + (int32_t)(g->ruin_x % 18u) + ox;
-    int32_t rb = horizon_y - 16;
-    if (g->ruin_style == 0u) {
-        ui_rect(rx - 7, rb - 20, 14, 24, th->mtn_far);
-        ui_rect(rx - 3, rb - 34,  6, 16, th->mtn_far);
-        ui_rect(rx - 1, rb - 40,  2,  8, th->mtn_far);
-        ui_pset(rx, rb - 25, ui_blend565(th->mtn_far, th->lantern, ui_pulse16(now_ms, 5u)));
-    } else if (g->ruin_style == 1u) {
-        ui_rect(rx - 14, rb - 22, 4, 26, th->mtn_far);
-        ui_rect(rx - 2,  rb - 22, 4, 26, th->mtn_far);
-        ui_rect(rx + 10, rb - 18, 4, 22, th->mtn_far);
-        ui_rect(rx - 14, rb - 24, 18, 3, th->mtn_far);
-    } else if (g->ruin_style == 2u) {
-        ui_rect(rx - 11, rb - 26, 5, 30, th->mtn_far);
-        ui_rect(rx,      rb - 34, 6, 38, th->mtn_far);
-        ui_rect(rx + 10, rb - 19, 4, 23, th->mtn_far);
+    /* 5. Expressive 8-Pose Hooded Knight (Campfires, Daytime Lantern Travel, Prayer & Giving Up!) */
+    ui_draw_hooded_knight(144, phase, in_phase_ms, is_day, culm, sy, th, us, ox, now_ms);
+
+    /* 6. Biome-Specific Ambient Motes (Day 1 pollen, Swamp fireflies, Volcano ash) + Day 3/Final Blood Rain! */
+    if (phase >= 6u) {
+        ui_draw_blood_rain(phase, is_day, ox, now_ms);
     } else {
-        for (i = 0; i < 3u; i++) {
-            int32_t tx_p = rx - 10 + (int32_t)i * 11;
-            int32_t th_p = 18 + (int32_t)(i == 1u ? 9 : 0);
-            ui_rect(tx_p, rb - th_p, 2, th_p + 4, th->mtn_far);
-            ui_rect(tx_p - 4, rb - th_p + 5, 10, 1, th->mtn_far);
-            ui_rect(tx_p - 5, rb - th_p + 11, 12, 1, th->mtn_far);
-        }
-    }
-
-    /* 5b. DISTANT CLOCK TOWER rising on far-right horizon (x = 198, live ticking dial!) */
-    ui_draw_clock_tower(198 + ox, horizon_y, us->moon_time_ms, phase, culm, th, now_ms);
-
-    /* 6. Drifting Volumetric Valley Mist Ribbons */
-    uint32_t mist_a = 2u + ((uint32_t)sy->fx.verb_mix >> 5);
-    int32_t m1 = (int32_t)((now_ms >> 5) % 280u) - 40;
-    int32_t m2 = 240 - (int32_t)((now_ms >> 6) % 280u);
-    ui_blend_rect(0, horizon_y - 22, 240, 22, th->mist, mist_a);
-    ui_blend_rect(m1 + ox, horizon_y - 16, 110, 7, th->mist, mist_a + 2u);
-    ui_blend_rect(m2 + ox, horizon_y - 9,  130, 6, th->mist, mist_a + 1u);
-
-    /* 7. Mid Valley Ridge & Knight's Foreground Cliff */
-    for (x = 0; x < 240u; x++) {
-        uint32_t seg = (x * 31u) / 240u;
-        uint32_t rem = (x * 31u) % 240u;
-        int32_t h0 = g->mtn_mid[seg];
-        int32_t h1 = g->mtn_mid[seg + 1u];
-        int32_t h  = h0 + (((h1 - h0) * (int32_t)rem) / 240);
-        int32_t top = horizon_y - h;
-        ui_rect((int32_t)x + ox, top, 1, horizon_y - top, th->mtn_mid);
-    }
-
-    /* 8. THE HOODED KNIGHT (4-Stage Progressive Exhaustion from Day 1 -> The Final Hour!) */
-    int32_t hx = 62 + ox;
-    int32_t hy = horizon_y - 28;
-    int32_t lx = hx + 11;
-    ui_draw_hooded_knight(hx, hy, horizon_y, phase, culm, sy, th, us, now_ms, &lx);
-
-    /* 9. Moonlit Dark Water Reflection + Live Audio Oscilloscope Ripple (y = 132..155) */
-    ui_rect(0, horizon_y, 240, 24, th->water);
-    ui_rect(0, horizon_y, 240, 1, ui_blend565(th->water, th->mist, 8u));
-    uint16_t refl_col = ui_blend565(th->moon, COL_ROSE, dread16 >> 1);
-    int32_t refl_base = 16 + (int32_t)(moon_prog / 50u);
-    for (i = 0; i < 6u; i++) {
-        int32_t wy = horizon_y + 3 + (int32_t)i * 3;
-        int32_t wshift = (int32_t)ui_pulse16(now_ms + i * 190u, 5u) - 8;
-        int32_t ww = refl_base - (int32_t)i * 2;
-        if (ww < 6) ww = 6;
-        ui_blend_rect(mx - (ww >> 1) + (wshift >> 2), wy, ww, 1, refl_col, 6u);
-        ui_blend_rect(lx - 5 + (wshift >> 3), wy, 10 - (int32_t)i, 1, th->lantern, 5u);
-        /* Faint distant clock tower golden reflection in the dark water */
-        ui_blend_rect(198 + ox - 3 + (wshift >> 3), wy, 6 - (int32_t)(i >> 1), 1, th->lantern, 3u);
-    }
-    int32_t prev_wy = horizon_y + 12;
-    for (i = 0; i < SCOPE_LEN; i++) {
-        int32_t s = sy->scope[i];
-        int32_t py = horizon_y + 12 - ((s * 9) >> 15);
-        if (py < horizon_y + 2)  py = horizon_y + 2;
-        if (py > horizon_y + 22) py = horizon_y + 22;
-        int32_t px = 6 + ox + (int32_t)((i * 228u) / SCOPE_LEN);
-        int32_t y0 = prev_wy < py ? prev_wy : py;
-        int32_t y1 = prev_wy > py ? prev_wy : py;
-        ui_blend_rect(px, y0, 3, y1 - y0 + 1, th->accent2, 10u);
-        prev_wy = py;
-    }
-
-    /* 10. 16 Audio-Reactive Floating Embers / Rain / Falling Final-Hour Ash */
-    uint8_t is_rain = (sy->lay[LAY_ATMOS].engine == 1u && !sy->lay[LAY_ATMOS].mute) ? 1u : 0u;
-    uint32_t bell_boost = (uint32_t)(sy->bell_flash >> 12);
-    for (i = 0; i < 16u; i++) {
-        uint32_t hp = gen_hash(g->seed, 700u + i);
-        uint32_t spd = 16u + (hp & 15u);
-        int32_t px, py;
-        if (phase == 6u) {
-            /* Drifting burning ash & crimson embers descending in The Final Hour */
-            uint32_t t = (now_ms / (spd - 4u) + (hp & 255u)) % 124u;
-            py = 28 + (int32_t)t;
-            int32_t drift_x = (int32_t)ui_pulse16(now_ms + i * 190u, 6u) - 8;
-            px = (int32_t)((hp >> 8) % 232u) + 4 + drift_x + ox;
-            uint16_t ash_c = (i & 1u) ? COL_PEACH : COL_ROSE;
-            ui_pblend(px, py, ash_c, 11u);
-            if ((i & 3u) == 0u) ui_pblend(px, py - 1, COL_AMBER, 6u);
-        } else if (is_rain) {
-            uint32_t t = (now_ms / 10u + (hp & 255u)) % 126u;
-            py = 28 + (int32_t)t;
-            px = (int32_t)((hp >> 8) % 240u) - (int32_t)(t >> 2) + ox;
-            if (px < 0) px += 240;
-            ui_pblend(px, py, th->accent2, 9u);
-            ui_pblend(px + 1, py - 2, th->accent2, 5u);
-        } else {
-            uint32_t t = (now_ms / spd + (hp & 255u)) % 118u;
-            py = 148 - (int32_t)t;
-            int32_t drift_x = (int32_t)ui_pulse16(now_ms + i * 270u, 6u) - 8;
-            px = (int32_t)((hp >> 8) % 228u) + 6 + drift_x + ox;
-            uint32_t a = 5u + (ui_pulse16(now_ms + i * 180u, 4u) >> 1) + bell_boost;
-            if (a > 16u) a = 16u;
-            uint16_t pcol = (i & 3u) == 0u ? th->lantern : th->particle;
+        uint32_t bell_boost = (uint32_t)(sy->bell_flash >> 12);
+        for (i = 0; i < 12u; i++) {
+            uint32_t hp  = gen_hash(g->seed, 700u + i);
+            uint32_t spd = 22u + (hp & 15u);
+            uint32_t t   = (now_ms / spd + (hp & 255u)) % 116u;
+            int32_t  py  = 148 - (int32_t)t;
+            int32_t  drift_x = (int32_t)ui_pulse16(now_ms + i * 270u, 6u) - 8;
+            int32_t  px  = (int32_t)((hp >> 8) % 228u) + 6 + drift_x + ox;
+            uint32_t a   = 6u + (ui_pulse16(now_ms + i * 180u, 4u) >> 1) + bell_boost;
+            if (a > 15u) a = 15u;
+            uint16_t pcol = (biome == 0u) ? ((i & 1u) ? COL_TEXT : COL_AMBER) :
+                            (biome == 1u) ? RGB565(184, 242, 118) : /* warm glowing swamp fireflies */
+                                            ((i & 1u) ? COL_PEACH : COL_AMBER); /* volcano embers */
             ui_pblend(px, py, pcol, a);
-            if (a >= 11u) ui_pblend(px, py + 1, pcol, a >> 1);
         }
     }
 
-    /* 10b. SEAMLESS FINAL MOMENT CULMINATION -> DAWN OF THE FIRST DAY WHITE-GOLD DISSOLVE! */
+    /* 7. SEAMLESS FINAL MOMENT CULMINATION -> DAWN OF THE FIRST DAY WHITE-GOLD DISSOLVE! */
     if (culm > 0u) {
-        /* Expanding golden-white radiance blooms outward from Moon & Clock Tower */
         uint16_t rad_col = ui_blend565(COL_AMBER, COL_TEXT, (uint32_t)culm >> 3);
         int32_t bloom_r = mr + 14 + (((int32_t)culm * 150) >> 7);
         ui_halo(mx, my, bloom_r, rad_col, 4u + ((uint32_t)culm >> 4));
@@ -1175,20 +1543,19 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
             ui_blend_rect(0, 27, 240, 129, ui_blend565(COL_AMBER, COL_TEXT, 12u), wash_a);
         }
     } else if (us->rebirth_flash_ms > 0u) {
-        /* Seamless sunrise fade-in right after wrapping from The Final Hour -> Dawn 1! */
         int32_t rb_a = ui_ease_out(now_ms, us->rebirth_flash_ms, 2200u, 16);
         if (rb_a > 0) {
             ui_blend_rect(0, 27, 240, 129, ui_blend565(COL_AMBER, COL_TEXT, 12u), (uint32_t)rb_a);
         }
     }
 
-    /* 11. World Info & 4-Layer Breathing Activity Strip (y = 156..192) */
+    /* 8. World Info & 4-Layer Breathing Activity Strip (y = 156..192) */
     int32_t sflash = ui_ease_out(now_ms, us->seed_flash_ms, 240u, 14);
     ui_rect(0, 156, 240, 37, COL_BG);
     ui_rect(0, 156, 240, 1, COL_BORDER);
     ui_text(6 + ox, 160, DARK_REALMS[g->realm % REALM_COUNT].name, COL_TEXT, 1);
     ui_seed6(82 + ox, 160, g->seed, sflash > 0 ? COL_TEXT : th->lantern, 1);
-    uint32_t mood_idx = (phase < 2u) ? 0u : ((phase < 4u) ? 1u : ((phase < 6u) ? 2u : 3u));
+    uint32_t mood_idx = (phase < 3u) ? 0u : ((phase < 6u) ? 1u : ((phase < 9u) ? 2u : 3u));
     ui_text(132 + ox, 160, DIRECTOR_PHASES[mood_idx], mood_idx == 3u ? COL_ROSE : th->accent2, 1);
     if (g->motif_lock) ui_text(182 + ox, 160, "LOCK", COL_AMBER, 1);
     else if (us->last_note[0]) ui_text(184 + ox, 160, us->last_note, th->accent, 1);

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.5.0 — Native Linux Host Simulator & Automated Verification Harness
+ * Dusk & Dawn v0.6.0 — Native Linux Host Simulator & Automated Verification Harness
  *
  * Tests under ASan + UBSan:
  *   1. Dual-bank CRC32 Flash persistence (DND4/v4) on UC25HQ80 & P25Q80 + power-loss fallback
@@ -398,8 +398,8 @@ static void test_render_audio_and_screens(void)
 
                 /* Accelerate to HASTE (12x) and verify Final Hour Elegy + culmination -> Dawn 1 rebirth! */
                 app_set_time_speed(4u, 3200u, 0u);
-                g_ui.moon_time_ms = 6u * CYCLE_PHASE_MS + 10000u; /* inside Final Hour Countdown Elegy */
-                g_gen.cycle_phase = 6u;
+                g_ui.moon_time_ms = 9u * CYCLE_PHASE_MS + 10000u; /* inside Final Hour Countdown Elegy */
+                g_gen.cycle_phase = 9u;
                 g_gen.culmination = 0u;
                 g_gen.sample_acc  = g_gen.step_samples;
                 int32_t fh_blk[NOCT_AUDIO_HALF_WORDS];
@@ -412,10 +412,10 @@ static void test_render_audio_and_screens(void)
                     }
                 }
                 assert(fh_pk > 10000 && fh_pk < 5800000);
-                assert(g_synth.grief_level >= 90u);
+                assert(g_synth.grief_level >= 70u);
 
-                g_ui.moon_time_ms = 6u * CYCLE_PHASE_MS + 114000u; /* deep inside Final Hour culmination */
-                g_gen.cycle_phase = 6u;
+                g_ui.moon_time_ms = 9u * CYCLE_PHASE_MS + 114000u; /* deep inside Final Hour culmination */
+                g_gen.cycle_phase = 9u;
                 app_sync_cycle_phase(3300u, 0u);
                 assert(g_ui.culmination > 50u);
                 /* Advance past CYCLE_TOTAL_MS -> wraps seamlessly into Dawn 1 with rebirth flash! */
@@ -424,22 +424,24 @@ static void test_render_audio_and_screens(void)
                 app_set_time_speed(2u, 4500u, 0u);
 
                 /* Verify The Final Hour slows tempo solemnly and darkens bright major 3rd -> minor 3rd */
-                g_gen.cycle_phase = 6u;
+                g_gen.cycle_phase = 9u;
                 gen_update_tempo(&g_gen);
                 assert(g_gen.step_samples > dawn1_step);
                 assert(gen_apply_melancholy_semitone(0u, 0u, 64u, 0u) == 64u);
-                assert(gen_apply_melancholy_semitone(0u, 0u, 64u, 6u) == 63u);
-                assert(gen_apply_melancholy_semitone(1u, 9u, 60u, 6u) == 60u);
-                assert(gen_apply_melancholy_semitone(5u, 0u, 64u, 6u) == 64u);
+                assert(gen_apply_melancholy_semitone(0u, 0u, 64u, 9u) == 63u);
+                assert(gen_apply_melancholy_semitone(1u, 9u, 60u, 9u) == 60u);
+                assert(gen_apply_melancholy_semitone(5u, 0u, 64u, 9u) == 64u);
 
-                /* Capture all 7 visible phases (Dawn 1 .. Dusk 3 .. The Final Hour) */
+                /* Capture all 10 visible phases (Dawn/Day/Dusk x3 + The Final Hour across all 4 Biomes!) */
                 g_ui.toast_until = 0u;
                 g_ui.rebirth_flash_ms = 0u;
                 g_ui.culmination = 0u;
                 strcpy(g_ui.last_note, "D4");
                 g_synth.bell_flash = 22000;
                 for (uint32_t ph = 0u; ph < CYCLE_PHASE_COUNT; ph++) {
-                    uint32_t pt = ph * CYCLE_PHASE_MS + 6000u;
+                    /* Capture daytime travel phases mid-journey (55s) so knight is centered walking! */
+                    uint32_t offset = (ph == 1u || ph == 4u || ph == 7u) ? 55000u : 6000u;
+                    uint32_t pt = ph * CYCLE_PHASE_MS + offset;
                     g_ui.moon_time_ms = pt;
                     g_gen.cycle_phase = (uint8_t)ph;
                     ui_set_mode(MODE_WORLD, pt - 300u);
@@ -450,54 +452,54 @@ static void test_render_audio_and_screens(void)
                 }
 
                 /* Capture Final Moment Culmination glow right before Dawn 1 rebirth */
-                g_gen.cycle_phase = 6u;
-                g_ui.moon_time_ms = 6u * CYCLE_PHASE_MS + 114000u;
+                g_gen.cycle_phase = 9u;
+                g_ui.moon_time_ms = 9u * CYCLE_PHASE_MS + 114000u;
                 g_ui.culmination  = 78u;
-                ui_render_frame(&g_synth, &g_gen, &g_ui, 720400u);
+                ui_render_frame(&g_synth, &g_gen, &g_ui, 1080400u);
                 dump_rgb565("build/screen_culm.rgb565");
 
-                /* Capture settled WORLD card on THE FINAL HOUR */
-                g_gen.cycle_phase = 6u;
-                g_ui.moon_time_ms = 6u * CYCLE_PHASE_MS + 12000u;
+                /* Capture settled WORLD card on DUSK 3 (Graveyard Prayer under Blood Rain & Weeping Moon!) */
+                g_gen.cycle_phase = 8u;
+                g_ui.moon_time_ms = 8u * CYCLE_PHASE_MS + 12000u;
                 g_ui.culmination  = 0u;
-                ui_set_mode(MODE_WORLD, 732000u);
-                g_ui.knob_anim_ms[0] = 732040u;
-                for (uint32_t ft = 732000u; ft <= 732300u; ft += 33u) {
+                ui_set_mode(MODE_WORLD, 972000u);
+                g_ui.knob_anim_ms[0] = 972040u;
+                for (uint32_t ft = 972000u; ft <= 972300u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 g_ui.toast_until = 0u;
-                ui_render_frame(&g_synth, &g_gen, &g_ui, 732400u);
+                ui_render_frame(&g_synth, &g_gen, &g_ui, 972400u);
                 dump_rgb565("build/screen_world.rgb565");
 
                 /* SEED LAB screen */
-                ui_set_mode(MODE_SEED, 732420u);
-                g_ui.step_flash_ms = 732440u;
+                ui_set_mode(MODE_SEED, 972420u);
+                g_ui.step_flash_ms = 972440u;
                 g_ui.step_flash_idx = 3;
-                for (uint32_t ft = 732420u; ft <= 732660u; ft += 33u) {
+                for (uint32_t ft = 972420u; ft <= 972660u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_seed.rgb565");
 
                 /* SOUND LAB screen (Page 1: rebuilt 6-engine selector) */
-                ui_set_mode(MODE_SOUND, 732680u);
+                ui_set_mode(MODE_SOUND, 972680u);
                 g_ui.sound_page = 0;
-                for (uint32_t ft = 732680u; ft <= 732900u; ft += 33u) {
+                for (uint32_t ft = 972680u; ft <= 972900u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_sound.rgb565");
 
                 /* FX RACK screen */
-                ui_set_mode(MODE_FX, 732920u);
+                ui_set_mode(MODE_FX, 972920u);
                 g_ui.fx_page = 0;
-                for (uint32_t ft = 732920u; ft <= 733140u; ft += 33u) {
+                for (uint32_t ft = 972920u; ft <= 973140u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_fx.rgb565");
 
                 /* GLO screen (Page 1: Global Instrument Frequency KNOB 1-4) */
-                ui_set_mode(MODE_CUSTOM, 733160u);
+                ui_set_mode(MODE_CUSTOM, 973160u);
                 g_ui.custom_page = 0u;
-                for (uint32_t ft = 733160u; ft <= 733380u; ft += 33u) {
+                for (uint32_t ft = 973160u; ft <= 973380u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_custom.rgb565");
@@ -514,20 +516,20 @@ static void test_render_audio_and_screens(void)
     printf("       Audio metrics: peak_q23=%d (%.1f%% FS), rms_q15=%.1f, stereo_diff=%.1f\n",
            max_abs, 100.0 * max_abs / 8388607.0, rms, stereo_diff);
     assert(rms > 400.0 && stereo_diff > 40.0);
-    printf("       PASS: Melancholic WAV, 7 phases (incl. Final Hour Elegy & rebirth) & all UI screens rendered!\n");
+    printf("       PASS: Melancholic WAV, 10 phases across 4 Biomes & all UI screens rendered!\n");
 }
 
 static void test_living_evolution_and_ambience(void)
 {
-    printf("[TEST] Living 4-Act Evolution, 7-Phase Story Arc & Dynamic ATMOS Weather Sweeps...\n");
+    printf("[TEST] Living 4-Act Evolution, 10-Phase Story Arc & Dynamic ATMOS Weather Sweeps...\n");
     memset(sim_flash, 0xFF, sizeof(sim_flash));
     app_init(FL_JEDEC_UC25HQ80, 1);
     gen_apply_realm(&g_gen, &g_synth, 0u, &g_ui.theme);
     g_gen.playing = 1;
 
-    /* 1. Verify Dawn 1 vs Dusk 3 vs Final Hour genuinely diverge in darkness, grief, ambience & mix! */
+    /* 1. Verify Day 1 vs Dusk 3 genuinely diverge in darkness, grief, ambience & mix! */
     int32_t blk[NOCT_AUDIO_HALF_WORDS];
-    g_gen.cycle_phase = 0u;
+    g_gen.cycle_phase = 1u; /* Day 1: bright, open, sunlit */
     g_gen.tick_count  = 0u;
     g_gen.sample_acc  = g_gen.step_samples;
     app_audio_render(blk, NOCT_AUDIO_FRAMES);
@@ -537,7 +539,7 @@ static void test_living_evolution_and_ambience(void)
     uint8_t bgain_d1  = g_synth.evolve_gain[LAY_BELLS];
     uint8_t dgain_d1  = g_synth.evolve_gain[LAY_DRONE];
 
-    g_gen.cycle_phase = 5u; /* Dusk 3 */
+    g_gen.cycle_phase = 8u; /* Dusk 3: Graveyard Prayer */
     g_gen.sample_acc  = g_gen.step_samples;
     app_audio_render(blk, NOCT_AUDIO_FRAMES);
     int8_t  dark_d3   = g_synth.evolve_dark;
@@ -546,14 +548,14 @@ static void test_living_evolution_and_ambience(void)
     uint8_t bgain_d3  = g_synth.evolve_gain[LAY_BELLS];
     uint8_t dgain_d3  = g_synth.evolve_gain[LAY_DRONE];
 
-    assert(dark_d3 < dark_d1 - 20);
-    assert(grief_d3 > grief_d1 + 60);
-    assert(atmo_d3 > atmo_d1 + 50);
+    assert(dark_d3 < dark_d1 - 15);
+    assert(grief_d3 > grief_d1 + 45);
+    assert(atmo_d3 > atmo_d1 + 35);
     assert(dgain_d3 > dgain_d1 + 15);
-    assert(bgain_d3 < bgain_d1 - 15);
+    assert(bgain_d3 < bgain_d1 - 10);
 
     /* 2. Verify within-phase 4-Act Evolution shifts arrangement gains & delay feedback across Acts 0..3! */
-    g_gen.cycle_phase = 1u;
+    g_gen.cycle_phase = 2u;
     uint8_t min_sg = 255, max_sg = 0;
     int8_t  min_fb = 127, max_fb = -127;
     for (uint32_t act = 0u; act < 4u; act++) {
@@ -565,8 +567,8 @@ static void test_living_evolution_and_ambience(void)
         if (g_synth.evolve_dly_fb < min_fb) min_fb = g_synth.evolve_dly_fb;
         if (g_synth.evolve_dly_fb > max_fb) max_fb = g_synth.evolve_dly_fb;
     }
-    assert(max_sg - min_sg >= 15);
-    assert(max_fb - min_fb >= 10);
+    assert(max_sg - min_sg >= 14);
+    assert(max_fb - min_fb >= 8);
 
     /* 3. Verify ATMOS-only RMS genuinely swells & recedes over weather LFO cycle (not static noise!) */
     synth_init(&g_synth);
@@ -595,8 +597,8 @@ static void test_living_evolution_and_ambience(void)
     }
     printf("       ATMOS wind squall swell: min_rms=%.1f -> max_rms=%.1f (ratio=%.2fx)\n",
            min_rms, max_rms, max_rms / (min_rms + 1.0));
-    assert(max_rms > min_rms * 1.45);
-    printf("       PASS: 7-Phase arc, 4-Act arrangement swells & evolving ATMOS weather verified!\n");
+    assert(max_rms > min_rms * 1.40);
+    printf("       PASS: 10-Phase arc, 4-Act arrangement swells & evolving ATMOS weather verified!\n");
 }
 
 static void test_harmonic_conductor_and_anti_jumble(void)
@@ -669,6 +671,6 @@ int main(void)
     test_living_evolution_and_ambience();
     test_harmonic_conductor_and_anti_jumble();
     test_render_audio_and_screens();
-    printf("[ALL DUSK & DAWN v0.5.0 HOST TESTS PASSED]\n");
+    printf("[ALL DUSK & DAWN v0.6.0 HOST TESTS PASSED]\n");
     return 0;
 }

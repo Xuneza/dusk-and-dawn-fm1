@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.5.0 — Portable Application Core ("The Hero Is Lost")
+ * Dusk & Dawn v0.6.0 — Portable Application Core ("The Hero Is Lost")
  *
  * Full-customization melancholic generative seed synth controller for M-VAVE FM-1:
  *   - 100% real printed FM-1 buttons & knobs (zero nonexistent "ENC" references)
@@ -143,22 +143,28 @@ static void app_cycle_scale(int32_t delta, uint32_t now_ms)
 
 static const char *const CYCLE_TOASTS[CYCLE_PHASE_COUNT] = {
     "DAWN OF THE FIRST DAY",
+    "DAY OF THE FIRST DAY",
     "DUSK OF THE FIRST DAY",
     "DAWN OF THE SECOND DAY",
+    "DAY OF THE SECOND DAY",
     "DUSK OF THE SECOND DAY",
     "DAWN OF THE FINAL DAY",
+    "DAY OF THE FINAL DAY",
     "DUSK OF THE FINAL DAY",
     "THE FINAL HOUR"
 };
 
 static const uint16_t CYCLE_TOAST_COLS[CYCLE_PHASE_COUNT] = {
-    COL_AMBER,   /* Dawn 1 */
-    COL_CYAN,    /* Dusk 1 */
-    COL_PEACH,   /* Dawn 2 */
-    COL_VIOLET,  /* Dusk 2 */
-    COL_PEACH,   /* Dawn 3 */
-    COL_ROSE,    /* Dusk 3 */
-    COL_ROSE     /* The Final Hour */
+    COL_AMBER,   /* 0: Dawn 1 (Fields) */
+    COL_CYAN,    /* 1: Day 1 (Fields -> Swamp) */
+    COL_PEACH,   /* 2: Dusk 1 (Swamp) */
+    COL_AMBER,   /* 3: Dawn 2 (Swamp) */
+    COL_CYAN,    /* 4: Day 2 (Swamp -> Volcano) */
+    COL_VIOLET,  /* 5: Dusk 2 (Volcano) */
+    COL_PEACH,   /* 6: Dawn 3 (Volcano) */
+    COL_ROSE,    /* 7: Day 3 (Volcano -> Graveyard) */
+    COL_ROSE,    /* 8: Dusk 3 (Graveyard Prayer) */
+    COL_ROSE     /* 9: The Final Hour (Graveyard) */
 };
 
 static const char *const TIME_SPEED_TOASTS[TIME_SPEED_COUNT] = {
@@ -236,7 +242,7 @@ static void app_sync_cycle_phase(uint32_t now_ms, uint8_t force_toast)
         g_gen.culmination     = culm;
         g_gen.culm_toll_stage = 0u;
         g_gen.final_ost_step  = 0u;
-        g_gen.director_phase  = (uint8_t)(ph < 2u ? 0u : (ph < 4u ? 1u : (ph < 6u ? 2u : 3u)));
+        g_gen.director_phase  = (uint8_t)(ph < 3u ? 0u : (ph < 6u ? 1u : (ph < 9u ? 2u : 3u)));
         if (ph < (CYCLE_PHASE_COUNT - 1u)) g_synth.culmination_shimmer = 0u;
         gen_update_tempo(&g_gen);
         plat_audio_unlock();

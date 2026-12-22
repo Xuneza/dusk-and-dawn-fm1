@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.5.0 — Dual-Bank Power-Loss-Safe Flash Storage (Magic DND4 / v4)
+ * Dusk & Dawn v0.6.0 — Dual-Bank Power-Loss-Safe Flash Storage (Magic DND4 / v4)
  *
  * Persists full customized World Seed, Realm, Scale, Root, all 4 Layers (24 engines,
  * cutoff/timbre/env/LFO/send/level/oct/mute), per-layer Global Instrument Frequencies,

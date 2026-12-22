@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.5.0 — Seed-Driven Melancholic Generative Engine (by Xuneza)
+ * Dusk & Dawn v0.6.0 — Seed-Driven Melancholic Generative Engine (by Xuneza)
  *
  * Original procedural generative architecture for the M-VAVE FM-1:
  *   - 6-digit deterministic World Seeds (000000..999999) deriving FULL musical & timbral DNA:
@@ -93,63 +93,63 @@ typedef struct {
 static const dark_realm_t DARK_REALMS[REALM_COUNT] = {
     /* 0: HEAL LULLBY — warm felt piano + tender harmonium hymn in 3/4 waltz (hopeful ache) */
     { "HEAL LULLBY", "HOPE IN A DYING SONG  ", 118403u, 3,  2, 46, THEME_LANTERN,
-      {0,0,2,0}, { 70, 108, 112, 44}, {38,48, 72,42}, { 74, 78, 82, 56},
-      { 4, 3, 1, 2, 4, 3, 0, -1 }, 0, 0, 52, 76, 118, 48, 72, 14 },
+      {0,0,2,0}, { 68, 108, 112, 34}, {42,52, 74,48}, { 74, 78, 82, 48},
+      { 4, 3, 1, 2, 4, 3, 0, -1 }, 0, 0, 52, 76, 114, 48, 68, 12 },
 
     /* 1: MASKED GRIF — antique winding lullaby box + worn reeds (a bittersweet smile over sorrow) */
     { "MASKED GRIF", "A SMILE OVER SORROW   ", 249117u, 1,  9, 44, THEME_LANTERN,
-      {1,3,0,4}, { 72, 106, 112, 50}, {38,44, 74,44}, { 72, 74, 84, 62},
-      { 5, 4, 2, 0, 4, 3, 1,  0 }, 0, 1, 50, 80, 120, 52, 74, 16 },
+      {1,3,0,4}, { 70, 106, 112, 38}, {40,48, 74,48}, { 72, 74, 84, 52},
+      { 5, 4, 2, 0, 4, 3, 1,  0 }, 0, 1, 50, 80, 116, 52, 70, 14 },
 
     /* 2: CLOCK VIGIL — bronze tower tolls + ash choir + cassette hiss (solemn countdown vigil) */
     { "CLOCK VIGIL", "COUNTING THE LAST DAWN", 372809u, 1,  0, 48, THEME_BLOODMOON,
-      {4,2,4,4}, { 74, 108, 110, 52}, {36,44, 70,44}, { 80, 72, 76, 66},
-      { 4, 0, 3, 2, 5, 4, 1,  0 }, 2, 4, 48, 78, 122, 46, 76, 16 },
+      {4,2,4,4}, { 72, 108, 110, 40}, {38,48, 72,48}, { 80, 72, 76, 54},
+      { 4, 0, 3, 2, 5, 4, 1,  0 }, 2, 4, 48, 78, 118, 46, 72, 14 },
 
     /* 3: CLAY ELEGY — breathy ceramic vessel flute + weeping strings + cold mountain wind */
     { "CLAY ELEGY ", "BREATH OF A LOST SOUL ", 483219u, 3,  4, 42, THEME_MOSSRUIN,
-      {2,1,1,0}, { 70, 108, 110, 52}, {40,46, 76,46}, { 70, 76, 78, 64},
-      { 2, 4, 3, 2, 1, 2, 0, -1 }, 1, 2, 46, 74, 118, 50, 72, 14 },
+      {2,1,1,0}, { 68, 108, 110, 40}, {42,50, 76,50}, { 70, 76, 78, 52},
+      { 2, 4, 3, 2, 1, 2, 0, -1 }, 1, 2, 46, 74, 114, 50, 68, 12 },
 
-    /* 4: RAIN REQUIM — weeping tear chimes + ash choir under steady black rain */
+    /* 4: RAIN REQUIM — weeping lute + ash choir under soft rain */
     { "RAIN REQUIM", "TEARS ON QUIET STONE  ", 591406u, 1,  6, 44, THEME_GHOSTMIST,
-      {0,2,5,1}, { 70, 108, 110, 56}, {38,46, 74,44}, { 72, 76, 80, 74},
-      { 6, 4, 3, 2, 4, 2, 1,  0 }, 3, 1, 50, 70, 122, 58, 76, 12 },
+      {0,2,5,1}, { 68, 108, 110, 42}, {40,50, 74,48}, { 72, 76, 80, 58},
+      { 6, 4, 3, 2, 4, 2, 1,  0 }, 3, 1, 50, 70, 118, 58, 72, 10 },
 
-    /* 5: SNOW LULLBY — frozen tin harp + glass veil in delicate Hirajoshi winter waltz */
+    /* 5: SNOW LULLBY — bowed glass + glass veil in delicate Hirajoshi winter waltz */
     { "SNOW LULLBY", "SLEEP BENEATH FROST   ", 614782u, 7, 11, 40, THEME_GHOSTMIST,
-      {3,4,3,0}, { 72, 106, 110, 52}, {38,48, 78,46}, { 68, 74, 78, 66},
-      { 4, 3, 2, 0, 3, 2, 1,  0 }, 0, 3, 44, 76, 124, 62, 74, 12 },
+      {3,4,3,0}, { 70, 106, 110, 38}, {40,52, 78,50}, { 68, 74, 78, 52},
+      { 4, 3, 2, 0, 3, 2, 1,  0 }, 0, 3, 44, 76, 120, 62, 70, 10 },
 
-    /* 6: SUNK CHORUS — hollow cathedral choir + submerged tear chimes + abyssal heartbeat */
+    /* 6: SUNK CHORUS — hollow cathedral choir + weeping lute + gentle distant pulse */
     { "SUNK CHORUS", "VOICES IN STILL WATER ", 708351u, 1,  9, 42, THEME_GHOSTMIST,
-      {3,2,5,5}, { 76, 108, 108, 58}, {38,46, 72,44}, { 78, 76, 72, 72},
-      { 0, 2, 4, 3, 2, 0, -1, 0 }, 1, 3, 46, 68, 122, 60, 78, 14 },
+      {3,2,5,5}, { 72, 108, 108, 42}, {40,50, 74,48}, { 78, 76, 72, 56},
+      { 0, 2, 4, 3, 2, 0, -1, 0 }, 1, 3, 46, 68, 118, 60, 74, 12 },
 
-    /* 7: EMBER VIGIL — warm felt piano + healing hymn beside a dying hearth */
+    /* 7: EMBER VIGIL — warm felt piano + healing hymn beside a glowing campfire */
     { "EMBER VIGIL", "WARMTH BEFORE THE ASH ", 829144u, 3,  7, 46, THEME_LANTERN,
-      {0,0,2,3}, { 70, 108, 112, 54}, {38,46, 72,42}, { 74, 78, 82, 68},
-      { 2, 3, 5, 4, 2, 1, 2,  0 }, 0, 0, 50, 78, 118, 46, 70, 16 },
+      {0,0,2,3}, { 68, 108, 112, 40}, {42,50, 74,46}, { 74, 78, 82, 54},
+      { 2, 3, 5, 4, 2, 1, 2,  0 }, 0, 0, 50, 78, 114, 46, 68, 14 },
 
     /* 8: WALTZ ASHES — fragile 3/4 twilight music-box waltz over sighing reed lament */
     { "WALTZ ASHES", "DANCING AS NIGHT FALLS", 915620u, 1,  4, 50, THEME_BLOODMOON,
-      {1,3,0,4}, { 72, 106, 112, 52}, {38,44, 74,44}, { 76, 74, 86, 60},
-      { 4, 2, 0, 5, 4, 2, 3,  1 }, 0, 4, 54, 80, 118, 48, 74, 18 },
+      {1,3,0,4}, { 70, 106, 112, 38}, {40,48, 74,48}, { 76, 74, 86, 50},
+      { 4, 2, 0, 5, 4, 2, 3,  1 }, 0, 4, 54, 80, 114, 48, 70, 14 },
 
-    /* 9: CANYON HYMN — lonely clay flute + muted funeral brass over desolate canyon rumble */
+    /* 9: CANYON HYMN — lonely clay flute + muted distant brass over mountain breeze */
     { "CANYON HYMN", "ECHO OF AN EMPTY ROAD ", 306788u, 5,  2, 48, THEME_BLOODMOON,
-      {5,1,1,2}, { 74, 108, 112, 60}, {42,50, 76,48}, { 76, 74, 78, 70},
-      { 4, 3, 2, 1, 0, 2, 1,  0 }, 2, 5, 48, 66, 118, 52, 74, 18 },
+      {5,1,1,2}, { 72, 108, 112, 44}, {44,54, 76,52}, { 76, 74, 78, 56},
+      { 4, 3, 2, 1, 0, 2, 1,  0 }, 2, 5, 48, 66, 114, 52, 70, 14 },
 
-    /* 10: MOSS CRADLE — hopeful Lydian tin harp + airy flute-pad in rainy moss ruins (darkens by Day 3!) */
+    /* 10: MOSS CRADLE — hopeful Lydian bowed glass + airy flute-pad in morning moss */
     { "MOSS CRADLE", "REST IN ANCIENT ROOTS ", 452910u, 2,  5, 44, THEME_MOSSRUIN,
-      {2,5,3,1}, { 68, 108, 110, 54}, {40,48, 76,44}, { 70, 76, 80, 68},
-      { 4, 6, 4, 2, 3, 2, 1,  0 }, 1, 2, 48, 74, 120, 56, 72, 14 },
+      {2,5,3,1}, { 66, 108, 110, 40}, {42,52, 76,48}, { 70, 76, 80, 54},
+      { 4, 6, 4, 2, 3, 2, 1,  0 }, 1, 2, 48, 74, 116, 56, 68, 12 },
 
-    /* 11: PALE DAWN — bronze toll bell + bowed grief strings in ancient Phrygian farewell */
+    /* 11: PALE DAWN — cathedral toll + bowed grief strings in ancient Phrygian farewell */
     { "PALE DAWN  ", "BEFORE THE FINAL BELL ", 994021u, 8,  2, 38, THEME_BLOODMOON,
-      {4,1,4,0}, { 76, 110, 110, 54}, {36,42, 68,42}, { 80, 78, 72, 66},
-      { 4, 3, 1, 0, 2, 1, 0, -1 }, 2, 5, 42, 84, 124, 54, 78, 16 },
+      {4,1,4,0}, { 72, 110, 110, 40}, {38,46, 70,48}, { 80, 78, 72, 52},
+      { 4, 3, 1, 0, 2, 1, 0, -1 }, 2, 5, 42, 84, 120, 54, 74, 14 },
 };
 
 /* ---- Generative Engine State ---- */
@@ -273,11 +273,11 @@ static uint8_t gen_midi_to_degree(uint8_t scale, uint8_t root, uint8_t midi)
 static uint8_t gen_apply_melancholy_semitone(uint8_t scale, uint8_t root, uint8_t midi, uint8_t phase)
 {
     const ambient_scale_t *sc = &AMBIENT_SCALES[scale % SCALE_COUNT];
-    if (!sc->bright_family || phase < 4u) return midi;
+    if (!sc->bright_family || phase < 6u) return midi;
     uint32_t pc = ((uint32_t)midi + 12u - (uint32_t)(root % 12u)) % 12u;
-    /* Phase 4 (Dawn 3): lower major 6th & 7th for nostalgic modal ache;
-     * Phase 5-6 (Dusk 3 & Final Hour): also lower major 3rd -> minor 3rd (grieving minor close!) */
-    if (phase >= 5u && pc == 4u && midi > 24u) return (uint8_t)(midi - 1u);
+    /* Phase 6-7 (Dawn 3 / Day 3): lower major 6th & 7th for nostalgic modal ache;
+     * Phase 8-9 (Dusk 3 & Final Hour): also lower major 3rd -> minor 3rd (grieving minor close!) */
+    if (phase >= 8u && pc == 4u && midi > 24u) return (uint8_t)(midi - 1u);
     if ((pc == 9u || pc == 11u) && midi > 24u) return (uint8_t)(midi - 1u);
     return midi;
 }
@@ -386,10 +386,10 @@ static int32_t gen_harmonize_lead_deg(uint8_t scale, int32_t chord_deg, int32_t 
 
 static void gen_update_tempo(gen_engine_t *g)
 {
-    /* 7-Phase emotional tempo arc:
-     * Dawn 1 (108%) -> Dusk 1 (100%) -> Dawn 2 (94%) -> Dusk 2 (86%) -> Dawn 3 (78%) ->
-     * Dusk 3 (70%, collapsed exhaustion) -> Final Hour (82%, steady solemn countdown pendulum!) */
-    static const uint8_t PHASE_BPM_PCT[CYCLE_PHASE_COUNT] = { 108, 100, 94, 86, 78, 70, 82 };
+    /* 10-Phase emotional tempo arc:
+     * Dawn1(106) -> Day1(108, traveling) -> Dusk1(100) -> Dawn2(96) -> Day2(94) ->
+     * Dusk2(88) -> Dawn3(82) -> Day3(78) -> Dusk3(72, graveyard prayer) -> Final Hour(82, solemn pendulum) */
+    static const uint8_t PHASE_BPM_PCT[CYCLE_PHASE_COUNT] = { 106, 108, 100, 96, 94, 88, 82, 78, 72, 82 };
     int32_t seeded_bpm = (int32_t)g->bpm + (int32_t)g->seed_bpm_off;
     if (seeded_bpm < 32) seeded_bpm = 32;
     if (seeded_bpm > 84) seeded_bpm = 84;
@@ -861,42 +861,44 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
     }
 
     /* =========================================================================
-     * 7-CHAPTER DRAMATIC EVOLUTION + 4-ACT LIVING ARRANGEMENT ENGINE
-     * Every phase transforms harmony, arrangement balance, timbre, grief sag,
-     * spatial echo, AND weather/ambience intensity — while a 4-Act Director
-     * continuously breathes layers & modulates to a B-section bridge every ~16 ticks!
+     * 10-CHAPTER JOURNEY EVOLUTION + 4-ACT LIVING ARRANGEMENT ENGINE
+     * Open, sunlit wistful Daytimes (Fields -> Swamp -> Volcano -> Graveyard),
+     * warm twilight Campfire Dusks, and poignant non-oppressive Day 3 & Final Hour!
      * ========================================================================= */
     uint8_t ph = g->cycle_phase % CYCLE_PHASE_COUNT;
-    static const int8_t  PHASE_DARK[CYCLE_PHASE_COUNT]      = {  10,  -2, -10, -18, -28, -36, -30 };
-    static const int8_t  PHASE_SPACE[CYCLE_PHASE_COUNT]     = {  -2,   6,  12,  20,  28,  38,  42 };
-    static const int8_t  PHASE_DLYFB[CYCLE_PHASE_COUNT]     = {  -8,   0,   6,  12,  18,  24,  20 };
-    static const uint8_t PHASE_WOW[CYCLE_PHASE_COUNT]       = {   6,  12,  18,  24,  32,  40,  44 };
-    static const uint8_t PHASE_GRIEF[CYCLE_PHASE_COUNT]     = {   8,  24,  44,  66,  86, 110, 124 };
-    static const uint8_t PHASE_ATMOS_INT[CYCLE_PHASE_COUNT] = {  22,  46,  64,  84, 100, 114, 122 };
+    static const int8_t  PHASE_DARK[CYCLE_PHASE_COUNT]      = {  14,  18,   4,   2,   8,  -6, -10,  -6, -18, -14 };
+    static const int8_t  PHASE_SPACE[CYCLE_PHASE_COUNT]     = {  -4,  -6,   4,   6,   2,  12,  16,  14,  24,  28 };
+    static const int8_t  PHASE_DLYFB[CYCLE_PHASE_COUNT]     = {  -8, -10,   0,   2,  -2,   6,  10,   8,  14,  14 };
+    static const uint8_t PHASE_WOW[CYCLE_PHASE_COUNT]       = {   4,   4,  10,  14,  14,  20,  24,  28,  34,  38 };
+    static const uint8_t PHASE_GRIEF[CYCLE_PHASE_COUNT]     = {   6,   8,  18,  24,  28,  42,  54,  62,  78,  88 };
+    static const uint8_t PHASE_ATMOS_INT[CYCLE_PHASE_COUNT] = {  14,  12,  26,  28,  22,  38,  48,  52,  64,  68 };
 
     /* Distinct per-phase 4-layer mix balance (DRON, SHAD, BELL, ATMO; 100 = unity) */
     static const uint8_t PHASE_GAIN[CYCLE_PHASE_COUNT][LAY_COUNT] = {
-        {  68,  84, 118,  72 }, /* 0 Dawn 1: fragile bright lullaby bells in quiet morning mist */
-        {  92, 108, 100,  94 }, /* 1 Dusk 1: warm evening shadows & strings swell in */
-        {  86, 102, 108,  98 }, /* 2 Dawn 2: cracked nostalgic dawn, wind & rain gather */
-        { 110, 116,  92, 110 }, /* 3 Dusk 2: heavy twilight, weeping strings & bass loom */
-        { 116, 112,  86, 116 }, /* 4 Dawn 3: bleak bruised dawn, rising storm & low grief */
-        { 122, 104,  76, 122 }, /* 5 Dusk 3: all hope lost, deep droning abyss & sparse tears */
-        { 118, 112, 114, 118 }, /* 6 Final Hour: Countdown Elegy — bass pendulum + high lament! */
+        {  64,  86, 118,  52 }, /* 0 Dawn 1 (Fields campfire): fragile bright morning warmth */
+        {  62,  92, 120,  48 }, /* 1 Day 1  (Fields travel): open sunlit wistful wandering */
+        {  82, 102, 108,  66 }, /* 2 Dusk 1 (Swamp campfire): warm twilight shadows & fireflies */
+        {  80,  98, 108,  68 }, /* 3 Dawn 2 (Swamp campfire): pale misty swamp morning */
+        {  84, 104, 110,  62 }, /* 4 Day 2  (Swamp -> Volcano): wistful overcast march */
+        {  96, 108, 100,  76 }, /* 5 Dusk 2 (Volcano campfire): ember dusk & weary strings */
+        { 102, 108,  96,  84 }, /* 6 Dawn 3 (Volcano blood rain): bruised dawn & first tears */
+        { 104, 106,  98,  86 }, /* 7 Day 3  (Volcano -> Graveyard): weary trudge in blood rain */
+        { 108, 104,  88,  92 }, /* 8 Dusk 3 (Graveyard prayer): kneeling elegy in blood rain */
+        { 108, 110, 116,  90 }, /* 9 Final Hour (Graveyard): soaring Countdown Elegy */
     };
 
     /* 4-Act living arrangement spotlight (cycles every 16 ticks = ~16-24 s) */
     uint8_t section_act = (uint8_t)((g->tick_count >> 4) & 3u);
     uint8_t phrase_bar  = (uint8_t)((g->tick_count >> 2) & 3u);
     static const uint8_t ACT_GAIN[4][LAY_COUNT] = {
-        {  72,  76, 120, 112 }, /* Act 0: Fragile Lead & Living Mist (bass/pads breathe back) */
-        { 104, 118, 102,  92 }, /* Act 1: Blooming Swell (warm harmony embraces lullaby) */
-        { 118, 120, 112, 116 }, /* Act 2: Emotional Peak / B-Section Bridge (full swell!) */
-        {  88,  80,  72, 124 }, /* Act 3: Hollow Receding (music pulls back, ambience blooms!) */
+        {  72,  78, 120,  92 }, /* Act 0: Fragile Lead & Soft Air */
+        { 100, 116, 104,  84 }, /* Act 1: Blooming Swell (warm harmony embraces lullaby) */
+        { 112, 118, 112,  98 }, /* Act 2: Emotional Peak / B-Section Bridge */
+        {  84,  82,  76, 104 }, /* Act 3: Gentle Receding (music breathes open) */
     };
-    static const int8_t ACT_DARK[4]  = {  6,  2, -6, -12 };
-    static const int8_t ACT_SPACE[4] = { -4,  4, 10,  16 };
-    static const int8_t ACT_DLY[4]   = { -4,  4, 16,  12 };
+    static const int8_t ACT_DARK[4]  = {  6,  2, -4,  -8 };
+    static const int8_t ACT_SPACE[4] = { -4,  4,  8,  12 };
+    static const int8_t ACT_DLY[4]   = { -4,  4, 12,  10 };
 
     int32_t ev_dark  = PHASE_DARK[ph];
     int32_t ev_spc   = PHASE_SPACE[ph];
@@ -909,11 +911,11 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
         /* Smooth multi-bar breathing wave + 4-Act arrangement contrast */
         uint32_t arc_ph = g->tick_count * 0x09800000u; /* ~45-tick sweeping wave */
         int32_t sw = dsp_sin(arc_ph); /* -32767..32767 */
-        ev_dark  += ((mul_q15(sw,  ev * 88)) >> 8) + ((ACT_DARK[section_act] * ev) / 100);
-        ev_spc   += ((mul_q15(-sw, ev * 64)) >> 8) + ((ACT_SPACE[section_act] * ev) / 100);
+        ev_dark  += ((mul_q15(sw,  ev * 72)) >> 8) + ((ACT_DARK[section_act] * ev) / 100);
+        ev_spc   += ((mul_q15(-sw, ev * 56)) >> 8) + ((ACT_SPACE[section_act] * ev) / 100);
         ev_dly   += ((ACT_DLY[section_act] * ev) / 100);
-        ev_grief += ((mul_q15(-sw, ev * 40)) >> 8);
-        ev_atmo  += ((mul_q15(-sw, ev * 72)) >> 8) + ((section_act == 3u) ? 18 : ((section_act == 0u) ? -10 : 6));
+        ev_grief += ((mul_q15(-sw, ev * 32)) >> 8);
+        ev_atmo  += ((mul_q15(-sw, ev * 56)) >> 8) + ((section_act == 3u) ? 12 : ((section_act == 0u) ? -8 : 4));
     }
 
     /* Blend per-phase & 4-act arrangement gains into synth_t smoothly */
@@ -921,30 +923,29 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
     for (li = 0; li < LAY_COUNT; li++) {
         int32_t pg = (int32_t)PHASE_GAIN[ph][li];
         int32_t ag = (int32_t)ACT_GAIN[section_act][li];
-        /* At evolve=80, ~50% phase balance + ~50% living act swell so layers genuinely breathe! */
         int32_t blend_w = (ev * 64) / 100; /* 0..64 out of 128 */
         int32_t g_out = ((pg * (128 - blend_w)) + (ag * blend_w)) >> 7;
         s->evolve_gain[li] = (uint8_t)clamp_i32(g_out, 45, 127);
     }
 
-    /* Final Moment Culmination Crescendo: opens eclipse darkness into golden shimmer before Dawn 1! */
-    int32_t culm = (ph == 6u) ? (int32_t)g->culmination : 0;
+    /* Final Moment Culmination Crescendo: opens darkness into golden shimmer before Dawn 1! */
+    int32_t culm = (ph == (CYCLE_PHASE_COUNT - 1u)) ? (int32_t)g->culmination : 0;
     if (culm > 0) {
-        ev_dark  += (culm * 52) >> 7;
-        ev_spc   += (culm * 16) >> 7;
-        ev_grief -= (culm * 96) >> 7;
-        ev_atmo  -= (culm * 80) >> 7; /* storm clears into breathless golden hush at climax! */
+        ev_dark  += (culm * 48) >> 7;
+        ev_spc   += (culm * 14) >> 7;
+        ev_grief -= (culm * 72) >> 7;
+        ev_atmo  -= (culm * 60) >> 7;
         s->evolve_gain[LAY_SHADE] = (uint8_t)clamp_i32((int32_t)s->evolve_gain[LAY_SHADE] + (culm >> 3), 60, 127);
         s->evolve_gain[LAY_BELLS] = (uint8_t)clamp_i32((int32_t)s->evolve_gain[LAY_BELLS] + (culm >> 3), 60, 127);
     }
-    s->evolve_dark         = (int8_t)clamp_i32(ev_dark, -46, 22);
-    s->evolve_space        = (int8_t)clamp_i32(ev_spc,  -16, 48);
-    s->evolve_dly_fb       = (int8_t)clamp_i32(ev_dly,  -18, 28);
-    s->grief_level         = (uint8_t)clamp_i32(ev_grief, 6, 127);
-    s->atmos_intensity     = (uint8_t)clamp_i32(ev_atmo, 14, 127);
-    s->moon_wow            = (uint8_t)clamp_i32((int32_t)PHASE_WOW[ph] - ((culm * 32) >> 7), 4, 44);
+    s->evolve_dark         = (int8_t)clamp_i32(ev_dark, -28, 24);
+    s->evolve_space        = (int8_t)clamp_i32(ev_spc,  -14, 36);
+    s->evolve_dly_fb       = (int8_t)clamp_i32(ev_dly,  -16, 22);
+    s->grief_level         = (uint8_t)clamp_i32(ev_grief, 4, 108);
+    s->atmos_intensity     = (uint8_t)clamp_i32(ev_atmo, 10, 104);
+    s->moon_wow            = (uint8_t)clamp_i32((int32_t)PHASE_WOW[ph] - ((culm * 28) >> 7), 4, 38);
     s->culmination_shimmer = (uint8_t)culm;
-    g->director_phase      = (uint8_t)(ph < 2u ? 0u : (ph < 4u ? 1u : (ph < 6u ? 2u : 3u)));
+    g->director_phase      = (uint8_t)(ph < 3u ? 0u : (ph < 6u ? 1u : (ph < 9u ? 2u : 3u)));
 
     /* During peak culmination (culm > 72), hold pure radiant tonic serenity instead of busy notes */
     if (culm > 72) {
@@ -962,12 +963,11 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
     }
 
     /* =========================================================================
-     * PHASE 6: THE FINAL HOUR — 16-STEP ORIGINAL COUNTDOWN ELEGY MODE
+     * PHASE 9: THE FINAL HOUR — 16-STEP ORIGINAL COUNTDOWN ELEGY MODE
      * Verse A (steps 0..7): Inevitable lament descent (i -> bVII -> bVI -> V)
      * Verse B (steps 8..15): Heartbreaking reach for hope & collapse (iv -> bVI -> bII -> V)
-     * Paired with relentless bass pendulum, soaring octave-6 weeping bells & clockwork pulse!
      * ========================================================================= */
-    if (ph == 6u) {
+    if (ph == (CYCLE_PHASE_COUNT - 1u)) {
         uint8_t ost = g->final_ost_step & 15u;
         g->final_ost_step = (uint8_t)((g->final_ost_step + 1u) & 15u);
 
@@ -1103,9 +1103,9 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
 
     uint8_t sc_cnt = AMBIENT_SCALES[g->scale % SCALE_COUNT].count;
     uint8_t pidx   = g->seed_prog_idx % 6u;
-    const int8_t *prog = (ph == 0u) ? PROGS_DAWN1[pidx] :
-                         (ph == 1u) ? PROGS_DUSK1[pidx] :
-                         (ph < 4u)  ? PROGS_DAY2[pidx]  : PROGS_DAY3[pidx];
+    const int8_t *prog = (ph <= 1u) ? PROGS_DAWN1[pidx] :
+                         (ph == 2u) ? PROGS_DUSK1[pidx] :
+                         (ph < 6u)  ? PROGS_DAY2[pidx]  : PROGS_DAY3[pidx];
     /* Act 2 modulates to a real B-section bridge (+3 subdominant or +5 submediant) when evolve >= 35! */
     int32_t bridge_off = (section_act == 2u && g->evolve >= 35u) ? ((ph & 1u) ? 5 : 3) : 0;
 
@@ -1137,13 +1137,13 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                 dnote = gen_apply_melancholy_semitone(g->scale, g->root, dnote, ph);
                 if (dnote > 54u) dnote -= 12u;
                 g->cur_chord_root = dnote;
-                synth_note_on_ex(s, LAY_DRONE, dnote, (ph >= 4u) ? 94u : 90u, VOICE_OWNER_GEN);
+                synth_note_on_ex(s, LAY_DRONE, dnote, (ph >= 6u) ? 94u : 88u, VOICE_OWNER_GEN);
             } else if (!is_bar_start && (g->rng % 100u) < (uint32_t)df) {
                 uint8_t dnote = gen_degree_to_midi(g->scale, g->root, 4u, (int32_t)g->cur_chord_deg);
                 dnote = gen_apply_melancholy_semitone(g->scale, g->root, dnote, ph);
                 if (dnote > 54u) dnote -= 12u;
                 g->cur_chord_root = dnote;
-                synth_note_on_ex(s, LAY_DRONE, dnote, 86u, VOICE_OWNER_GEN);
+                synth_note_on_ex(s, LAY_DRONE, dnote, 84u, VOICE_OWNER_GEN);
             }
         }
     }
@@ -1162,11 +1162,11 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                 uint8_t base = gen_degree_to_midi(g->scale, g->root, 4u, (int32_t)g->cur_chord_deg);
                 if (base > 57u) base -= 12u;
                 /* Voicing morphs organically across acts & days (open -> close weeping -> inverted -> cathedral) */
-                uint8_t vstyle = (uint8_t)((g->seed_voicing + section_act + (ph >> 1)) & 3u);
+                uint8_t vstyle = (uint8_t)((g->seed_voicing + section_act + (ph / 3u)) & 3u);
                 uint8_t tri[3];
                 gen_build_dark_voicing_ex(g->scale, g->root, base, vstyle, tri);
                 uint32_t c;
-                uint8_t vel_base = (ph >= 4u) ? 78u : 84u;
+                uint8_t vel_base = (ph >= 6u) ? 78u : 84u;
                 for (c = 0; c < 3u; c++) {
                     if (g->gen_prev_shade[c])
                         synth_note_off_ex(s, LAY_SHADE, g->gen_prev_shade[c], VOICE_OWNER_GEN);
@@ -1191,7 +1191,7 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
             /* Bar 3 (Hollow Sigh) & Act 3 (Receding) naturally open breathing silence! */
             int32_t bar_mod = (phrase_bar == 3u) ? -14 : ((phrase_bar == 1u) ? 8 : 0);
             int32_t act_mod = (section_act == 3u) ? -16 : ((section_act == 0u) ? 10 : 0);
-            int32_t base_p = (int32_t)g->density + 24 - (int32_t)ph * 5 + bar_mod + act_mod;
+            int32_t base_p = (int32_t)g->density + 24 - (int32_t)ph * 3 + bar_mod + act_mod;
             if (base_p < 18) base_p = 18;
             if (base_p > 88) base_p = 88;
             uint32_t bell_prob = ((uint32_t)base_p * (uint32_t)bf) / 100u;
@@ -1200,7 +1200,7 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                 /* Mutate shift-register gently unless Motif Lock (LFO) or Deja Vu 100% holds it */
                 if (!g->motif_lock && (g->rng % 100u) >= g->deja_vu) {
                     uint32_t hr = gen_hash(g->rng, st + 91u);
-                    int32_t move = (ph >= 3u) ? ((int32_t)(hr % 4u) - 2) : ((int32_t)(hr % 5u) - 2);
+                    int32_t move = (ph >= 5u) ? ((int32_t)(hr % 4u) - 2) : ((int32_t)(hr % 5u) - 2);
                     int32_t nd = ((int32_t)g->turing_deg[st] + move) % (int32_t)sc_cnt;
                     if (nd < 0) nd += (int32_t)sc_cnt;
                     g->turing_deg[st] = (uint8_t)nd;
@@ -1214,8 +1214,8 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                 int32_t poct = 5 + g->turing_oct[st];
                 if (phrase_bar == 1u) {
                     /* Bar 1 (Hopeful Answer): lifts +2 degrees into brighter hopeful reach */
-                    pdeg += (ph < 4u) ? 2 : 1;
-                    if (ph == 0u && is_bar_start) poct++;
+                    pdeg += (ph < 6u) ? 2 : 1;
+                    if (ph <= 1u && is_bar_start) poct++;
                 } else if (phrase_bar == 2u) {
                     /* Bar 2 (Weeping Inversion): mirrors motif downward in poignant reflection */
                     pdeg = (int32_t)sc_cnt + 4 - pdeg;
@@ -1229,7 +1229,7 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                 pdeg = gen_harmonize_lead_deg(g->scale, (int32_t)g->cur_chord_deg, pdeg, is_strong);
 
                 /* Day 3 sinks into lonely weeping lower register */
-                if (ph >= 4u && poct > 4 && ((st & 1u) == 1u || ph == 5u)) poct--;
+                if (ph >= 6u && poct > 4 && ((st & 1u) == 1u || ph == 8u)) poct--;
                 if (poct < 4) poct = 4;
                 if (poct > 6) poct = 6;
 
@@ -1237,9 +1237,9 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                 bnote = gen_apply_melancholy_semitone(g->scale, g->root, bnote, ph);
                 if (g->gen_prev_bell) synth_note_off_ex(s, LAY_BELLS, g->gen_prev_bell, VOICE_OWNER_GEN);
                 g->gen_prev_bell = bnote;
-                g->gen_bell_gate = (ph >= 4u) ? 4u : 3u;
-                g->bell_cooldown = (ph >= 4u || phrase_bar == 3u) ? 2u : 1u;
-                uint8_t bvel = (ph >= 4u) ? (uint8_t)(72u + (g->rng & 15u)) : (uint8_t)(82u + (g->rng & 19u));
+                g->gen_bell_gate = (ph >= 6u) ? 4u : 3u;
+                g->bell_cooldown = (ph >= 6u || phrase_bar == 3u) ? 2u : 1u;
+                uint8_t bvel = (ph >= 6u) ? (uint8_t)(72u + (g->rng & 15u)) : (uint8_t)(82u + (g->rng & 19u));
                 synth_note_on_ex(s, LAY_BELLS, bnote, bvel, VOICE_OWNER_GEN);
             }
         }

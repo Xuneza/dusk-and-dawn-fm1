@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.5.0 — 4-Layer Bittersweet Elegy & Cathedral Shimmer DSP Engine
+ * Dusk & Dawn v0.6.0 — 4-Layer Bittersweet Elegy & Cathedral Shimmer DSP Engine
  *
  * 100% procedural real-time fixed-point DSP @ 44,117.647 Hz (zero samples, zero float):
  *   Layer 0 (DRONE): 6 mourning bass/organ/bowed/choir/pedal/brass engines w/ pitch sigh & glide
@@ -448,49 +448,49 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     int32_t weather_wave = clamp_i32((int32_t)s->atmos_intensity + (w1 >> 10) + (w2 >> 11), 8, 127);
     int32_t a_act  = (int32_t)(s->atmos_activity > 100u ? 100u : s->atmos_activity);
     int32_t a_eg   = (int32_t)(s->evolve_gain[LAY_ATMOS] ? s->evolve_gain[LAY_ATMOS] : 100u);
-    /* Ambience breathes organically from ~55% hush in calm valleys up to ~145% surging storm squall! */
-    int32_t a_swell = 55 + ((weather_wave * 90) >> 7);
+    /* Ambience breathes softly from ~44% airy whisper in calm daylight up to ~120% rain/wind swell! */
+    int32_t a_swell = 44 + ((weather_wave * 76) >> 7);
     int32_t a_lvl   = 0;
     if (!pa->mute && a_act > 0) {
-        int32_t base_a = ((int32_t)pa->level * 195 * a_act) / 100;
+        int32_t base_a = ((int32_t)pa->level * 150 * a_act) / 100;
         int32_t mod_a  = (a_swell * a_eg) / 100;
         a_lvl = (base_a * mod_a) / 100;
-        if (a_lvl > 30000) a_lvl = 30000;
+        if (a_lvl > 24000) a_lvl = 24000;
     }
-    int32_t a_snd  = clamp_i32((int32_t)pa->fx_send * 230 + (weather_wave * 40), 0, 32000);
-    /* Wide sweeping stereo filter motion across the horizon (wind gusts travel L <-> R!) */
+    int32_t a_snd  = clamp_i32((int32_t)pa->fx_send * 200 + (weather_wave * 32), 0, 29000);
+    /* Wide sweeping stereo filter motion across the horizon (gentle breeze travels L <-> R) */
     int32_t a_sweep = (w2 >> 10) + (lfo_val[LAY_ATMOS] >> 11); /* -48..+48 stereo push */
-    int32_t a_base_c = (int32_t)pa->cutoff + ((weather_wave - 56) >> 2) + ((int32_t)s->evolve_dark >> 2);
-    int32_t a_cut_l = clamp_i32(a_base_c + (a_sweep >> 1), 10, 114);
-    int32_t a_cut_r = clamp_i32(a_base_c - (a_sweep >> 1) + 5, 10, 118);
+    int32_t a_base_c = (int32_t)pa->cutoff + ((weather_wave - 50) >> 2) + ((int32_t)s->evolve_dark >> 3);
+    int32_t a_cut_l = clamp_i32(a_base_c + (a_sweep >> 1), 16, 114);
+    int32_t a_cut_r = clamp_i32(a_base_c - (a_sweep >> 1) + 5, 16, 118);
     int32_t a_f_l  = DSP_SVF_F[a_cut_l];
     int32_t a_f_r  = DSP_SVF_F[a_cut_r];
-    /* Resonance tightens during storm gusts & late phases so wind audibly whistles & howls! */
-    int32_t a_qd   = clamp_i32(24800 - (int32_t)pa->timbre * 95 - weather_wave * 68, 6200, 27500);
+    /* Soft airy wind resonance (never harsh or oppressive!) */
+    int32_t a_qd   = clamp_i32(25800 - (int32_t)pa->timbre * 75 - weather_wave * 44, 11500, 28000);
     uint32_t sonar_inc = dsp_midi_inc(48 + (int32_t)(s->atmos_root % 12u)) >> 1;
 
-    /* Precompute Delay & 4-Line Cathedral Shimmer Reverb constants (clarity-guarded so tails never turn muddy!) */
-    int32_t eff_wow = clamp_i32((int32_t)s->fx.tape_wow + (int32_t)s->moon_wow, 0, 110);
-    s->wow_ph += (12000u + (uint32_t)eff_wow * 240u) * frames;
-    /* Q4 fractional sample wow offset (+/- 0..82 samples smoothly interpolated in Stage 1) */
-    int32_t wow_off = mul_q15(dsp_sin(s->wow_ph), eff_wow * 10);
+    /* Precompute Delay & 4-Line Cathedral Shimmer Reverb constants (luminous & breathable!) */
+    int32_t eff_wow = clamp_i32((int32_t)s->fx.tape_wow + (int32_t)s->moon_wow, 0, 96);
+    s->wow_ph += (12000u + (uint32_t)eff_wow * 220u) * frames;
+    /* Q4 fractional sample wow offset (+/- 0..76 samples smoothly interpolated in Stage 1) */
+    int32_t wow_off = mul_q15(dsp_sin(s->wow_ph), eff_wow * 9);
     uint32_t dly_len_l = 4200u + (uint32_t)s->fx.dly_time * 92u;
     if (dly_len_l > DLY_BUF_LEN - 256u) dly_len_l = DLY_BUF_LEN - 256u;
-    int32_t  eff_dly_fb = clamp_i32((int32_t)s->fx.dly_fb + (int32_t)s->evolve_dly_fb, 12, 108);
-    int32_t  dly_fb_q15 = freeze_on ? 31900 : (eff_dly_fb * 225);
+    int32_t  eff_dly_fb = clamp_i32((int32_t)s->fx.dly_fb + (int32_t)s->evolve_dly_fb, 12, 102);
+    int32_t  dly_fb_q15 = freeze_on ? 31900 : (eff_dly_fb * 218);
 
     int32_t verb_fb_q15;
     if (freeze_on) {
         verb_fb_q15 = 32480; /* lush infinite cathedral hold */
     } else {
-        int32_t vsz = clamp_i32((int32_t)s->fx.verb_size + (int32_t)s->evolve_space, 12, 122);
-        verb_fb_q15 = 16500 + vsz * 116; /* lush ethereal tail capped at ~30650 -> zero harmonic mud! */
+        int32_t vsz = clamp_i32((int32_t)s->fx.verb_size + (int32_t)s->evolve_space, 12, 118);
+        verb_fb_q15 = 16000 + vsz * 116; /* silky ethereal tail capped at ~29700 -> zero mud! */
     }
-    int32_t eff_vdamp = clamp_i32((int32_t)s->fx.verb_damp - ((int32_t)s->evolve_dark >> 1), 36, 116);
-    int32_t verb_damp_q15 = 10000 + eff_vdamp * 165; /* LP feedback darkening breathes with phase! */
+    int32_t eff_vdamp = clamp_i32((int32_t)s->fx.verb_damp - ((int32_t)s->evolve_dark >> 1), 48, 116);
+    int32_t verb_damp_q15 = 11500 + eff_vdamp * 155; /* open wistful shimmer damping */
     int32_t shim_amt_q15  = (pfx & PFX_SHIMMER) ? 12500 :
-                            clamp_i32((int32_t)s->fx.verb_shimmer * 90 + (int32_t)s->culmination_shimmer * 56, 0, 14000);
-    int32_t verb_mix_q15  = clamp_i32(((int32_t)s->fx.verb_mix + (int32_t)s->evolve_space) * 232, 0, 30500);
+                            clamp_i32((int32_t)s->fx.verb_shimmer * 92 + (int32_t)s->culmination_shimmer * 56, 0, 14000);
+    int32_t verb_mix_q15  = clamp_i32(((int32_t)s->fx.verb_mix + (int32_t)s->evolve_space) * 224, 0, 29500);
 
     /* Master tilt filter & gentle warm tape glue (never crushes pads/bells under bass!) */
     uint8_t mf = (pfx & PFX_DEEPLP) ? 20u : s->fx.master_filt;

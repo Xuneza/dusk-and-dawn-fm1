@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: MPL-2.0
-     Dusk & Dawn v0.5.0 — M-VAVE FM-1 Web-MIDI Installer (by Xuneza) -->
+     Dusk & Dawn v0.6.0 — M-VAVE FM-1 Web-MIDI Installer (by Xuneza) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -166,9 +166,9 @@
     <img src="card.png" alt="Dusk &amp; Dawn 240x240 screen" onerror="this.style.display='none'">
     <div>
       <h1>Dusk &amp; Dawn Flasher</h1>
-      <p class="sub">Purely generative melancholic lullaby instrument — 12 bittersweet worlds, 24 original voices crafted from scratch by <strong>Xuneza</strong>, key-seeded shaping, global instrument frequency knobs &amp; a 7-phase weeping moon, clock tower &amp; knight cycle for the M-VAVE FM-1. <a href="./" style="color:var(--cyan);font-weight:700">▶ Play in Browser</a> · <a href="cheatsheet.html" style="color:var(--amber);font-weight:700">Cheat Sheet</a></p>
+      <p class="sub">Purely generative melancholic lullaby instrument — 12 bittersweet worlds, 24 original voices crafted from scratch by <strong>Xuneza</strong>, key-seeded shaping, global instrument frequency knobs &amp; a 10-phase Dawn/Day/Dusk journey across 4 biomes beneath a weeping moon and clock tower for the M-VAVE FM-1. <a href="./" style="color:var(--cyan);font-weight:700">▶ Play in Browser</a> · <a href="cheatsheet.html" style="color:var(--amber);font-weight:700">Cheat Sheet</a></p>
       <div class="badges">
-        <span class="badge">v0.5.0 · ID: FM-1_7390050</span>
+        <span class="badge">v0.6.0 · ID: FM-1_7390060</span>
         <span class="badge">Puya P25Q80 (0x856014)</span>
         <span class="badge">UC25HQ80 (0xB36014)</span>
         <span class="badge">Web-MIDI Installer</span>
@@ -197,7 +197,7 @@
   <div class="card">
     <h2>2. Select Package (.fwsc)</h2>
     <div class="row">
-      <button id="btnLoadDefault" class="btn-ghost">Use Bundled Dusk &amp; Dawn v0.5.0</button>
+      <button id="btnLoadDefault" class="btn-ghost">Use Bundled Dusk &amp; Dawn v0.6.0</button>
       <input id="fileInput" type="file" accept=".fwsc">
       <label class="chk"><input id="chkClassic" type="checkbox"> Force Classic 512 B Mode</label>
     </div>
@@ -679,13 +679,13 @@
 
   async function fetchBundledPackage() {
     try {
-      const res = await fetch("dusk-and-dawn-0.5.0.fwsc");
+      const res = await fetch("dusk-and-dawn-0.6.0.fwsc");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      loadPackageBytes("dusk-and-dawn-0.5.0.fwsc", await res.arrayBuffer());
+      loadPackageBytes("dusk-and-dawn-0.6.0.fwsc", await res.arrayBuffer());
     } catch (e) {
       $("pkgName").textContent = "Drop or choose .fwsc file";
-      $("pkgInfo").textContent = "Bundled file not served — pick dusk-and-dawn-0.5.0.fwsc";
-      log(`Note: bundled dusk-and-dawn-0.5.0.fwsc not auto-loaded (${e.message}). Choose the file manually.`);
+      $("pkgInfo").textContent = "Bundled file not served — pick dusk-and-dawn-0.6.0.fwsc";
+      log(`Note: bundled dusk-and-dawn-0.6.0.fwsc not auto-loaded (${e.message}). Choose the file manually.`);
     }
   }
 
