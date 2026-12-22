@@ -139,6 +139,7 @@ typedef struct {
     uint32_t       verb_wr;
     int32_t        verb_lp[4];
     dsp_svf_t      master_svf_l, master_svf_r;
+    int32_t        dc_l, dc_r;           /* gentle ~35 Hz sub-sonic blocker (protects tiny FM-1 speaker!) */
 
     /* Visual & Animation Telemetry (read by ui.h @ 30 FPS) */
     int16_t        scope[SCOPE_LEN];
@@ -171,27 +172,27 @@ static void synth_init(synth_t *s)
     s->master_vol    = 108;
     s->master_smooth = 27000;
 
-    /* Default haunting "Lost Path" layer defaults */
-    s->lay[LAY_DRONE] = (layer_params_t){ 0, 44, 52, 92, 112, 46, 58, 22, 74, 102, -1, 0 };
-    s->lay[LAY_SHADE] = (layer_params_t){ 0, 56, 62, 102, 114, 54, 48, 28, 106, 92,  0, 0 };
-    s->lay[LAY_BELLS] = (layer_params_t){ 0, 74, 58,  8,  98, 42, 32, 40, 116, 88,  0, 0 };
-    s->lay[LAY_ATMOS] = (layer_params_t){ 0, 48, 56, 60,  80, 44, 72, 18,  84, 58,  0, 0 };
+    /* Default haunting "Lost Path" layer defaults (silky sub + clear haunting pads & bells) */
+    s->lay[LAY_DRONE] = (layer_params_t){ 0, 44, 34, 96, 114, 38, 52, 20, 82,  76,  0, 0 };
+    s->lay[LAY_SHADE] = (layer_params_t){ 0, 58, 42, 98, 114, 48, 46, 26, 110, 108, 0, 0 };
+    s->lay[LAY_BELLS] = (layer_params_t){ 0, 76, 38,  8, 100, 36, 30, 38, 118, 112, 0, 0 };
+    s->lay[LAY_ATMOS] = (layer_params_t){ 0, 50, 38, 60,  80, 40, 66, 18,  86,  54, 0, 0 };
 
-    s->fx.verb_size    = 104;
-    s->fx.verb_shimmer = 42;
-    s->fx.verb_damp    = 78;
-    s->fx.verb_mix     = 88;
+    s->fx.verb_size    = 110;
+    s->fx.verb_shimmer = 48;
+    s->fx.verb_damp    = 74;
+    s->fx.verb_mix     = 92;
     s->fx.dly_time     = 84;
     s->fx.dly_fb       = 68;
-    s->fx.tape_wow     = 36;
-    s->fx.tape_drive   = 38;
-    s->fx.master_filt  = 60;
+    s->fx.tape_wow     = 32;
+    s->fx.tape_drive   = 20;
+    s->fx.master_filt  = 64;
     s->fx.freeze       = 0;
     s->fx.perf_flags   = 0;
 
-    s->drone.cur_inc   = dsp_midi_inc(38); /* D2 */
+    s->drone.cur_inc   = dsp_midi_inc(45); /* A2 warm foundation */
     s->drone.tgt_inc   = s->drone.cur_inc;
-    s->drone.note      = 38;
+    s->drone.note      = 45;
 }
 
 /* ---- Note Triggering & Ownership-Safe Releases ---- */
@@ -200,11 +201,14 @@ static void synth_note_on_ex(synth_t *s, uint8_t layer, uint8_t midi_note, uint8
 {
     if (layer >= LAY_COUNT) return;
     int32_t shifted = (int32_t)midi_note + (int32_t)s->lay[layer].octave * 12;
-    if (shifted < 21) shifted = 21;
+    if (shifted < 24) shifted = 24;
     if (shifted > 108) shifted = 108;
 
     if (layer == LAY_DRONE) {
-        if (shifted > 58) shifted -= 12; /* keep abyssal drone heavy and grounded */
+        /* Keep abyssal drone in clean musical bass register (MIDI 38..56 = D2..G#3, ~73..207 Hz)
+         * so its -1 oct sub stays rich & velvety (~36..103 Hz) without infrasonic speaker buzz! */
+        while (shifted < 38) shifted += 12;
+        while (shifted > 56) shifted -= 12;
         uint32_t inc = dsp_midi_inc(shifted);
         if (s->drone.cur_inc == 0u) s->drone.cur_inc = inc;
         s->drone.tgt_inc = inc;
@@ -354,44 +358,44 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     uint8_t freeze_on = (s->fx.freeze || (pfx & PFX_FREEZE)) ? 1u : 0u;
     int32_t pitch_drop_shift = (pfx & PFX_DROP) ? 1 : 0; /* tape half-speed sag! */
 
-    /* Precompute Drone block constants */
+    /* Precompute Drone block constants (silky resonance so low notes stay smooth on small speakers!) */
     int32_t d_cut_idx = clamp_i32((int32_t)pd->cutoff + (int32_t)s->evolve_dark +
-                                  mul_q15(lfo_val[LAY_DRONE], (int32_t)pd->lfo_depth * 64) / 256, 4, 118);
+                                  mul_q15(lfo_val[LAY_DRONE], (int32_t)pd->lfo_depth * 48) / 256, 8, 112);
     int32_t d_f    = DSP_SVF_F[d_cut_idx];
-    int32_t d_qd   = clamp_i32(28000 - (int32_t)pd->timbre * 120, 11000, 30000);
+    int32_t d_qd   = clamp_i32(30400 - (int32_t)pd->timbre * 72, 19800, 31000);
     int32_t d_atk  = synth_atk_step(pd->attack);
     int32_t d_rel  = synth_rel_mul(pd->decay);
-    int32_t d_det  = (int32_t)pd->detune * 96 + 120;
-    int32_t d_lvl  = pd->mute ? 0 : ((int32_t)pd->level * 240);
-    int32_t d_snd  = (int32_t)pd->fx_send * 256;
+    int32_t d_det  = (int32_t)pd->detune * 72 + 96;
+    int32_t d_lvl  = pd->mute ? 0 : ((int32_t)pd->level * 175);
+    int32_t d_snd  = (int32_t)pd->fx_send * 240;
 
-    /* Precompute Shade block constants */
+    /* Precompute Shade block constants (clear lush mid/high presence floating above drone!) */
     int32_t s_cut_idx = clamp_i32((int32_t)ps->cutoff + (int32_t)s->evolve_dark +
-                                  mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 64) / 256, 6, 120);
+                                  mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 56) / 256, 10, 120);
     int32_t s_f    = DSP_SVF_F[s_cut_idx];
-    int32_t s_qd   = clamp_i32(29000 - (int32_t)ps->timbre * 95, 13000, 31000);
+    int32_t s_qd   = clamp_i32(30000 - (int32_t)ps->timbre * 75, 18500, 31000);
     int32_t s_atk  = synth_atk_step(ps->attack);
     int32_t s_rel  = synth_rel_mul(ps->decay);
-    int32_t s_lvl  = ps->mute ? 0 : ((int32_t)ps->level * 220);
+    int32_t s_lvl  = ps->mute ? 0 : ((int32_t)ps->level * 265);
     int32_t s_snd  = (int32_t)ps->fx_send * 256;
-    int32_t s_vib  = mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 42);
+    int32_t s_vib  = mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 36);
 
-    /* Precompute Bells block constants */
-    int32_t b_cut_idx = clamp_i32((int32_t)pb->cutoff + (int32_t)(s->evolve_dark >> 1), 10, 124);
+    /* Precompute Bells block constants (crystalline chimes & relics cut cleanly through mist!) */
+    int32_t b_cut_idx = clamp_i32((int32_t)pb->cutoff + (int32_t)(s->evolve_dark >> 1), 16, 124);
     int32_t b_f    = DSP_SVF_F[b_cut_idx];
     int32_t b_atk  = synth_atk_step(pb->attack);
     int32_t b_rel  = synth_rel_mul(pb->decay);
-    int32_t b_lvl  = pb->mute ? 0 : ((int32_t)pb->level * 235);
+    int32_t b_lvl  = pb->mute ? 0 : ((int32_t)pb->level * 285);
     int32_t b_snd  = (int32_t)pb->fx_send * 256;
 
     /* Precompute Atmos block constants */
-    int32_t a_lvl  = pa->mute ? 0 : ((int32_t)pa->level * 220);
-    int32_t a_snd  = (int32_t)pa->fx_send * 256;
-    int32_t a_cut_l = clamp_i32((int32_t)pa->cutoff + (lfo_val[LAY_ATMOS] >> 10), 6, 112);
-    int32_t a_cut_r = clamp_i32((int32_t)pa->cutoff - (lfo_val[LAY_ATMOS] >> 10) + 6, 6, 115);
+    int32_t a_lvl  = pa->mute ? 0 : ((int32_t)pa->level * 200);
+    int32_t a_snd  = (int32_t)pa->fx_send * 240;
+    int32_t a_cut_l = clamp_i32((int32_t)pa->cutoff + (lfo_val[LAY_ATMOS] >> 10), 10, 112);
+    int32_t a_cut_r = clamp_i32((int32_t)pa->cutoff - (lfo_val[LAY_ATMOS] >> 10) + 6, 10, 115);
     int32_t a_f_l  = DSP_SVF_F[a_cut_l];
     int32_t a_f_r  = DSP_SVF_F[a_cut_r];
-    int32_t a_qd   = clamp_i32(22000 - (int32_t)pa->timbre * 125, 4800, 26000);
+    int32_t a_qd   = clamp_i32(24000 - (int32_t)pa->timbre * 105, 8500, 27000);
 
     /* Precompute Delay & 4-Line Cathedral Shimmer Reverb constants */
     s->wow_ph += (12000u + (uint32_t)s->fx.tape_wow * 260u) * frames;
@@ -409,15 +413,15 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
         verb_fb_q15 = 16500 + vsz * 120; /* up to ~31500 (~96% long cavern decay!) */
     }
     int32_t verb_damp_q15 = 10000 + (int32_t)s->fx.verb_damp * 165; /* LP feedback darkening */
-    int32_t shim_amt_q15  = (pfx & PFX_SHIMMER) ? 14000 : ((int32_t)s->fx.verb_shimmer * 96);
+    int32_t shim_amt_q15  = (pfx & PFX_SHIMMER) ? 13000 : ((int32_t)s->fx.verb_shimmer * 96);
     int32_t verb_mix_q15  = clamp_i32(((int32_t)s->fx.verb_mix + (int32_t)s->evolve_space) * 240, 0, 31000);
 
-    /* Master tilt filter & tape saturation */
+    /* Master tilt filter & gentle warm tape glue (never crushes pads/bells under bass!) */
     uint8_t mf = (pfx & PFX_DEEPLP) ? 20u : s->fx.master_filt;
     int32_t m_is_lp = (mf < 60u) ? 1 : 0;
     int32_t m_is_hp = (mf > 68u) ? 1 : 0;
     int32_t m_f = m_is_lp ? DSP_SVF_F[14u + mf * 2u] : (m_is_hp ? DSP_SVF_F[(mf - 68u) * 2u] : 28000);
-    int32_t drv_gain = 32767 + (int32_t)s->fx.tape_drive * 180;
+    int32_t drv_gain = 26500 + (int32_t)s->fx.tape_drive * 96;
     int32_t master_tgt = (int32_t)s->master_vol * 256;
 
     /* Mutually prime cathedral tank lengths (< VERB_LINE_LEN = 8192) */
@@ -455,39 +459,41 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                 int32_t raw = 0;
                 uint8_t eng = pd->engine % ENGINES_PER_LAYER;
                 if (eng == 0u) {
-                    /* ABYSS SUB: deep sub sine + fifth + warm fundamental */
-                    raw = (dsp_sin(dv->sub_ph) >> 1) + (dsp_sin(dv->ph1) >> 2) +
-                          mul_q15(dsp_sin(dv->mod_ph), (int32_t)pd->timbre * 128);
+                    /* ABYSS SUB: velvety smooth sine foundation + subtle fifth tension */
+                    raw = (dsp_sin(dv->ph1) >> 1) + (dsp_sin(dv->sub_ph) >> 2) +
+                          mul_q15(dsp_sin(dv->mod_ph), (int32_t)pd->timbre * 72);
                     raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
                 } else if (eng == 1u) {
-                    /* REESE FOG: thick beating dual saw + dark sub */
-                    raw = (dsp_saw(dv->ph1) >> 2) + (dsp_saw(dv->ph2) >> 2) + (dsp_sin(dv->sub_ph) >> 1);
+                    /* REESE FOG: warm blended triangle/saw dark fog (silky, zero harsh buzz) */
+                    int32_t d1 = (dsp_tri(dv->ph1) + (dsp_saw(dv->ph1) >> 1)) >> 2;
+                    int32_t d2 = (dsp_tri(dv->ph2) + (dsp_saw(dv->ph2) >> 1)) >> 2;
+                    raw = d1 + d2 + (dsp_sin(dv->sub_ph) >> 2);
                     raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
                 } else if (eng == 2u) {
                     /* CATHEDRAL: gothic pipe organ additive harmonics */
-                    raw = (dsp_sin(dv->sub_ph) >> 2) + (dsp_sin(dv->ph1) >> 2) +
+                    raw = (dsp_sin(dv->ph1) >> 2) + (dsp_sin(dv->sub_ph) >> 3) +
                           (dsp_sin(dv->mod_ph) >> 3) + (dsp_tri(dv->ph1 << 1) >> 3);
-                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, 24000);
+                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, 26500);
                 } else if (eng == 3u) {
-                    /* BOWED IRON: eerie 2-op metallic FM monolith */
-                    int32_t fm = mul_q15(dsp_sin(dv->mod_ph), (int32_t)pd->timbre * 220);
-                    raw = (dsp_sin(dv->ph1 + ((uint32_t)fm << 15)) >> 1) + (dsp_sin(dv->sub_ph) >> 2);
+                    /* BOWED IRON: smooth eerie 2-op metallic shimmer without low-end rasp */
+                    int32_t fm = mul_q15(dsp_sin(dv->mod_ph), (int32_t)pd->timbre * 88);
+                    raw = (dsp_sin(dv->ph1 + ((uint32_t)fm << 14)) >> 1) + (dsp_sin(dv->sub_ph) >> 3);
                     raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
                 } else if (eng == 4u) {
-                    /* VOID CHOIR: dual-formant dark vowel drone ("OO" <-> "AH") */
-                    int32_t src = (dsp_saw(dv->ph1) >> 1) + (dsp_saw(dv->ph2) >> 2);
-                    int32_t f1_i = clamp_i32(28 + ((int32_t)pd->timbre >> 2) + (lfo_val[LAY_DRONE] >> 12), 16, 68);
-                    int32_t f2_i = clamp_i32(46 + ((int32_t)pd->timbre >> 2), 34, 88);
-                    int32_t v1 = dsp_svf_bp(&dv->svf1, src, DSP_SVF_F[f1_i], 7500);
-                    int32_t v2 = dsp_svf_bp(&dv->svf2, src, DSP_SVF_F[f2_i], 9000);
-                    raw = clamp_q15((v1 + (v2 >> 1)) + (dsp_sin(dv->sub_ph) >> 2));
+                    /* VOID CHOIR: silky dual-formant dark vowel drone ("OO" <-> "AH") */
+                    int32_t src = (dsp_tri(dv->ph1) >> 1) + (dsp_saw(dv->ph2) >> 3);
+                    int32_t f1_i = clamp_i32(30 + ((int32_t)pd->timbre >> 2) + (lfo_val[LAY_DRONE] >> 12), 20, 68);
+                    int32_t f2_i = clamp_i32(48 + ((int32_t)pd->timbre >> 2), 36, 88);
+                    int32_t v1 = dsp_svf_bp(&dv->svf1, src, DSP_SVF_F[f1_i], 13500);
+                    int32_t v2 = dsp_svf_bp(&dv->svf2, src, DSP_SVF_F[f2_i], 14500);
+                    raw = clamp_q15(((v1 + (v2 >> 1)) >> 1) + (dsp_sin(dv->ph1) >> 2));
                 } else {
-                    /* HOLLOW HORN: dark foreboding brass swell */
-                    raw = soft_clip_q15((dsp_saw(dv->ph1) >> 1) + (dsp_tri(dv->sub_ph) >> 1));
-                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
+                    /* HOLLOW HORN: warm mellow foreboding brass swell (zero hard clipping) */
+                    int32_t blend = (dsp_tri(dv->ph1) >> 1) + (dsp_saw(dv->ph2) >> 3) + (dsp_sin(dv->sub_ph) >> 3);
+                    raw = dsp_svf_lp(&dv->svf1, blend, d_f, d_qd);
                 }
 
-                int32_t out = mul_q15(mul_q15(raw, dv->env), d_lvl) >> 1;
+                int32_t out = mul_q15(mul_q15(raw, dv->env), d_lvl) >> 2;
                 int32_t abs_o = out < 0 ? -out : out;
                 if (abs_o > m_d) m_d = abs_o;
                 dry_l  += out;
@@ -543,9 +549,9 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                     sig = (dsp_saw(v->ph1) >> 1) + (dsp_tri(v->ph2) >> 2);
                     sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
                 } else {
-                    /* ASH BRASS: foreboding dark swell */
-                    int32_t fsw = clamp_i32(s_f + (v->fenv >> 3), 200, 26000);
-                    sig = soft_clip_q15((dsp_saw(v->ph1) >> 1) + (dsp_saw(v->ph2) >> 1));
+                    /* ASH BRASS: foreboding dark swell (smooth, never harsh) */
+                    int32_t fsw = clamp_i32(s_f + (v->fenv >> 4), 240, 22000);
+                    sig = (dsp_tri(v->ph1) >> 1) + (dsp_saw(v->ph2) >> 2);
                     sig = dsp_svf_lp(&v->svf, sig, fsw, s_qd);
                 }
 
@@ -587,10 +593,10 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                 uint8_t eng = pb->engine % ENGINES_PER_LAYER;
                 int32_t sig = 0;
                 if (eng == 0u) {
-                    /* RUIN BELL: eerie 2.75x inharmonic cathedral bell */
+                    /* RUIN BELL: eerie crystalline 2.75x cathedral bell (smooth FM) */
                     v->mod_ph += (inc << 1) + (inc >> 1) + (inc >> 2);
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 240));
-                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 15));
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 145));
+                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 14));
                 } else if (eng == 1u) {
                     /* GLASS HARP: crystalline sine + delicate 3x harmonic */
                     v->mod_ph += inc * 3u;
@@ -599,23 +605,23 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                     /* MUSIC BOX: antique detuned lost-childhood chime */
                     v->ph2    += inc + (inc >> 8);
                     v->mod_ph += inc << 2;
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, 12000));
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, 10000));
                     sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) + (dsp_sin(v->ph2) >> 2);
                 } else if (eng == 3u) {
                     /* CRYPT PLK: dark resonant plucked string */
                     sig = (dsp_saw(v->ph1) >> 1) + (dsp_tri(v->ph1) >> 1);
-                    int32_t pf = clamp_i32((b_f >> 2) + mul_q15(v->fenv, b_f), 220, 26000);
-                    sig = dsp_svf_lp(&v->svf, sig, pf, 18000);
+                    int32_t pf = clamp_i32((b_f >> 2) + mul_q15(v->fenv, b_f), 260, 24000);
+                    sig = dsp_svf_lp(&v->svf, sig, pf, 21000);
                 } else if (eng == 4u) {
-                    /* IRON GONG: dark beating metallic bowl (1.41x ratio) */
+                    /* IRON GONG: haunting smooth metallic bowl (1.41x beating partials) */
                     v->mod_ph += inc + (inc >> 2) + (inc >> 3) + (inc >> 5);
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, 24000));
-                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 15));
-                    sig = dsp_svf_lp(&v->svf, sig, b_f, 16000);
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 130 + 5000));
+                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 14));
+                    sig = dsp_svf_lp(&v->svf, sig, b_f, 22000);
                 } else {
                     /* WARM RHODE: melancholic dusty electric piano */
                     v->mod_ph += inc << 1;
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 140));
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 115));
                     sig = dsp_sin(v->ph1 + ((uint32_t)fm << 14));
                 }
 
@@ -652,8 +658,8 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                 uint32_t r = dsp_rand32();
                 uint32_t thresh = 1400000u + (uint32_t)pa->detune * 45000u;
                 if (r < thresh) {
-                    if (r & 1u) at->drop_env_l = 18000;
-                    else        at->drop_env_r = 18000;
+                    if (r & 1u) at->drop_env_l = 16000;
+                    else        at->drop_env_r = 16000;
                 }
                 at->drop_env_l = mul_q15(at->drop_env_l, 31900);
                 at->drop_env_r = mul_q15(at->drop_env_r, 31900);
@@ -661,8 +667,8 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                 al = clamp_q15(bed + mul_q15(wn, at->drop_env_l));
                 ar = clamp_q15(bed + mul_q15(wn, at->drop_env_r));
             } else if (eng == 2u) {
-                /* DEEP RUMBLE: subterranean cavern thunder & tectonic groans */
-                int32_t rum = dsp_svf_lp(&at->svf_l, pink, DSP_SVF_F[clamp_i32((int32_t)pa->cutoff >> 1, 2, 42)], 12000);
+                /* DEEP RUMBLE: smooth distant cavern wind/thunder (no harsh resonant speaker rattle!) */
+                int32_t rum = dsp_svf_lp(&at->svf_l, pink >> 1, DSP_SVF_F[clamp_i32((int32_t)pa->cutoff >> 1, 8, 44)], 24000);
                 int32_t swl = 16384 + (lfo_val[LAY_ATMOS] >> 1);
                 al = mul_q15(rum, swl);
                 ar = mul_q15(rum, 32767 - (swl >> 1));
@@ -670,12 +676,12 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                 /* DYING FIRE: low warm hearth + crisp stereo ember crackles */
                 uint32_t r = dsp_rand32();
                 if (r < (900000u + (uint32_t)pa->detune * 35000u)) {
-                    if (r & 1u) at->drop_env_l = 28000;
-                    else        at->drop_env_r = 28000;
+                    if (r & 1u) at->drop_env_l = 24000;
+                    else        at->drop_env_r = 24000;
                 }
                 at->drop_env_l = mul_q15(at->drop_env_l, 30600);
                 at->drop_env_r = mul_q15(at->drop_env_r, 30600);
-                int32_t glow = dsp_svf_lp(&at->svf_l, pink >> 1, 650, 22000);
+                int32_t glow = dsp_svf_lp(&at->svf_l, pink >> 2, 720, 24000);
                 al = clamp_q15(glow + mul_q15(wn, at->drop_env_l));
                 ar = clamp_q15(glow + mul_q15(wn, at->drop_env_r));
             } else if (eng == 4u) {
@@ -749,16 +755,22 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
         int32_t verb_l = (vt[0] + vt[2]) >> 1;
         int32_t verb_r = (vt[1] + vt[3]) >> 1;
 
-        /* ==================== STAGE 3: MASTER MIX, TILT FILTER & TAPE GLUE ==================== */
+        /* ==================== STAGE 3: MASTER MIX, SUB-SONIC PROTECTION & TAPE GLUE ==================== */
         int32_t mix_l = dry_l + (tap_l >> 2) + mul_q15(verb_l, verb_mix_q15);
         int32_t mix_r = dry_r + (tap_r >> 2) + mul_q15(verb_r, verb_mix_q15);
 
+        /* Gentle ~35 Hz 1-pole sub-sonic blocker removes DC & speaker-rattling infrasonics cleanly */
+        s->dc_l += (mix_l - s->dc_l) >> 8;
+        s->dc_r += (mix_r - s->dc_r) >> 8;
+        mix_l -= s->dc_l;
+        mix_r -= s->dc_r;
+
         if (m_is_lp) {
-            mix_l = dsp_svf_lp(&s->master_svf_l, clamp_q15(mix_l), m_f, 22000);
-            mix_r = dsp_svf_lp(&s->master_svf_r, clamp_q15(mix_r), m_f, 22000);
+            mix_l = dsp_svf_lp(&s->master_svf_l, clamp_q15(mix_l), m_f, 24000);
+            mix_r = dsp_svf_lp(&s->master_svf_r, clamp_q15(mix_r), m_f, 24000);
         } else if (m_is_hp) {
-            mix_l = dsp_svf_hp(&s->master_svf_l, clamp_q15(mix_l), m_f, 22000);
-            mix_r = dsp_svf_hp(&s->master_svf_r, clamp_q15(mix_r), m_f, 22000);
+            mix_l = dsp_svf_hp(&s->master_svf_l, clamp_q15(mix_l), m_f, 24000);
+            mix_r = dsp_svf_hp(&s->master_svf_r, clamp_q15(mix_r), m_f, 24000);
         }
 
         mix_l = soft_clip_q15(mul_q15(clamp_q15(mix_l), drv_gain));

@@ -86,18 +86,19 @@ typedef struct {
 } dark_realm_t;
 
 static const dark_realm_t DARK_REALMS[REALM_COUNT] = {
-    { "LOST PATH  ", "LANTERN IN COLD MIST  ",  41729u, 0,  2, 58, THEME_LANTERN,   {0,0,0,0}, {104, 90, 86, 58}, {42,54,74,46}, 46, 58, 108, 42, 68, 36 },
-    { "SUNKEN NAVE", "DROWNED CATHEDRAL     ", 108442u, 1,  0, 50, THEME_GHOSTMIST, {2,2,0,2}, {108, 96, 80, 52}, {46,52,70,38}, 42, 65, 118, 56, 72, 30 },
-    { "ASH FOREST ", "DYING EMBERS & DREAD  ", 319004u, 3,  4, 54, THEME_BLOODMOON, {1,4,4,3}, {102, 86, 84, 66}, {38,48,66,52}, 48, 44, 106, 28, 76, 52 },
-    { "ABYSSAL SEA", "BENEATH BLACK TIDES   ", 502817u, 1,  9, 44, THEME_GHOSTMIST, {0,3,1,5}, {114, 88, 78, 64}, {34,46,68,42}, 38, 62, 120, 64, 80, 28 },
-    { "IRON FOG   ", "BOWED METAL MONOLITH  ", 664120u, 2,  5, 62, THEME_BLOODMOON, {3,5,4,0}, {100, 92, 86, 60}, {48,54,72,56}, 52, 50, 110, 34, 70, 58 },
-    { "RUINED KEEP", "ANCIENT STONE SHADOW  ", 227905u, 4,  7, 64, THEME_MOSSRUIN,  {5,2,3,0}, { 98, 94, 90, 48}, {50,58,76,44}, 54, 70, 102, 36, 62, 42 },
-    { "HOLLOW WIND", "CURSED MOUNTAIN PASS  ", 774312u, 5,  0, 56, THEME_LANTERN,   {4,0,1,0}, {102, 92, 88, 72}, {44,58,82,58}, 44, 52, 114, 58, 74, 34 },
-    { "LAST EMBER ", "FRAGILE MEMORY BOX    ",  93518u, 1,  2, 66, THEME_LANTERN,   {0,1,2,3}, { 92, 88, 94, 62}, {40,52,84,48}, 50, 74, 104, 46, 66, 40 },
-    { "PALE MOON  ", "FROZEN SPECTRAL LIGHT ", 881203u, 6,  3, 48, THEME_GHOSTMIST, {4,3,1,4}, { 96, 94, 88, 54}, {46,62,86,50}, 40, 60, 122, 76, 78, 24 },
-    { "DEEP CHASM ", "THE ABYSS STARES BACK ", 440911u, 3, 11, 46, THEME_BLOODMOON, {1,5,4,2}, {116, 86, 76, 74}, {36,44,62,36}, 44, 40, 116, 22, 82, 66 },
-    { "BLACK RAIN ", "MIDNIGHT DOWNPOUR     ", 159607u, 7,  6, 60, THEME_GHOSTMIST, {0,1,5,1}, { 96, 90, 92, 74}, {44,56,78,56}, 52, 68, 108, 44, 64, 38 },
-    { "TWILIGHT   ", "DISTANT DAWN GLIMMER  ", 992041u, 2,  9, 68, THEME_MOSSRUIN,  {2,4,3,4}, { 98, 96, 90, 46}, {52,64,82,46}, 56, 72, 112, 62, 68, 32 },
+    /* Name            Lore                       Seed     Sc Rt BPM  Theme            Engs       DRON SHAD BELL ATMO   Cutoffs       Dns Dja Vrb Shm Dly Drv */
+    { "LOST PATH  ", "LANTERN IN COLD MIST  ",  41729u, 0,  2, 58, THEME_LANTERN,   {0,0,0,0}, { 76, 108, 112, 52}, {44,58,78,48}, 52, 58, 110, 48, 68, 18 },
+    { "SUNKEN NAVE", "DROWNED CATHEDRAL     ", 108442u, 1,  0, 50, THEME_GHOSTMIST, {2,2,0,2}, { 78, 112, 108, 46}, {48,58,76,42}, 48, 65, 118, 58, 72, 16 },
+    { "ASH FOREST ", "DYING EMBERS & DREAD  ", 319004u, 3,  4, 54, THEME_BLOODMOON, {1,4,4,3}, { 72, 106, 112, 58}, {42,56,74,52}, 52, 46, 110, 36, 72, 24 },
+    { "ABYSSAL SEA", "BENEATH BLACK TIDES   ", 502817u, 1,  9, 44, THEME_GHOSTMIST, {0,3,1,5}, { 88, 106, 104, 60}, {38,52,74,44}, 46, 62, 120, 64, 78, 16 },
+    { "IRON FOG   ", "BOWED METAL MONOLITH  ", 664120u, 2,  5, 62, THEME_BLOODMOON, {3,5,4,0}, { 70, 108, 110, 54}, {46,58,76,54}, 54, 52, 112, 40, 70, 26 },
+    { "RUINED KEEP", "ANCIENT STONE SHADOW  ", 227905u, 4,  7, 64, THEME_MOSSRUIN,  {5,2,3,0}, { 72, 110, 114, 46}, {48,60,80,46}, 56, 70, 106, 42, 64, 22 },
+    { "HOLLOW WIND", "CURSED MOUNTAIN PASS  ", 774312u, 5,  0, 56, THEME_LANTERN,   {4,0,1,0}, { 74, 108, 112, 64}, {46,60,84,56}, 50, 54, 116, 58, 74, 18 },
+    { "LAST EMBER ", "FRAGILE MEMORY BOX    ",  93518u, 1,  2, 66, THEME_LANTERN,   {0,1,2,3}, { 72, 104, 116, 56}, {42,56,86,48}, 54, 74, 108, 48, 66, 20 },
+    { "PALE MOON  ", "FROZEN SPECTRAL LIGHT ", 881203u, 6,  3, 48, THEME_GHOSTMIST, {4,3,1,4}, { 74, 110, 112, 48}, {48,64,88,50}, 46, 60, 122, 74, 76, 14 },
+    { "DEEP CHASM ", "THE ABYSS STARES BACK ", 440911u, 3, 11, 46, THEME_BLOODMOON, {1,5,4,2}, { 80, 108, 106, 60}, {40,54,72,40}, 50, 44, 118, 34, 78, 28 },
+    { "BLACK RAIN ", "MIDNIGHT DOWNPOUR     ", 159607u, 7,  6, 60, THEME_GHOSTMIST, {0,1,5,1}, { 74, 106, 114, 66}, {44,58,80,56}, 54, 68, 112, 48, 66, 18 },
+    { "TWILIGHT   ", "DISTANT DAWN GLIMMER  ", 992041u, 2,  9, 68, THEME_MOSSRUIN,  {2,4,3,4}, { 74, 112, 114, 44}, {52,66,84,48}, 58, 72, 114, 64, 68, 16 },
 };
 
 /* ---- Generative Engine State ---- */
@@ -248,15 +249,22 @@ static void gen_rebuild_from_seed(gen_engine_t *g, uint32_t new_seed)
     g->loop_len[LAY_BELLS] = L_BELLS[(h0 >> 4) & 3u];
     g->loop_len[LAY_ATMOS] = L_ATMOS[(h0 >> 6) & 3u];
 
-    /* Seeded 16-step generative gate masks (sparse, eerie, never cluttered!) */
+    /* Seeded 16-step generative gate masks (sparse & musical, guaranteed never silent!) */
     uint32_t i, l;
     for (l = 0; l < LAY_COUNT; l++) {
-        uint16_t m = 0;
+        uint16_t m = 1u; /* Beat 0 always anchored! */
         uint32_t hl = gen_hash(g->seed, 10u + l);
-        uint32_t thresh = (l == LAY_DRONE) ? 3u : ((l == LAY_SHADE) ? 4u : ((l == LAY_BELLS) ? 6u : 4u));
-        for (i = 0; i < MAX_LOOP_STEPS; i++) {
+        uint32_t thresh = (l == LAY_DRONE) ? 4u : ((l == LAY_SHADE) ? 6u : ((l == LAY_BELLS) ? 7u : 5u));
+        uint32_t cnt = 1u;
+        for (i = 1u; i < MAX_LOOP_STEPS; i++) {
             uint32_t r = gen_hash(hl, i) & 15u;
-            if (i == 0u || r < thresh) m |= (uint16_t)(1u << i);
+            if (r < thresh) { m |= (uint16_t)(1u << i); cnt++; }
+        }
+        /* Guarantee SHADE & BELLS always have musical phrase gates within their loop length */
+        if ((l == LAY_BELLS || l == LAY_SHADE) && cnt < 4u) {
+            uint8_t len = g->loop_len[l];
+            m |= (uint16_t)(1u << (len / 3u));
+            m |= (uint16_t)(1u << ((len * 2u) / 3u));
         }
         g->gate_mask[l] = m;
         g->loop_step[l] = 0;
@@ -327,10 +335,13 @@ static void gen_apply_realm(gen_engine_t *g, synth_t *s, uint8_t realm_idx, uint
     g->drift   = 42;
     g->evolve  = 56;
 
+    static const uint8_t CLEAN_TIMBRE[LAY_COUNT] = { 32, 42, 36, 38 };
     for (l = 0; l < LAY_COUNT; l++) {
         s->lay[l].engine = rm->engines[l];
         s->lay[l].level  = rm->levels[l];
         s->lay[l].cutoff = rm->cutoffs[l];
+        s->lay[l].timbre = CLEAN_TIMBRE[l];
+        s->lay[l].octave = 0;
         s->lay[l].mute   = 0;
     }
     s->fx.verb_size    = rm->verb_size;
@@ -341,10 +352,21 @@ static void gen_apply_realm(gen_engine_t *g, synth_t *s, uint8_t realm_idx, uint
 
     if (out_theme) *out_theme = rm->theme;
     gen_rebuild_from_seed(g, rm->seed);
+    g->sample_acc = g->step_samples; /* Trigger generative bells/layers right away! */
 
-    /* Start the abyssal drone softly anchored to the realm's root */
+    /* Bloom the realm immediately with both silky DRONE foundation AND a 3-voice SHADE cloud */
     synth_release_owner(s, VOICE_OWNER_GEN);
-    synth_note_on_ex(s, LAY_DRONE, (uint8_t)(36u + g->root), 104, VOICE_OWNER_GEN);
+    synth_note_on_ex(s, LAY_DRONE, (uint8_t)(48u + g->root), 100, VOICE_OWNER_GEN);
+    {
+        uint8_t tri[3];
+        uint32_t c;
+        gen_build_dark_voicing(g->scale, g->root, (uint8_t)(60u + g->root), tri);
+        for (c = 0; c < 3u; c++) {
+            g->gen_prev_shade[c] = tri[c];
+            synth_note_on_ex(s, LAY_SHADE, tri[c], (uint8_t)(86u + c * 4u), VOICE_OWNER_GEN);
+        }
+        g->gen_shade_gate = 6u;
+    }
 }
 
 /* Roll a fresh 6-digit seed while keeping user's chosen sound engines or subtly shifting mood */
@@ -443,13 +465,6 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
         s->evolve_space = 0;
     }
 
-    /* Advance all 4 Unequal Coprime Tape Loops */
-    uint32_t l;
-    for (l = 0; l < LAY_COUNT; l++) {
-        uint8_t len = g->loop_len[l] < 3u ? 3u : (g->loop_len[l] > MAX_LOOP_STEPS ? MAX_LOOP_STEPS : g->loop_len[l]);
-        g->loop_step[l] = (uint8_t)((g->loop_step[l] + 1u) % len);
-    }
-
     /* Dark cinematic chord progression offsets in scale degrees: i -> bVI -> bII/iv -> v */
     static const int8_t DARK_PROG[4] = { 0, 5, 1, 4 };
 
@@ -461,10 +476,10 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
             if ((g->rng % 100u) < (uint32_t)(30u + (g->drift >> 1))) {
                 g->chord_slot = (uint8_t)((g->chord_slot + 1u) & 3u);
             }
-            uint8_t dnote = gen_degree_to_midi(g->scale, g->root, 3u, DARK_PROG[g->chord_slot]);
-            if (dnote > 48u) dnote -= 12u;
+            uint8_t dnote = gen_degree_to_midi(g->scale, g->root, 4u, DARK_PROG[g->chord_slot]);
+            if (dnote > 54u) dnote -= 12u;
             g->cur_chord_root = dnote;
-            synth_note_on_ex(s, LAY_DRONE, dnote, 104, VOICE_OWNER_GEN);
+            synth_note_on_ex(s, LAY_DRONE, dnote, 100, VOICE_OWNER_GEN);
         }
     }
 
@@ -473,7 +488,7 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
         uint8_t st = g->loop_step[LAY_SHADE];
         if ((g->gate_mask[LAY_SHADE] & (1u << st)) && !s->lay[LAY_SHADE].mute) {
             g->rng = gen_hash(g->rng, g->tick_count + 2u);
-            if ((g->rng % 100u) < (uint32_t)(g->density + 18u)) {
+            if (st == 0u || (g->rng % 100u) < (uint32_t)(g->density + 24u)) {
                 uint8_t base = gen_degree_to_midi(g->scale, g->root, 4u, DARK_PROG[g->chord_slot]);
                 uint8_t tri[3];
                 gen_build_dark_voicing(g->scale, g->root, base, tri);
@@ -482,7 +497,7 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                     if (g->gen_prev_shade[c])
                         synth_note_off_ex(s, LAY_SHADE, g->gen_prev_shade[c], VOICE_OWNER_GEN);
                     g->gen_prev_shade[c] = tri[c];
-                    synth_note_on_ex(s, LAY_SHADE, tri[c], (uint8_t)(82u + c * 6u), VOICE_OWNER_GEN);
+                    synth_note_on_ex(s, LAY_SHADE, tri[c], (uint8_t)(86u + c * 6u), VOICE_OWNER_GEN);
                 }
                 g->gen_shade_gate = 5u + (uint8_t)(g->rng & 3u); /* long overlapping cloud swell */
             }
@@ -494,7 +509,7 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
         uint8_t st = g->loop_step[LAY_BELLS];
         if ((g->gate_mask[LAY_BELLS] & (1u << st)) && !s->lay[LAY_BELLS].mute) {
             g->rng = gen_hash(g->rng, g->tick_count + 3u);
-            if ((g->rng % 100u) < (uint32_t)(g->density + 12u)) {
+            if (st == 0u || (g->rng % 100u) < (uint32_t)(g->density + 22u)) {
                 uint8_t sc_cnt = AMBIENT_SCALES[g->scale % SCALE_COUNT].count;
                 /* Deja Vu lock check: if unlocked, mutate this slot via dark stepwise Markov walk */
                 if ((g->rng % 100u) >= g->deja_vu) {
@@ -512,7 +527,7 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
                 if (g->gen_prev_bell) synth_note_off_ex(s, LAY_BELLS, g->gen_prev_bell, VOICE_OWNER_GEN);
                 g->gen_prev_bell = bnote;
                 g->gen_bell_gate = 3u;
-                synth_note_on_ex(s, LAY_BELLS, bnote, (uint8_t)(78u + (g->rng & 31u)), VOICE_OWNER_GEN);
+                synth_note_on_ex(s, LAY_BELLS, bnote, (uint8_t)(86u + (g->rng & 27u)), VOICE_OWNER_GEN);
             }
         }
     }
@@ -522,11 +537,18 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
         uint8_t st = g->loop_step[LAY_ATMOS];
         if ((g->gate_mask[LAY_ATMOS] & (1u << st)) && !s->lay[LAY_ATMOS].mute) {
             g->rng = gen_hash(g->rng, g->tick_count + 4u);
-            if ((g->rng % 100u) < 35u) {
+            if ((g->rng % 100u) < 40u) {
                 s->atmos.sonar_ph   = 0;
                 s->atmos.sonar_env  = 21000;
                 s->atmos.drop_env_l = 16000;
             }
         }
+    }
+
+    /* Advance all 4 Unequal Coprime Tape Loops AFTER evaluating the current step */
+    uint32_t l;
+    for (l = 0; l < LAY_COUNT; l++) {
+        uint8_t len = g->loop_len[l] < 3u ? 3u : (g->loop_len[l] > MAX_LOOP_STEPS ? MAX_LOOP_STEPS : g->loop_len[l]);
+        g->loop_step[l] = (uint8_t)((g->loop_step[l] + 1u) % len);
     }
 }

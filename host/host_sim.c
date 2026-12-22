@@ -180,6 +180,31 @@ static void test_seed_determinism_and_realms(void)
         }
     }
 
+    /* Verify all 12 Realms have clean speaker-safe headroom & clear SHADE/BELLS presence! */
+    for (uint8_t r = 0; r < REALM_COUNT; r++) {
+        synth_init(&g_synth);
+        gen_apply_realm(&g_gen, &g_synth, r, &g_ui.theme);
+        g_gen.playing = 1;
+        uint8_t max_d = 0, max_s = 0, max_b = 0, max_a = 0;
+        int32_t rpk = 0;
+        for (int b = 0; b < 320; b++) {
+            app_audio_render(blk, NOCT_AUDIO_FRAMES);
+            if (g_synth.lay_meter[LAY_DRONE] > max_d) max_d = g_synth.lay_meter[LAY_DRONE];
+            if (g_synth.lay_meter[LAY_SHADE] > max_s) max_s = g_synth.lay_meter[LAY_SHADE];
+            if (g_synth.lay_meter[LAY_BELLS] > max_b) max_b = g_synth.lay_meter[LAY_BELLS];
+            if (g_synth.lay_meter[LAY_ATMOS] > max_a) max_a = g_synth.lay_meter[LAY_ATMOS];
+            for (uint32_t i = 0; i < NOCT_AUDIO_HALF_WORDS; i++) {
+                int32_t a = blk[i] < 0 ? -blk[i] : blk[i];
+                if (a > rpk) rpk = a;
+            }
+        }
+        printf("       Realm %2u (%s): DRON=%3u SHAD=%3u BELL=%3u ATMO=%3u | peak=%.1f%% FS\n",
+               r, DARK_REALMS[r].name, max_d, max_s, max_b, max_a, 100.0 * rpk / 8388607.0);
+        fflush(stdout);
+        assert(rpk < 5800000); /* <69% FS clean headroom -> zero FM-1 speaker clipping! */
+        assert(max_s >= 10 && max_b >= 10); /* SHADE & BELLS clearly heard alongside DRONE! */
+    }
+
     /* Cathedral Shimmer FREEZE long-run stability check (220 blocks = ~1.3s at max shimmer + freeze!) */
     synth_init(&g_synth);
     gen_apply_realm(&g_gen, &g_synth, 1, &g_ui.theme); /* SUNKEN NAVE */
@@ -193,7 +218,7 @@ static void test_seed_determinism_and_realms(void)
             assert(blk[i] >= -8388608 && blk[i] <= 8388607);
         }
     }
-    printf("       PASS: Seed determinism, 12 Realms, all 24 DSP engines & FREEZE stability verified!\n");
+    printf("       PASS: Seed determinism, 12 balanced Realms, 24 DSP engines & FREEZE verified!\n");
 }
 
 static void test_no_stuck_notes(void)
