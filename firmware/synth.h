@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.0.0 — 4-Layer Dark Ambient & Cathedral Shimmer DSP Engine
+ * Dusk & Dawn v2.2.0 — 4-Layer Bittersweet Elegy & Cathedral Shimmer DSP Engine
  *
  * 100% procedural real-time fixed-point DSP @ 44,117.647 Hz (zero samples, zero float):
- *   Layer 0 (DRONE): 6 abyssal sub/reese/organ/bowed/choir/horn drone engines w/ slow glide & LFO
- *   Layer 1 (SHADE): 3-voice stereo-spread haunting pad / ghost choir / crypt organ / cello / brass
- *   Layer 2 (BELLS): 3-voice modal/FM ruin bells, glass harp, music box, crypt pluck, gong, warm tines
+ *   Layer 0 (DRONE): 6 mourning bass/organ/bowed/choir/pedal/brass engines w/ pitch sigh & glide
+ *   Layer 1 (SHADE): 3-voice bittersweet hymn/strings/choir/reed/glass/breath pads w/ tape flutter
+ *   Layer 2 (BELLS): 3-voice lullaby box/clay flute/felt piano/tin harp/toll bell/tear chime leads
  *   Layer 3 (ATMOS): 6 physical-model world textures (cold wind, black rain, rumble, dying fire, tape, sonar)
  *   Master FX Rack : Stereo Modulated Tape Echo (64 KB) + 4-Line Hadamard Shimmer Cathedral Reverb
  *                    with Infinite Freeze (64 KB) + Master Tilt Filter + Tape Drive
@@ -22,7 +22,7 @@
 #define VERB_LINE_LEN 8192u
 #define VERB_MASK     (VERB_LINE_LEN - 1u)
 
-/* Voice ownership prevents stuck notes between generative engine, live keys, and USB-MIDI */
+/* Voice ownership prevents stuck notes between generative engine and test/aux triggers */
 enum {
     VOICE_OWNER_NONE = 0,
     VOICE_OWNER_GEN  = 1,
@@ -35,9 +35,9 @@ static const char *const LAYER_NAMES[LAY_COUNT] = {
 };
 
 static const char *const ENGINE_NAMES[LAY_COUNT][ENGINES_PER_LAYER] = {
-    { "ABYSS SUB ", "REESE FOG ", "CATHEDRAL ", "BOWED IRON", "VOID CHOIR", "HOLLOW HRN" },
-    { "GHOST VOX ", "DUSK PAD  ", "CRYPT ORG ", "GLASS FOG ", "CELLO MIST", "ASH BRASS " },
-    { "RUIN BELL ", "GLASS HARP", "MUSIC BOX ", "CRYPT PLK ", "IRON GONG ", "WARM TINES" },
+    { "MOURN SUB ", "WORN ORGAN", "GRIEF BOW ", "HOLLOW CHR", "TOLL PEDAL", "FADE BRASS" },
+    { "HEAL HYMN ", "WEEP STRNG", "ASH CHOIR ", "REED LAMNT", "GLASS VEIL", "LAST BREAT" },
+    { "LULL BOX  ", "CLAY FLUTE", "FELT PIANO", "TIN HARP  ", "TOLL BELL ", "TEAR CHIME" },
     { "COLD WIND ", "BLACK RAIN", "DEEP RMBL ", "DYING FIRE", "TAPE HISS ", "VOID PULSE" }
 };
 
@@ -120,8 +120,15 @@ typedef struct {
     /* Live global macro offsets driven by 7-Phase Cycle & Director Evolve (-48..+48) */
     int8_t         evolve_dark;          /* modulates darkness slowly */
     int8_t         evolve_space;         /* modulates reverb/shimmer slowly */
-    uint8_t        moon_wow;             /* subtle escalating nostalgic tape wow (0..38) */
+    uint8_t        moon_wow;             /* subtle escalating nostalgic tape wow (0..44) */
     uint8_t        culmination_shimmer;  /* 0..127 golden shimmer bloom during Final Moment */
+    uint8_t        grief_level;          /* 0..127 escalating pitch sag, breath fragility & dying pulse */
+    uint8_t        atmos_activity;       /* 0..100 scaled by GLO ATMO frequency knob (100 = full) */
+
+    /* Deterministic Seed DNA timbral offsets (gives every seed a genuinely distinct voice!) */
+    int8_t         seed_cut_off[LAY_COUNT];
+    int8_t         seed_timb_off[LAY_COUNT];
+    int8_t         seed_det_off[LAY_COUNT];
 
     drone_voice_t  drone;
     poly_voice_t   shade[3];
@@ -133,6 +140,7 @@ typedef struct {
     /* Slow LFOs for breathing ambience */
     uint32_t       lfo_ph[LAY_COUNT];
     uint32_t       wow_ph;
+    uint32_t       trem_ph;      /* fragile slow dying-pulse / bellows flutter LFO */
     uint32_t       shim_ph;      /* double-speed shimmer read offset */
 
     /* Delay & 4-line Modulated Cathedral Shimmer Reverb states */
@@ -175,23 +183,24 @@ static void synth_init(synth_t *s)
     for (i = 0; i < sizeof(*s); i++) ((uint8_t *)s)[i] = 0;
     synth_clear_buffers();
 
-    s->master_vol    = 108;
-    s->master_smooth = 27000;
+    s->master_vol     = 108;
+    s->master_smooth  = 27000;
+    s->atmos_activity = 100u;
 
-    /* Default haunting "Lost Path" layer defaults (silky sub + clear haunting pads & bells) */
-    s->lay[LAY_DRONE] = (layer_params_t){ 0, 44, 34, 96, 114, 38, 52, 20, 82,  76,  0, 0 };
-    s->lay[LAY_SHADE] = (layer_params_t){ 0, 58, 42, 98, 114, 48, 46, 26, 110, 108, 0, 0 };
-    s->lay[LAY_BELLS] = (layer_params_t){ 0, 76, 38,  8, 100, 36, 30, 38, 118, 112, 0, 0 };
+    /* Default bittersweet lullaby layer defaults */
+    s->lay[LAY_DRONE] = (layer_params_t){ 0, 42, 34, 96, 114, 38, 52, 20, 82,  76,  0, 0 };
+    s->lay[LAY_SHADE] = (layer_params_t){ 0, 56, 42, 98, 114, 48, 46, 26, 110, 108, 0, 0 };
+    s->lay[LAY_BELLS] = (layer_params_t){ 0, 74, 38,  8, 102, 36, 30, 38, 118, 112, 0, 0 };
     s->lay[LAY_ATMOS] = (layer_params_t){ 0, 50, 38, 60,  80, 40, 66, 18,  86,  54, 0, 0 };
 
-    s->fx.verb_size    = 110;
-    s->fx.verb_shimmer = 48;
-    s->fx.verb_damp    = 74;
-    s->fx.verb_mix     = 92;
+    s->fx.verb_size    = 112;
+    s->fx.verb_shimmer = 46;
+    s->fx.verb_damp    = 76;
+    s->fx.verb_mix     = 94;
     s->fx.dly_time     = 84;
     s->fx.dly_fb       = 68;
-    s->fx.tape_wow     = 32;
-    s->fx.tape_drive   = 20;
+    s->fx.tape_wow     = 34;
+    s->fx.tape_drive   = 18;
     s->fx.master_filt  = 64;
     s->fx.freeze       = 0;
     s->fx.perf_flags   = 0;
@@ -360,43 +369,62 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     if (s->bell_flash > 1800u) s->bell_flash -= 1800u;
     else s->bell_flash = 0u;
 
+    /* Fragile slow dying-pulse / bellows flutter LFO (deepens across Day 1 -> Final Hour!) */
+    int32_t grief = (int32_t)s->grief_level; /* 0..127 */
+    s->trem_ph += (68000u + (uint32_t)grief * 320u) * frames;
+    int32_t trem_sin = dsp_sin(s->trem_ph); /* -32767..32767 */
+    /* Gentle breathing sag (1.0 down to ~0.82 at max grief) */
+    int32_t grief_trem_q15 = 32767 - mul_q15((32767 - trem_sin) >> 1, grief * 46);
+    /* Fragile micro-pitch warble that widens as days progress */
+    int32_t grief_warble = mul_q15(trem_sin, 180 + grief * 12);
+
     /* Apply slow Director Evolve & Live Performance FX modulation */
     uint8_t pfx = s->fx.perf_flags;
     uint8_t freeze_on = (s->fx.freeze || (pfx & PFX_FREEZE)) ? 1u : 0u;
     int32_t pitch_drop_shift = (pfx & PFX_DROP) ? 1 : 0; /* tape half-speed sag! */
 
+    /* Effective per-layer timbre & detune with Seed DNA offsets */
+    int32_t d_timb = clamp_i32((int32_t)pd->timbre + (int32_t)s->seed_timb_off[LAY_DRONE], 0, 127);
+    int32_t s_timb = clamp_i32((int32_t)ps->timbre + (int32_t)s->seed_timb_off[LAY_SHADE], 0, 127);
+    int32_t b_timb = clamp_i32((int32_t)pb->timbre + (int32_t)s->seed_timb_off[LAY_BELLS], 0, 127);
+    int32_t d_det_e = clamp_i32((int32_t)pd->detune + (int32_t)s->seed_det_off[LAY_DRONE] + (grief >> 3), 0, 127);
+    int32_t s_det_e = clamp_i32((int32_t)ps->detune + (int32_t)s->seed_det_off[LAY_SHADE] + (grief >> 3), 0, 127);
+    int32_t b_det_e = clamp_i32((int32_t)pb->detune + (int32_t)s->seed_det_off[LAY_BELLS] + (grief >> 3), 0, 127);
+
     /* Precompute Drone block constants (silky resonance so low notes stay smooth on small speakers!) */
-    int32_t d_cut_idx = clamp_i32((int32_t)pd->cutoff + (int32_t)s->evolve_dark +
+    int32_t d_cut_idx = clamp_i32((int32_t)pd->cutoff + (int32_t)s->seed_cut_off[LAY_DRONE] + (int32_t)s->evolve_dark +
                                   mul_q15(lfo_val[LAY_DRONE], (int32_t)pd->lfo_depth * 48) / 256, 8, 112);
     int32_t d_f    = DSP_SVF_F[d_cut_idx];
-    int32_t d_qd   = clamp_i32(30400 - (int32_t)pd->timbre * 72, 19800, 31000);
+    int32_t d_qd   = clamp_i32(30400 - d_timb * 70, 19800, 31000);
     int32_t d_atk  = synth_atk_step(pd->attack);
     int32_t d_rel  = synth_rel_mul(pd->decay);
-    int32_t d_det  = (int32_t)pd->detune * 72 + 96;
+    int32_t d_det  = d_det_e * 72 + 96;
     int32_t d_lvl  = pd->mute ? 0 : ((int32_t)pd->level * 175);
     int32_t d_snd  = (int32_t)pd->fx_send * 240;
 
     /* Precompute Shade block constants (clear lush mid/high presence floating above drone!) */
-    int32_t s_cut_idx = clamp_i32((int32_t)ps->cutoff + (int32_t)s->evolve_dark +
+    int32_t s_cut_idx = clamp_i32((int32_t)ps->cutoff + (int32_t)s->seed_cut_off[LAY_SHADE] + (int32_t)s->evolve_dark +
                                   mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 56) / 256, 10, 120);
     int32_t s_f    = DSP_SVF_F[s_cut_idx];
-    int32_t s_qd   = clamp_i32(30000 - (int32_t)ps->timbre * 75, 18500, 31000);
+    int32_t s_qd   = clamp_i32(30000 - s_timb * 72, 18800, 31000);
     int32_t s_atk  = synth_atk_step(ps->attack);
     int32_t s_rel  = synth_rel_mul(ps->decay);
     int32_t s_lvl  = ps->mute ? 0 : ((int32_t)ps->level * 265);
     int32_t s_snd  = (int32_t)ps->fx_send * 256;
-    int32_t s_vib  = mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 36);
+    int32_t s_vib  = mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 36) + (grief_warble >> 2);
 
-    /* Precompute Bells block constants (crystalline chimes & relics cut cleanly through mist!) */
-    int32_t b_cut_idx = clamp_i32((int32_t)pb->cutoff + (int32_t)(s->evolve_dark >> 1), 16, 124);
+    /* Precompute Bells block constants (fragile lullaby leads & solemn tolls cut cleanly through mist!) */
+    int32_t b_cut_idx = clamp_i32((int32_t)pb->cutoff + (int32_t)s->seed_cut_off[LAY_BELLS] + (int32_t)(s->evolve_dark >> 1), 16, 124);
     int32_t b_f    = DSP_SVF_F[b_cut_idx];
     int32_t b_atk  = synth_atk_step(pb->attack);
     int32_t b_rel  = synth_rel_mul(pb->decay);
     int32_t b_lvl  = pb->mute ? 0 : ((int32_t)pb->level * 285);
     int32_t b_snd  = (int32_t)pb->fx_send * 256;
+    int32_t b_vib  = mul_q15(lfo_val[LAY_BELLS], (int32_t)pb->lfo_depth * 28) + (grief_warble >> 2);
 
-    /* Precompute Atmos block constants */
-    int32_t a_lvl  = pa->mute ? 0 : ((int32_t)pa->level * 200);
+    /* Precompute Atmos block constants (scaled smoothly by GLO ATMO frequency knob 0..100) */
+    int32_t a_act  = (int32_t)(s->atmos_activity > 100u ? 100u : s->atmos_activity);
+    int32_t a_lvl  = (pa->mute || a_act == 0) ? 0 : (((int32_t)pa->level * 200 * a_act) / 100);
     int32_t a_snd  = (int32_t)pa->fx_send * 240;
     int32_t a_cut_l = clamp_i32((int32_t)pa->cutoff + (lfo_val[LAY_ATMOS] >> 10), 10, 112);
     int32_t a_cut_r = clamp_i32((int32_t)pa->cutoff - (lfo_val[LAY_ATMOS] >> 10) + 6, 10, 115);
@@ -444,7 +472,7 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
         int32_t dry_l = 0, dry_r = 0;
         int32_t send_l = 0, send_r = 0;
 
-        /* ==================== LAYER 0: DRONE ==================== */
+        /* ==================== LAYER 0: DRONE (Mourning Foundations) ==================== */
         {
             drone_voice_t *dv = &s->drone;
             if (dv->gate) {
@@ -456,53 +484,57 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
             }
 
             if (dv->env > 0 && d_lvl > 0) {
-                /* Glacial dark pitch glide */
+                /* Glacial mourning pitch glide + subtle sighing sag on release */
                 int32_t diff = (int32_t)(dv->tgt_inc - dv->cur_inc);
                 dv->cur_inc += (uint32_t)(diff >> 11);
                 uint32_t inc = dv->cur_inc >> pitch_drop_shift;
+                if (!dv->gate && grief > 10) {
+                    uint32_t sag = ((inc >> 11) * (uint32_t)((32767 - dv->env) >> 11) * (uint32_t)(grief >> 4)) >> 5;
+                    if (inc > sag + 100u) inc -= sag;
+                }
                 dv->ph1    += inc;
                 dv->ph2    += inc + (uint32_t)((inc >> 11) * (uint32_t)(d_det >> 6));
                 dv->sub_ph += inc >> 1;
-                dv->mod_ph += inc + (inc >> 1); /* 1.5x fifth harmonic */
+                dv->mod_ph += inc + (inc >> 1); /* 1.5x aching fifth */
 
                 int32_t raw = 0;
                 uint8_t eng = pd->engine % ENGINES_PER_LAYER;
                 if (eng == 0u) {
-                    /* ABYSS SUB: velvety smooth sine foundation + subtle fifth tension */
+                    /* MOURN SUB: velvety mourning sine + warm sub octave + aching fifth breath */
                     raw = (dsp_sin(dv->ph1) >> 1) + (dsp_sin(dv->sub_ph) >> 2) +
-                          mul_q15(dsp_sin(dv->mod_ph), (int32_t)pd->timbre * 72);
+                          mul_q15(dsp_sin(dv->mod_ph), d_timb * 76);
                     raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
                 } else if (eng == 1u) {
-                    /* REESE FOG: warm blended triangle/saw dark fog (silky, zero harsh buzz) */
-                    int32_t d1 = (dsp_tri(dv->ph1) + (dsp_saw(dv->ph1) >> 1)) >> 2;
-                    int32_t d2 = (dsp_tri(dv->ph2) + (dsp_saw(dv->ph2) >> 1)) >> 2;
-                    raw = d1 + d2 + (dsp_sin(dv->sub_ph) >> 2);
-                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
+                    /* WORN ORGAN: aged chapel reed organ with uneven bellows flutter & hollow 3rd */
+                    int32_t pipes = (dsp_sin(dv->ph1) >> 2) + (dsp_tri(dv->ph2) >> 2) +
+                                    (dsp_sin(dv->sub_ph) >> 3) + (dsp_sin(dv->ph1 * 3u) >> 4);
+                    raw = dsp_svf_lp(&dv->svf1, mul_q15(pipes, grief_trem_q15), d_f, 26500);
                 } else if (eng == 2u) {
-                    /* CATHEDRAL: gothic pipe organ additive harmonics */
-                    raw = (dsp_sin(dv->ph1) >> 2) + (dsp_sin(dv->sub_ph) >> 3) +
-                          (dsp_sin(dv->mod_ph) >> 3) + (dsp_tri(dv->ph1 << 1) >> 3);
-                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, 26500);
+                    /* GRIEF BOW: bowed contrabass/cello drone with delicate rosin air friction */
+                    int32_t bow = (dsp_tri(dv->ph1) >> 1) + (dsp_saw(dv->ph2) >> 3) + (dsp_sin(dv->sub_ph) >> 2);
+                    int32_t rosin = dsp_noise_q15() >> 5;
+                    raw = dsp_svf_lp(&dv->svf1, clamp_q15(bow + rosin), d_f, d_qd);
                 } else if (eng == 3u) {
-                    /* BOWED IRON: smooth eerie 2-op metallic shimmer without low-end rasp */
-                    int32_t fm = mul_q15(dsp_sin(dv->mod_ph), (int32_t)pd->timbre * 88);
-                    raw = (dsp_sin(dv->ph1 + ((uint32_t)fm << 14)) >> 1) + (dsp_sin(dv->sub_ph) >> 3);
-                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
-                } else if (eng == 4u) {
-                    /* VOID CHOIR: silky dual-formant dark vowel drone ("OO" <-> "AH") */
+                    /* HOLLOW CHR: dual-formant mourning cathedral choir ("OO" <-> "AH") */
                     int32_t src = (dsp_tri(dv->ph1) >> 1) + (dsp_saw(dv->ph2) >> 3);
-                    int32_t f1_i = clamp_i32(30 + ((int32_t)pd->timbre >> 2) + (lfo_val[LAY_DRONE] >> 12), 20, 68);
-                    int32_t f2_i = clamp_i32(48 + ((int32_t)pd->timbre >> 2), 36, 88);
+                    int32_t f1_i = clamp_i32(28 + (d_timb >> 2) + (lfo_val[LAY_DRONE] >> 12), 18, 66);
+                    int32_t f2_i = clamp_i32(46 + (d_timb >> 2), 34, 86);
                     int32_t v1 = dsp_svf_bp(&dv->svf1, src, DSP_SVF_F[f1_i], 13500);
                     int32_t v2 = dsp_svf_bp(&dv->svf2, src, DSP_SVF_F[f2_i], 14500);
                     raw = clamp_q15(((v1 + (v2 >> 1)) >> 1) + (dsp_sin(dv->ph1) >> 2));
+                } else if (eng == 4u) {
+                    /* TOLL PEDAL: deep distant bronze tower bell hum (beating fundamental + 0.5x + 1.5x) */
+                    int32_t fm = mul_q15(dsp_sin(dv->mod_ph), d_timb * 78);
+                    raw = (dsp_sin(dv->ph1 + ((uint32_t)fm << 13)) >> 1) +
+                          (dsp_sin(dv->sub_ph) >> 2) + (dsp_sin(dv->ph2) >> 3);
+                    raw = dsp_svf_lp(&dv->svf1, raw, d_f, d_qd);
                 } else {
-                    /* HOLLOW HORN: warm mellow foreboding brass swell (zero hard clipping) */
-                    int32_t blend = (dsp_tri(dv->ph1) >> 1) + (dsp_saw(dv->ph2) >> 3) + (dsp_sin(dv->sub_ph) >> 3);
-                    raw = dsp_svf_lp(&dv->svf1, blend, d_f, d_qd);
+                    /* FADE BRASS: muted distant funeral horn swell (smooth warm low brass) */
+                    int32_t horn = (dsp_tri(dv->ph1) >> 1) + (dsp_saw(dv->ph2) >> 3) + (dsp_sin(dv->sub_ph) >> 3);
+                    raw = dsp_svf_lp(&dv->svf1, horn, d_f, d_qd);
                 }
 
-                int32_t out = mul_q15(mul_q15(raw, dv->env), d_lvl) >> 2;
+                int32_t out = mul_q15(mul_q15(mul_q15(raw, dv->env), grief_trem_q15), d_lvl) >> 2;
                 int32_t abs_o = out < 0 ? -out : out;
                 if (abs_o > m_d) m_d = abs_o;
                 dry_l  += out;
@@ -513,7 +545,7 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
             }
         }
 
-        /* ==================== LAYER 1: SHADE (3-Voice Pad/Choir) ==================== */
+        /* ==================== LAYER 1: SHADE (3-Voice Bittersweet Harmony) ==================== */
         if (s_lvl > 0) {
             uint32_t i;
             for (i = 0; i < 3u; i++) {
@@ -529,46 +561,58 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
 
                 v->fenv = mul_q15(v->fenv, 32756);
                 uint32_t inc = (v->inc >> pitch_drop_shift) + ((uint32_t)s_vib << 4);
+                /* Tender downward sigh on release as grief deepens */
+                if (!v->gate) {
+                    uint32_t sag = ((inc >> 11) * (uint32_t)((32767 - v->env) >> 11) * (uint32_t)(3u + (uint32_t)(grief >> 4))) >> 6;
+                    if (inc > sag + 100u) inc -= sag;
+                }
                 v->ph1    += inc;
-                v->ph2    += inc + (uint32_t)((inc >> 11) * ((uint32_t)ps->detune + 8u) >> 3);
+                v->ph2    += inc + (uint32_t)((inc >> 11) * ((uint32_t)s_det_e + 10u + i * 4u) >> 3);
                 v->mod_ph += inc << 1;
 
                 int32_t sig = 0;
                 uint8_t eng = ps->engine % ENGINES_PER_LAYER;
                 if (eng == 0u) {
-                    /* GHOST VOX: veiled mournful breathy vowel choir */
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), (int32_t)ps->timbre * 76);
-                    sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) +
-                          (dsp_tri(v->ph2) >> 2) + (dsp_sin(v->ph1 >> 1) >> 2);
-                    sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
+                    /* HEAL HYMN: hopeful warm harmonium glow floating over an aching dark sub shadow */
+                    int32_t warm = (dsp_sin(v->ph1) >> 1) + (dsp_tri(v->ph2) >> 2);
+                    int32_t reed = mul_q15(dsp_sin(v->ph1 * 3u), 4200 + s_timb * 40);
+                    int32_t shad = dsp_sin(v->ph1 >> 1) >> 2;
+                    sig = clamp_q15(warm + reed + shad);
+                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 7) >> 3, 27500);
                 } else if (eng == 1u) {
-                    /* DUSK PAD: melancholic tape-veiled dark strings & sub shadow (never bright/joyful!) */
-                    int32_t body_l = (dsp_tri(v->ph1) >> 1) + (dsp_saw(v->ph1) >> 3);
-                    int32_t body_r = (dsp_tri(v->ph2) >> 1) + (dsp_saw(v->ph2) >> 3);
-                    int32_t sub_sh = dsp_sin(v->ph1 >> 1) >> 2;
-                    sig = ((body_l + body_r) >> 1) + sub_sh;
-                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 3) >> 2, 27500);
+                    /* WEEP STRNG: expressive chamber cello/viola ensemble with delicate rosin air */
+                    int32_t st1 = (dsp_tri(v->ph1) >> 1) + (dsp_saw(v->ph1) >> 3);
+                    int32_t st2 = (dsp_tri(v->ph2) >> 1) + (dsp_saw(v->ph2) >> 3);
+                    int32_t air = dsp_noise_q15() >> 6;
+                    sig = clamp_q15(((st1 + st2) >> 1) + (dsp_tri(v->ph2 >> 1) >> 2) + air);
+                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 3) >> 2, s_qd);
                 } else if (eng == 2u) {
-                    /* CRYPT ORG: hollow dark cathedral organ */
-                    sig = (dsp_sin(v->ph1) >> 1) + (dsp_sin(v->ph1 * 3u) >> 4) + (dsp_tri(v->ph2 >> 1) >> 2);
-                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 3) >> 2, 26000);
+                    /* ASH CHOIR: fragile breathy ghost choir with soft formant warmth */
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), s_timb * 72);
+                    int32_t breath = dsp_noise_q15() >> 5;
+                    sig = clamp_q15((dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) +
+                                    (dsp_tri(v->ph2) >> 2) + (dsp_sin(v->ph1 >> 1) >> 2) + breath);
+                    sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
                 } else if (eng == 3u) {
-                    /* GLASS FOG: icy FM shimmer haze */
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), (int32_t)ps->timbre * 150);
+                    /* REED LAMNT: antique worn pump-organ / harmonium reeds with nostalgic beating */
+                    int32_t r1 = (dsp_tri(v->ph1) >> 1) + (dsp_sin(v->ph1 * 3u) >> 3);
+                    int32_t r2 = (dsp_tri(v->ph2) >> 2) + (dsp_sin(v->ph2 >> 1) >> 2);
+                    sig = clamp_q15(r1 + r2);
+                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 3) >> 2, 25500);
+                } else if (eng == 4u) {
+                    /* GLASS VEIL: translucent fragile FM glass mist over hollow sub foundation */
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), s_timb * 135);
                     sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 15)) >> 1) + (dsp_sin(v->ph2 >> 1) >> 2);
                     sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
-                } else if (eng == 4u) {
-                    /* CELLO MIST: expressive dark weeping strings */
-                    sig = (dsp_tri(v->ph1) >> 1) + (dsp_saw(v->ph1) >> 2) + (dsp_tri(v->ph2 >> 1) >> 2);
-                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 3) >> 2, s_qd);
                 } else {
-                    /* ASH BRASS: foreboding dark swell (smooth, never harsh) */
-                    int32_t fsw = clamp_i32(((s_f * 3) >> 2) + (v->fenv >> 5), 220, 18000);
-                    sig = (dsp_tri(v->ph1) >> 1) + (dsp_saw(v->ph2) >> 3) + (dsp_sin(v->ph1 >> 1) >> 2);
-                    sig = dsp_svf_lp(&v->svf, sig, fsw, s_qd);
+                    /* LAST BREAT: hushed hollow wooden flute-pad choir with airy sigh */
+                    int32_t air = mul_q15(dsp_noise_q15() >> 4, 8000 + (v->fenv >> 2));
+                    sig = clamp_q15((dsp_sin(v->ph1) >> 1) + (dsp_sin(v->ph2) >> 2) +
+                                    (dsp_sin(v->ph1 >> 1) >> 3) + air);
+                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 7) >> 3, 27000);
                 }
 
-                int32_t out = mul_q15(mul_q15(sig, v->env), s_lvl) >> 2;
+                int32_t out = mul_q15(mul_q15(mul_q15(sig, v->env), grief_trem_q15), s_lvl) >> 2;
                 int32_t abs_o = out < 0 ? -out : out;
                 if (abs_o > m_s) m_s = abs_o;
                 int32_t ol = (i == 0u) ? out : ((i == 1u) ? ((out * 3) >> 2) : (out >> 1));
@@ -580,14 +624,16 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
             }
         }
 
-        /* ==================== LAYER 2: BELLS (3-Voice Relics/Chimes) ==================== */
+        /* ==================== LAYER 2: BELLS (3-Voice Lullaby & Elegy Leads) ==================== */
         if (b_lvl > 0) {
             uint32_t i;
+            uint8_t eng = pb->engine % ENGINES_PER_LAYER;
             for (i = 0; i < 3u; i++) {
                 poly_voice_t *v = &s->bells[i];
                 if (v->gate) {
-                    /* Percussive chimes naturally decay even if held, unless attack is slow */
-                    if (pb->attack >= 36u) {
+                    /* CLAY FLUTE (eng 1) or slow-attack bells swell & sing gently while gated;
+                     * percussive chimes/piano/box decay naturally with fragile tails! */
+                    if (eng == 1u || pb->attack >= 36u) {
                         v->env += b_atk;
                         if (v->env > 32767) v->env = 32767;
                     } else {
@@ -600,42 +646,58 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                 }
                 if (v->env == 0) continue;
 
-                v->fenv = mul_q15(v->fenv, 32728);
-                uint32_t inc = v->inc >> pitch_drop_shift;
+                v->fenv = mul_q15(v->fenv, 32724);
+                uint32_t inc = (v->inc >> pitch_drop_shift) + ((uint32_t)b_vib << 3);
+                /* Dying music-box / fading-breath subtle pitch sag as note decays */
+                {
+                    uint32_t sag_d = (uint32_t)(2u + (uint32_t)(b_det_e >> 5) + (uint32_t)(grief >> 4));
+                    uint32_t sag = ((inc >> 11) * (uint32_t)((32767 - v->env) >> 11) * sag_d) >> 6;
+                    if (inc > sag + 100u) inc -= sag;
+                }
                 v->ph1 += inc;
-                uint8_t eng = pb->engine % ENGINES_PER_LAYER;
                 int32_t sig = 0;
                 if (eng == 0u) {
-                    /* RUIN BELL: eerie crystalline 2.75x cathedral bell (smooth FM) */
-                    v->mod_ph += (inc << 1) + (inc >> 1) + (inc >> 2);
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 145));
-                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 14));
-                } else if (eng == 1u) {
-                    /* GLASS HARP: crystalline sine + delicate 3x harmonic */
-                    v->mod_ph += inc * 3u;
-                    sig = (dsp_sin(v->ph1) >> 1) + mul_q15(dsp_sin(v->mod_ph), (v->fenv >> 2));
-                } else if (eng == 2u) {
-                    /* MUSIC BOX: antique detuned lost-childhood chime */
-                    v->ph2    += inc + (inc >> 8);
+                    /* LULL BOX: antique winding lullaby music box (delicate tine ping + detuned sighing body) */
+                    v->ph2    += inc + (inc >> 8) + ((inc >> 11) * (uint32_t)(b_det_e >> 4));
                     v->mod_ph += inc << 2;
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, 10000));
-                    sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) + (dsp_sin(v->ph2) >> 2);
-                } else if (eng == 3u) {
-                    /* CRYPT PLK: dark resonant plucked string */
-                    sig = (dsp_saw(v->ph1) >> 1) + (dsp_tri(v->ph1) >> 1);
-                    int32_t pf = clamp_i32((b_f >> 2) + mul_q15(v->fenv, b_f), 260, 24000);
-                    sig = dsp_svf_lp(&v->svf, sig, pf, 21000);
-                } else if (eng == 4u) {
-                    /* IRON GONG: haunting smooth metallic bowl (1.41x beating partials) */
-                    v->mod_ph += inc + (inc >> 2) + (inc >> 3) + (inc >> 5);
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 130 + 5000));
-                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 14));
-                    sig = dsp_svf_lp(&v->svf, sig, b_f, 22000);
-                } else {
-                    /* WARM TINES: melancholic dusty electric tines */
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, 9200 + b_timb * 48));
+                    sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) + (dsp_sin(v->ph2) >> 2) +
+                          mul_q15(dsp_sin(v->mod_ph), v->fenv >> 4);
+                } else if (eng == 1u) {
+                    /* CLAY FLUTE: warm breathy ceramic vessel flute (tender hollow sine + airy breath!) */
                     v->mod_ph += inc << 1;
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 115));
-                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 14));
+                    int32_t breath = mul_q15(dsp_noise_q15() >> 3, (v->fenv >> 2) + 3200);
+                    int32_t body = (dsp_sin(v->ph1) >> 1) + (dsp_sin(v->mod_ph) >> 4);
+                    sig = dsp_svf_lp(&v->svf, clamp_q15(body + breath), clamp_i32(b_f + 1600, 900, 22000), 25000);
+                } else if (eng == 2u) {
+                    /* FELT PIANO: intimate muted felt-hammer lullaby piano (warm wooden body, zero harshness) */
+                    v->ph2    += inc + (inc >> 10);
+                    v->mod_ph += inc << 1;
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, 5400 + b_timb * 68));
+                    int32_t felt = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) +
+                                   (dsp_tri(v->ph2) >> 2) + (dsp_sin(v->ph1 >> 1) >> 4);
+                    int32_t pf = clamp_i32((b_f >> 2) + mul_q15(v->fenv, (b_f * 3) >> 2), 400, 18000);
+                    sig = dsp_svf_lp(&v->svf, clamp_q15(felt), pf, 25000);
+                } else if (eng == 3u) {
+                    /* TIN HARP: fragile plucked celesta / wooden harp with shimmering 3x partial */
+                    v->mod_ph += inc * 3u;
+                    int32_t plk = (dsp_tri(v->ph1) >> 1) + mul_q15(dsp_sin(v->mod_ph), v->fenv >> 2);
+                    int32_t pf = clamp_i32((b_f >> 2) + mul_q15(v->fenv, b_f), 320, 22000);
+                    sig = dsp_svf_lp(&v->svf, plk, pf, 21500);
+                } else if (eng == 4u) {
+                    /* TOLL BELL: solemn distant clock-tower bronze bell (2.41x minor-third partial + 0.5x hum!) */
+                    v->ph2    += inc >> 1; /* deep bronze hum tone */
+                    v->mod_ph += (inc << 1) + (inc >> 1) - (inc >> 4); /* ~2.43x haunting minor bell overtone */
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, b_timb * 135 + 4800));
+                    sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) + (dsp_sin(v->ph2) >> 2);
+                    sig = dsp_svf_lp(&v->svf, sig, b_f, 23500);
+                } else {
+                    /* TEAR CHIME: weeping glass chime with beating 1.5x fifth & delicate crystalline tail */
+                    v->ph2    += inc + (inc >> 1) + (inc >> 9);
+                    v->mod_ph += inc * 3u;
+                    sig = (dsp_sin(v->ph1) >> 1) +
+                          mul_q15(dsp_sin(v->ph2), (v->fenv >> 2) + 4096) +
+                          mul_q15(dsp_sin(v->mod_ph), v->fenv >> 3);
                 }
 
                 int32_t out = mul_q15(mul_q15(sig, v->env), b_lvl) >> 2;

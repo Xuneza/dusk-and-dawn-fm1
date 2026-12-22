@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.0.0 — Portable Application Core ("The Hero Is Lost")
+ * Dusk & Dawn v2.2.0 — Portable Application Core ("The Hero Is Lost")
  *
- * Full-customization dark ambient seed synth controller for M-VAVE FM-1:
+ * Full-customization melancholic generative seed synth controller for M-VAVE FM-1:
  *   - 100% real printed FM-1 buttons & knobs (zero nonexistent "ENC" references)
- *   - Zero stuck notes: IRQ-locked voice writes, per-key ownership table, Note Hold Latch,
- *     zero-keys-held guard (when unlatched), and HOME-double-tap All Notes Off panic
+ *   - Purely generative: 27 keys & USB-MIDI notes sculpt the live World Seed & motif memory
+ *     (no live note playback over the generative world; zero stuck-note risk)
+ *   - Dedicated Global Instrument Frequency knobs in GLO Page 1 (KNOB 1..4 = DRON/SHAD/BELL/ATMO)
  *   - 4 Customizable LED Modes: LANTERN, THEORY, NIGHT, STEALTH + Scale Swap LED flash
  */
 #pragma once
@@ -23,42 +24,33 @@ static void plat_audio_unlock(void);
 static void plat_led_clear_all(void);
 static void plat_led_set(uint32_t id, uint8_t level); /* 0=off, 1=dim, 2=lit, 3=breath */
 
-/* Per-physical-key sounding note tracker (eliminates ALL stuck-note bugs!) */
 static uint32_t app_prev_keys = 0;
-static uint8_t  app_key_active[KEY_COUNT];
-static uint8_t  app_key_lay[KEY_COUNT];
-static uint8_t  app_key_midi[KEY_COUNT];
-static uint8_t  app_key_triad[KEY_COUNT][3];
-static uint8_t  app_key_is_chord[KEY_COUNT];
 
-static void app_release_key(uint32_t i)
+static void app_format_seed_toast(const char *prefix, uint32_t seed, uint16_t col, uint32_t now_ms)
 {
-    if (i >= KEY_COUNT || !app_key_active[i]) return;
-    plat_audio_lock();
-    if (app_key_is_chord[i]) {
-        uint32_t c;
-        for (c = 0; c < 3u; c++) {
-            synth_note_off_ex(&g_synth, app_key_lay[i], app_key_triad[i][c], VOICE_OWNER_LIVE);
-            plat_midi_send((uint8_t)(0x80u + app_key_lay[i]), app_key_triad[i][c], 0);
-        }
-        app_key_is_chord[i] = 0;
-    } else if (app_key_midi[i]) {
-        synth_note_off_ex(&g_synth, app_key_lay[i], app_key_midi[i], VOICE_OWNER_LIVE);
-        plat_midi_send((uint8_t)(0x80u + app_key_lay[i]), app_key_midi[i], 0);
-        app_key_midi[i] = 0;
-    }
-    plat_audio_unlock();
-    app_key_active[i] = 0;
+    char msg[30];
+    uint32_t k = 0, j = 0;
+    while (prefix[j] && k < 18u) msg[k++] = prefix[j++];
+    msg[k++] = '#';
+    uint32_t v = seed % 1000000u;
+    char d[6];
+    int32_t p;
+    for (p = 5; p >= 0; p--) { d[p] = (char)('0' + (v % 10u)); v /= 10u; }
+    for (p = 0; p < 6 && k + 1u < sizeof(msg); p++) msg[k++] = d[p];
+    msg[k] = '\0';
+    ui_toast(msg, col, now_ms, 1400);
 }
 
-static void app_release_all_live_keys(void)
+/* Feed a pitch from the 27-key panel or USB-MIDI directly into the living World Seed & motif memory! */
+static void app_feed_seed_key(uint8_t raw_midi, uint32_t now_ms)
 {
-    uint32_t i;
-    for (i = 0; i < KEY_COUNT; i++) app_release_key(i);
+    uint32_t ts = now_ms ? now_ms : 1u;
     plat_audio_lock();
-    synth_release_owner(&g_synth, VOICE_OWNER_LIVE);
+    uint32_t ns = gen_inject_key_seed(&g_gen, &g_synth, raw_midi);
     plat_audio_unlock();
-    g_gen.latched_keys = 0;
+    gen_format_note(g_gen.last_input_midi, g_ui.last_note);
+    g_ui.seed_flash_ms = ts;
+    app_format_seed_toast("SEED ", ns, COL_AMBER, now_ms);
 }
 
 static void app_init(uint32_t flash_jedec, uint8_t flash_ok)
@@ -66,15 +58,10 @@ static void app_init(uint32_t flash_jedec, uint8_t flash_ok)
     uint32_t i;
     synth_init(&g_synth);
     for (i = 0; i < sizeof(g_ui); i++) ((uint8_t *)&g_ui)[i] = 0;
-    for (i = 0; i < KEY_COUNT; i++) {
-        app_key_active[i]   = 0;
-        app_key_lay[i]      = 0;
-        app_key_midi[i]     = 0;
-        app_key_is_chord[i] = 0;
-    }
     app_prev_keys = 0;
 
     g_ui.mode            = MODE_SPLASH;
+    g_ui.custom_page     = 0u; /* GLO opens directly on Global Instrument Frequency knobs! */
     g_ui.theme           = THEME_LANTERN;
     g_ui.led_mode        = LED_LANTERN;
     g_ui.auto_play       = 1;
@@ -100,24 +87,13 @@ static void app_audio_render(int32_t *out_q23, uint32_t frames)
     synth_render(&g_synth, out_q23, frames);
 }
 
-/* Incoming USB-MIDI note & CC handler */
+/* Incoming USB-MIDI handler: Note-On feeds the World Seed (no live play); CCs sculpt sound & freq */
 static void app_on_midi_in(uint8_t status, uint8_t d1, uint8_t d2)
 {
     uint8_t type = status & 0xF0u;
-    uint8_t ch   = status & 0x0Fu;
-    uint8_t lay  = (ch < LAY_COUNT) ? ch : g_gen.active_layer;
     if (type == 0x90u && d2 > 0u) {
-        uint8_t note = g_gen.scale_lock ? gen_scale_snap(g_gen.scale, g_gen.root, d1) : d1;
-        plat_audio_lock();
-        synth_note_on_ex(&g_synth, lay, note, d2, VOICE_OWNER_MIDI);
-        plat_audio_unlock();
-        gen_format_note(note, g_ui.last_note);
-    } else if (type == 0x80u || (type == 0x90u && d2 == 0u)) {
-        plat_audio_lock();
-        synth_note_off_ex(&g_synth, lay, d1, VOICE_OWNER_MIDI);
-        if (g_gen.scale_lock)
-            synth_note_off_ex(&g_synth, lay, gen_scale_snap(g_gen.scale, g_gen.root, d1), VOICE_OWNER_MIDI);
-        plat_audio_unlock();
+        uint8_t m = d1 < 24u ? 24u : (d1 > 108u ? 108u : d1);
+        app_feed_seed_key(m, g_ui.last_tick_ms ? g_ui.last_tick_ms : 1u);
     } else if (type == 0xB0u) {
         if (d1 == 123u) {
             plat_audio_lock();
@@ -125,11 +101,17 @@ static void app_on_midi_in(uint8_t status, uint8_t d1, uint8_t d2)
             plat_audio_unlock();
             return;
         }
-        layer_params_t *lp = &g_synth.lay[g_gen.active_layer];
+        layer_params_t *lp = &g_synth.lay[g_gen.active_layer % LAY_COUNT];
         if (d1 == 20u || d1 == 74u) lp->cutoff = d2;
         if (d1 == 21u || d1 == 71u) lp->timbre = d2;
         if (d1 == 22u || d1 == 91u) g_synth.fx.verb_mix = d2;
         if (d1 == 23u)              g_gen.density = (uint8_t)((d2 * 100u) / 127u);
+        /* CC 24..27 directly modulate Global Instrument Frequency (DRON / SHAD / BELL / ATMO)! */
+        if (d1 >= 24u && d1 <= 27u) {
+            uint8_t li = (uint8_t)(d1 - 24u);
+            g_gen.lay_freq[li] = (uint8_t)((d2 * 100u) / 127u);
+            if (li == LAY_ATMOS) g_synth.atmos_activity = g_gen.lay_freq[LAY_ATMOS];
+        }
     }
 }
 
@@ -139,21 +121,6 @@ static void app_clamp_add(uint8_t *val, int32_t delta, uint8_t lo, uint8_t hi)
     if (v < (int32_t)lo) v = (int32_t)lo;
     if (v > (int32_t)hi) v = (int32_t)hi;
     *val = (uint8_t)v;
-}
-
-static void app_format_seed_toast(const char *prefix, uint32_t seed, uint16_t col, uint32_t now_ms)
-{
-    char msg[30];
-    uint32_t k = 0, j = 0;
-    while (prefix[j] && k < 18u) msg[k++] = prefix[j++];
-    msg[k++] = '#';
-    uint32_t v = seed % 1000000u;
-    char d[6];
-    int32_t p;
-    for (p = 5; p >= 0; p--) { d[p] = (char)('0' + (v % 10u)); v /= 10u; }
-    for (p = 0; p < 6 && k + 1u < sizeof(msg); p++) msg[k++] = d[p];
-    msg[k] = '\0';
-    ui_toast(msg, col, now_ms, 1400);
 }
 
 static void app_cycle_scale(int32_t delta, uint32_t now_ms)
@@ -268,6 +235,7 @@ static void app_sync_cycle_phase(uint32_t now_ms, uint8_t force_toast)
         g_gen.cycle_phase     = ph;
         g_gen.culmination     = culm;
         g_gen.culm_toll_stage = 0u;
+        g_gen.final_ost_step  = 0u;
         g_gen.director_phase  = (uint8_t)(ph < 2u ? 0u : (ph < 4u ? 1u : (ph < 6u ? 2u : 3u)));
         if (ph < (CYCLE_PHASE_COUNT - 1u)) g_synth.culmination_shimmer = 0u;
         gen_update_tempo(&g_gen);
@@ -277,7 +245,7 @@ static void app_sync_cycle_phase(uint32_t now_ms, uint8_t force_toast)
         plat_audio_lock();
         g_gen.culmination = culm;
         g_synth.culmination_shimmer = culm;
-        if (ph == (CYCLE_PHASE_COUNT - 1u) && g_gen.playing && !g_synth.lay[LAY_BELLS].mute) {
+        if (ph == (CYCLE_PHASE_COUNT - 1u) && g_gen.playing && !g_synth.lay[LAY_BELLS].mute && g_gen.lay_freq[LAY_BELLS] > 0u) {
             if (culm >= 36u && g_gen.culm_toll_stage == 0u) {
                 g_gen.culm_toll_stage = 1u;
                 synth_note_on_ex(&g_synth, LAY_BELLS, (uint8_t)(60u + (g_gen.root % 12u)), 104u, VOICE_OWNER_GEN);
@@ -336,15 +304,13 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
     /* ---- 2. Printed Panel Buttons ---- */
     if (btn_pressed & (1u << BTN_HOME)) {
         if (g_ui.mode == MODE_WORLD) {
-            /* Pressing HOME while already in WORLD = instant All Notes Off + Unfreeze panic */
-            app_release_all_live_keys();
-            g_gen.hold_latch       = 0;
+            /* Pressing HOME while already in WORLD = instant Voices & Freeze reset */
             g_synth.fx.freeze      = 0;
             g_synth.fx.perf_flags  = 0;
             plat_audio_lock();
             synth_all_notes_off(&g_synth);
-            if (g_gen.playing) {
-                synth_note_on_ex(&g_synth, LAY_DRONE, (uint8_t)(36u + g_gen.root), 104, VOICE_OWNER_GEN);
+            if (g_gen.playing && g_gen.lay_freq[LAY_DRONE] > 0u) {
+                synth_note_on_ex(&g_synth, LAY_DRONE, (uint8_t)(48u + g_gen.root), 94, VOICE_OWNER_GEN);
             }
             plat_audio_unlock();
             ui_toast("VOICES RESET", COL_CYAN, now_ms, 900);
@@ -368,7 +334,12 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
     }
     if (btn_pressed & (1u << BTN_GLO)) {
         g_synth.fx.perf_flags = 0;
-        ui_set_mode(MODE_CUSTOM, now_ms);
+        if (g_ui.mode == MODE_CUSTOM) {
+            g_ui.custom_page ^= 1u;
+        } else {
+            g_ui.custom_page = 0u; /* Always open on Global Instrument Frequency knobs! */
+            ui_set_mode(MODE_CUSTOM, now_ms);
+        }
     }
 
     if (btn_pressed & (1u << BTN_PLAY)) {
@@ -376,7 +347,9 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         g_gen.playing ^= 1u;
         if (g_gen.playing) {
             g_gen.sample_acc = g_gen.step_samples;
-            synth_note_on_ex(&g_synth, LAY_DRONE, (uint8_t)(36u + g_gen.root), 104, VOICE_OWNER_GEN);
+            if (g_gen.lay_freq[LAY_DRONE] > 0u) {
+                synth_note_on_ex(&g_synth, LAY_DRONE, (uint8_t)(48u + g_gen.root), 94, VOICE_OWNER_GEN);
+            }
         } else {
             gen_stop_voices(&g_gen, &g_synth);
         }
@@ -387,12 +360,18 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
 
     if (btn_pressed & (1u << BTN_ARP)) {
         if (btn_held & (1u << BTN_SEL)) {
-            /* SEL + ARP: toggle 1-Finger Dark Chords */
-            g_gen.chord_assist ^= 1u;
-            ui_toast(g_gen.chord_assist ? "1-FINGER CHORDS ON" : "1-FINGER CHORDS OFF",
-                     COL_AMBER, now_ms, 1200);
+            /* SEL + ARP: Restore current World's signature theme seed */
+            plat_audio_lock();
+            const dark_realm_t *rm = &DARK_REALMS[g_gen.realm % REALM_COUNT];
+            g_gen.scale = rm->scale;
+            g_gen.root  = rm->root;
+            gen_rebuild_from_seed(&g_gen, rm->seed);
+            gen_sync_synth_dna(&g_gen, &g_synth);
+            plat_audio_unlock();
+            g_ui.seed_flash_ms = ts;
+            app_format_seed_toast("WORLD ", rm->seed, COL_CYAN, now_ms);
         } else {
-            /* ARP: Roll a brand-new deterministic 6-digit World Seed! */
+            /* ARP: Roll a brand-new deterministic 6-digit World Seed with full DNA divergence! */
             plat_audio_lock();
             uint32_t ns = gen_roll_seed(&g_gen, &g_synth, now_ms);
             plat_audio_unlock();
@@ -417,15 +396,13 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
     }
 
     if (btn_pressed & (1u << BTN_LFO)) {
-        /* LFO: Toggle Drone / Note Hold Latch! */
-        g_gen.hold_latch ^= 1u;
-        if (!g_gen.hold_latch) app_release_all_live_keys();
-        ui_toast(g_gen.hold_latch ? "NOTE HOLD LATCH: ON" : "NOTE HOLD LATCH: OFF",
-                 g_gen.hold_latch ? COL_AMBER : COL_DIM, now_ms, 1100);
+        /* LFO: Toggle Motif Lock (holds current seed lullaby phrase steady without drifting) */
+        g_gen.motif_lock ^= 1u;
+        ui_toast(g_gen.motif_lock ? "MOTIF LOCK: ON" : "MOTIF LOCK: OFF",
+                 g_gen.motif_lock ? COL_AMBER : COL_DIM, now_ms, 1100);
     }
 
     if (btn_pressed & (1u << BTN_SEL)) {
-        if (!g_gen.hold_latch) app_release_all_live_keys();
         g_gen.active_layer = (uint8_t)((g_gen.active_layer + 1u) % LAY_COUNT);
     }
 
@@ -435,8 +412,12 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         } else if (g_ui.mode == MODE_FX) {
             g_ui.fx_page ^= 1u;
         } else if (g_ui.mode == MODE_CUSTOM) {
-            g_gen.scale_lock ^= 1u;
-            ui_toast(g_gen.scale_lock ? "SCALE LOCK: ON" : "SCALE LOCK: FREE PLAY", COL_VIOLET, now_ms, 1000);
+            if (btn_held & (1u << BTN_SEL)) {
+                g_gen.scale_lock ^= 1u;
+                ui_toast(g_gen.scale_lock ? "SEED SNAP: SCALE" : "SEED SNAP: FREE", COL_VIOLET, now_ms, 1000);
+            } else {
+                g_ui.custom_page ^= 1u;
+            }
         } else if (g_ui.mode == MODE_WORLD && (btn_held & (1u << BTN_SEL))) {
             /* SEL + EDIT in WORLD: step forward 1 phase cleanly (Final Hour -> Dawn 1 triggers rebirth!) */
             uint8_t next_ph = (uint8_t)((g_gen.cycle_phase + 1u) % CYCLE_PHASE_COUNT);
@@ -459,9 +440,8 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         } else if (g_ui.mode == MODE_SOUND) {
             if (g_synth.lay[g_gen.active_layer].octave > -2) g_synth.lay[g_gen.active_layer].octave--;
         } else {
-            if (!g_gen.hold_latch) app_release_all_live_keys();
             if (g_gen.octave_shift > -2) g_gen.octave_shift--;
-            ui_toast("OCTAVE DOWN", COL_DIM, now_ms, 700);
+            ui_toast("SEED OCT DOWN", COL_DIM, now_ms, 700);
         }
     }
     if (btn_pressed & (1u << BTN_OCT_UP)) {
@@ -474,9 +454,8 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         } else if (g_ui.mode == MODE_SOUND) {
             if (g_synth.lay[g_gen.active_layer].octave < 2) g_synth.lay[g_gen.active_layer].octave++;
         } else {
-            if (!g_gen.hold_latch) app_release_all_live_keys();
             if (g_gen.octave_shift < 2) g_gen.octave_shift++;
-            ui_toast("OCTAVE UP", COL_DIM, now_ms, 700);
+            ui_toast("SEED OCT UP", COL_DIM, now_ms, 700);
         }
     }
 
@@ -494,7 +473,6 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
 
     /* ---- 3. Printed Rotary Knobs (SELECT, ALGORITHM, PRESETS, KNOB 1..4) ---- */
     if (enc_delta[ENC_SELECT]) {
-        if (!g_gen.hold_latch) app_release_all_live_keys();
         int32_t nl = ((int32_t)g_gen.active_layer + enc_delta[ENC_SELECT]) % (int32_t)LAY_COUNT;
         if (nl < 0) nl += (int32_t)LAY_COUNT;
         g_gen.active_layer = (uint8_t)nl;
@@ -509,7 +487,7 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             g_synth.lay[lay].engine = (uint8_t)ne;
             ui_toast(ENGINE_NAMES[lay][ne], LAYER_COLS[lay], now_ms, 1000);
         } else {
-            /* Browse the 12 curated Dark Realms! */
+            /* Browse the 12 original bittersweet healing-lullaby Worlds! */
             int32_t nr = ((int32_t)g_gen.realm + enc_delta[ENC_PRESETS]) % (int32_t)REALM_COUNT;
             if (nr < 0) nr += (int32_t)REALM_COUNT;
             plat_audio_lock();
@@ -524,11 +502,12 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         if (btn_held & (1u << BTN_EDIT)) {
             app_cycle_scale(enc_delta[ENC_ALGORITHM], now_ms);
         } else if (g_ui.mode == MODE_SEED) {
-            /* Fine-dial exact 6-digit Seed! */
+            /* Fine-dial exact 6-digit Seed & sync full Seed DNA! */
             int32_t ns = ((int32_t)g_gen.seed + enc_delta[ENC_ALGORITHM]) % 1000000;
             if (ns < 0) ns += 1000000;
             plat_audio_lock();
             gen_rebuild_from_seed(&g_gen, (uint32_t)ns);
+            gen_sync_synth_dna(&g_gen, &g_synth);
             plat_audio_unlock();
             g_ui.seed_flash_ms = ts;
         } else {
@@ -579,38 +558,50 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             if (enc_delta[ENC_KNOB4]) { app_clamp_add(&g_synth.fx.master_filt, enc_delta[ENC_KNOB4] * 4, 0, 127); g_ui.knob_anim_ms[3] = ts; }
         }
     } else {
-        /* MODE_CUSTOM (GLO): Level, Visual Theme, LED Preset, Musical Root */
-        if (enc_delta[ENC_KNOB1]) { app_clamp_add(&lp->level, enc_delta[ENC_KNOB1] * 4, 0, 127); g_ui.knob_anim_ms[0] = ts; }
-        if (enc_delta[ENC_KNOB2]) {
-            int32_t nt = ((int32_t)g_ui.theme + (enc_delta[ENC_KNOB2] > 0 ? 1 : -1)) % (int32_t)THEME_COUNT;
-            if (nt < 0) nt += (int32_t)THEME_COUNT;
-            g_ui.theme = (uint8_t)nt;
-            g_ui.knob_anim_ms[1] = ts;
-            ui_toast(UI_THEMES[g_ui.theme].name, UI_THEMES[g_ui.theme].lantern, now_ms, 900);
-        }
-        if (enc_delta[ENC_KNOB3]) {
-            int32_t nl = ((int32_t)g_ui.led_mode + (enc_delta[ENC_KNOB3] > 0 ? 1 : -1)) % (int32_t)LED_COUNT;
-            if (nl < 0) nl += (int32_t)LED_COUNT;
-            g_ui.led_mode = (uint8_t)nl;
-            g_ui.knob_anim_ms[2] = ts;
-        }
-        if (enc_delta[ENC_KNOB4]) {
-            int32_t nr = ((int32_t)g_gen.root + (enc_delta[ENC_KNOB4] > 0 ? 1 : -1)) % 12;
-            if (nr < 0) nr += 12;
-            g_gen.root = (uint8_t)nr;
-            g_ui.scale_flash_until = now_ms + 1100u;
-            g_ui.knob_anim_ms[3] = ts;
-            if (g_gen.playing) {
-                plat_audio_lock();
-                synth_note_on_ex(&g_synth, LAY_DRONE, (uint8_t)(36u + g_gen.root), 104, VOICE_OWNER_GEN);
-                plat_audio_unlock();
+        /* MODE_CUSTOM (GLO):
+         * Page 0 (default): KNOB 1..4 = Global Instrument Frequency (DRON / SHAD / BELL / ATMO, 0..100%)
+         * Page 1          : KNOB 1..4 = Active Layer Level, Visual Theme, LED Preset, Musical Root */
+        if (g_ui.custom_page == 0u) {
+            if (enc_delta[ENC_KNOB1]) { app_clamp_add(&g_gen.lay_freq[LAY_DRONE], enc_delta[ENC_KNOB1] * 4, 0, 100); g_ui.knob_anim_ms[0] = ts; }
+            if (enc_delta[ENC_KNOB2]) { app_clamp_add(&g_gen.lay_freq[LAY_SHADE], enc_delta[ENC_KNOB2] * 4, 0, 100); g_ui.knob_anim_ms[1] = ts; }
+            if (enc_delta[ENC_KNOB3]) { app_clamp_add(&g_gen.lay_freq[LAY_BELLS], enc_delta[ENC_KNOB3] * 4, 0, 100); g_ui.knob_anim_ms[2] = ts; }
+            if (enc_delta[ENC_KNOB4]) {
+                app_clamp_add(&g_gen.lay_freq[LAY_ATMOS], enc_delta[ENC_KNOB4] * 4, 0, 100);
+                g_synth.atmos_activity = g_gen.lay_freq[LAY_ATMOS];
+                g_ui.knob_anim_ms[3] = ts;
+            }
+        } else {
+            if (enc_delta[ENC_KNOB1]) { app_clamp_add(&lp->level, enc_delta[ENC_KNOB1] * 4, 0, 127); g_ui.knob_anim_ms[0] = ts; }
+            if (enc_delta[ENC_KNOB2]) {
+                int32_t nt = ((int32_t)g_ui.theme + (enc_delta[ENC_KNOB2] > 0 ? 1 : -1)) % (int32_t)THEME_COUNT;
+                if (nt < 0) nt += (int32_t)THEME_COUNT;
+                g_ui.theme = (uint8_t)nt;
+                g_ui.knob_anim_ms[1] = ts;
+                ui_toast(UI_THEMES[g_ui.theme].name, UI_THEMES[g_ui.theme].lantern, now_ms, 900);
+            }
+            if (enc_delta[ENC_KNOB3]) {
+                int32_t nl = ((int32_t)g_ui.led_mode + (enc_delta[ENC_KNOB3] > 0 ? 1 : -1)) % (int32_t)LED_COUNT;
+                if (nl < 0) nl += (int32_t)LED_COUNT;
+                g_ui.led_mode = (uint8_t)nl;
+                g_ui.knob_anim_ms[2] = ts;
+            }
+            if (enc_delta[ENC_KNOB4]) {
+                int32_t nr = ((int32_t)g_gen.root + (enc_delta[ENC_KNOB4] > 0 ? 1 : -1)) % 12;
+                if (nr < 0) nr += 12;
+                g_gen.root = (uint8_t)nr;
+                g_ui.scale_flash_until = now_ms + 1100u;
+                g_ui.knob_anim_ms[3] = ts;
+                if (g_gen.playing && g_gen.lay_freq[LAY_DRONE] > 0u) {
+                    plat_audio_lock();
+                    synth_note_on_ex(&g_synth, LAY_DRONE, (uint8_t)(48u + g_gen.root), 94, VOICE_OWNER_GEN);
+                    plat_audio_unlock();
+                }
             }
         }
     }
 
-    /* ---- 4. 27 Physical Keyboard Keys (100% Stuck-Note Proof!) ---- */
+    /* ---- 4. 27 Physical Keyboard Keys (Pure Generative Seed Input + Mode Controls) ---- */
     uint32_t k_down = keys_now & ~app_prev_keys;
-    uint32_t k_up   = app_prev_keys & ~keys_now;
     app_prev_keys   = keys_now;
     g_gen.held_keys = keys_now;
 
@@ -621,13 +612,6 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             if (keys_now & (1u << WHITE_KEY_IDX[i])) pf |= (uint8_t)(1u << i);
         }
         g_synth.fx.perf_flags = pf;
-    }
-
-    /* Key Releases FIRST (unless Note Hold Latch is ON) */
-    if (!g_gen.hold_latch) {
-        for (i = 0; i < KEY_COUNT; i++) {
-            if (k_up & (1u << i)) app_release_key(i);
-        }
     }
 
     /* Key Presses */
@@ -674,51 +658,11 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             continue;
         }
 
-        /* MODE_WORLD & MODE_SOUND: Playable dark ambient keyboard! */
+        /* MODE_WORLD & MODE_SOUND: 27 Keys sculpt the living World Seed & Motif (zero live notes!) */
         int32_t raw_m = KEY_MIDI_BASE + (int32_t)i + (int32_t)g_gen.octave_shift * 12;
         if (raw_m < 24) raw_m = 24;
         if (raw_m > 108) raw_m = 108;
-        uint8_t note = g_gen.scale_lock ? gen_scale_snap(g_gen.scale, g_gen.root, (uint8_t)raw_m) : (uint8_t)raw_m;
-        uint8_t lay  = g_gen.active_layer % LAY_COUNT;
-        gen_format_note(note, g_ui.last_note);
-
-        if (g_gen.hold_latch) {
-            /* In Latch mode, pressing a new key replaces previous latched live notes cleanly */
-            app_release_all_live_keys();
-            g_gen.latched_keys = 1u << i;
-        }
-
-        if (g_gen.chord_assist && (lay == LAY_SHADE || lay == LAY_BELLS)) {
-            uint8_t tri[3];
-            gen_build_dark_voicing(g_gen.scale, g_gen.root, note, tri);
-            app_key_active[i]   = 1;
-            app_key_lay[i]      = lay;
-            app_key_is_chord[i] = 1;
-            plat_audio_lock();
-            uint32_t c;
-            for (c = 0; c < 3u; c++) {
-                app_key_triad[i][c] = tri[c];
-                synth_note_on_ex(&g_synth, lay, tri[c], 96, VOICE_OWNER_LIVE);
-                plat_midi_send((uint8_t)(0x90u + lay), tri[c], 96);
-            }
-            plat_audio_unlock();
-        } else {
-            app_key_active[i]   = 1;
-            app_key_lay[i]      = lay;
-            app_key_midi[i]     = note;
-            app_key_is_chord[i] = 0;
-            plat_audio_lock();
-            synth_note_on_ex(&g_synth, lay, note, 108, VOICE_OWNER_LIVE);
-            plat_audio_unlock();
-            plat_midi_send((uint8_t)(0x90u + lay), note, 108);
-        }
-    }
-
-    /* Ironclad zero-stuck-note safety net when not latched */
-    if (!g_gen.hold_latch && keys_now == 0u) {
-        plat_audio_lock();
-        synth_release_owner(&g_synth, VOICE_OWNER_LIVE);
-        plat_audio_unlock();
+        app_feed_seed_key((uint8_t)raw_m, now_ms);
     }
 }
 
@@ -729,7 +673,7 @@ static void app_update_leds(uint32_t now_ms)
     plat_led_clear_all();
     if (g_ui.mode == MODE_SPLASH || g_ui.led_mode == LED_STEALTH) return;
 
-    uint8_t dim_lv = (g_ui.led_mode == LED_NIGHT) ? 1u : 1u;
+    uint8_t dim_lv = 1u;
     uint8_t lit_lv = (g_ui.led_mode == LED_NIGHT) ? 1u : 2u;
 
     /* Panel buttons */
@@ -739,8 +683,8 @@ static void app_update_leds(uint32_t now_ms)
     plat_led_set(BTN_FX,   g_ui.mode == MODE_FX     ? lit_lv : 0);
     plat_led_set(BTN_GLO,  g_ui.mode == MODE_CUSTOM ? lit_lv : 0);
     plat_led_set(BTN_PLAY, g_gen.playing ? 3 : dim_lv);
-    plat_led_set(BTN_LFO,  g_gen.hold_latch ? 3 : 0);
-    plat_led_set(BTN_ARP,  g_gen.chord_assist ? lit_lv : dim_lv);
+    plat_led_set(BTN_LFO,  g_gen.motif_lock ? 3 : 0);
+    plat_led_set(BTN_ARP,  dim_lv);
 
     /* Scale swap flash illuminates scale notes clearly in any non-stealth mode */
     if ((int32_t)(g_ui.scale_flash_until - now_ms) > 0 && g_ui.mode != MODE_SEED) {
@@ -766,21 +710,22 @@ static void app_update_leds(uint32_t now_ms)
         }
     } else if (g_ui.mode == MODE_CUSTOM) {
         for (i = 0; i < LAY_COUNT; i++) {
-            plat_led_set(KEY_LED(WHITE_KEY_IDX[i]), g_synth.lay[i].mute ? 0 : lit_lv);
+            uint8_t active = (!g_synth.lay[i].mute && g_gen.lay_freq[i] > 0u) ? 1u : 0u;
+            plat_led_set(KEY_LED(WHITE_KEY_IDX[i]), active ? lit_lv : 0u);
         }
     } else if (g_ui.led_mode == LED_THEORY) {
         for (i = 0; i < KEY_COUNT; i++) {
             uint8_t midi = (uint8_t)(KEY_MIDI_BASE + i);
-            if ((g_gen.held_keys | g_gen.latched_keys) & (1u << i))     plat_led_set(KEY_LED(i), 2);
+            if (g_gen.held_keys & (1u << i))                            plat_led_set(KEY_LED(i), 2);
             else if (gen_scale_is_root(g_gen.scale, g_gen.root, midi))  plat_led_set(KEY_LED(i), 3);
             else if (gen_scale_contains(g_gen.scale, g_gen.root, midi)) plat_led_set(KEY_LED(i), 1);
         }
     } else {
-        /* LED_LANTERN / LED_NIGHT: living ambient glow synced to held keys, roots & chimes */
+        /* LED_LANTERN / LED_NIGHT: living ambient glow synced to seed input, roots & chimes */
         uint32_t wave = (now_ms >> 7) % KEY_COUNT;
         for (i = 0; i < KEY_COUNT; i++) {
             uint8_t midi = (uint8_t)(KEY_MIDI_BASE + i);
-            if ((g_gen.held_keys | g_gen.latched_keys) & (1u << i))    plat_led_set(KEY_LED(i), 2);
+            if (g_gen.held_keys & (1u << i))                           plat_led_set(KEY_LED(i), 2);
             else if (gen_scale_is_root(g_gen.scale, g_gen.root, midi)) plat_led_set(KEY_LED(i), 3);
             else if (i == wave && g_gen.playing)                       plat_led_set(KEY_LED(i), 1);
         }

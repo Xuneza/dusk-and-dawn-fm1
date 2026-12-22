@@ -10,10 +10,10 @@
 
 /* ---- Firmware Identity (The Firmware Hub unique FM-1_ ID) ---- */
 #ifndef DUSKDAWN_ID
-#define DUSKDAWN_ID "FM-1_7390211"
+#define DUSKDAWN_ID "FM-1_7390220"
 #endif
 #ifndef DUSKDAWN_VER
-#define DUSKDAWN_VER "2.1.1"
+#define DUSKDAWN_VER "2.2.0"
 #endif
 #define DUSKDAWN_NAME "Dusk & Dawn"
 
@@ -97,9 +97,9 @@ static const int8_t KEY_TO_STEP[27] = {
 
 /* ---- 4 Mixable Procedural Ambient Soundscape Layers ---- */
 enum {
-    LAY_DRONE = 0, /* Abyssal Sub, Reese Fog, Cathedral, Bowed Iron, Void Choir, Hollow Horn */
-    LAY_SHADE = 1, /* 3-Voice Polyphonic Ghost Choir, Dusk Pad, Crypt Organ, Glass Fog, Cello, Brass */
-    LAY_BELLS = 2, /* 3-Voice Modal/FM Ruin Bells, Glass Harp, Music Box, Crypt Pluck, Gong, Warm Tines */
+    LAY_DRONE = 0, /* Mourn Sub, Worn Organ, Grief Bow, Hollow Choir, Toll Pedal, Fade Brass */
+    LAY_SHADE = 1, /* 3-Voice Polyphonic Heal Hymn, Weep Strings, Ash Choir, Reed Lament, Glass Veil, Last Breath */
+    LAY_BELLS = 2, /* 3-Voice Polyphonic Lull Box, Clay Flute, Felt Piano, Tin Harp, Toll Bell, Tear Chime */
     LAY_ATMOS = 3, /* Real-time Procedural World Environment: Wind, Rain, Rumble, Fire, Tape, Sonar */
     LAY_COUNT = 4
 };
@@ -112,11 +112,11 @@ enum {
 /* ---- Customizable UI Screens ---- */
 enum {
     MODE_SPLASH = 0, /* Animated Dusk & Dawn lantern-in-the-mist opening */
-    MODE_WORLD  = 1, /* HOME: Living procedural landscape + 6-Phase Dawn/Dusk Moon + Macro Sculpting */
+    MODE_WORLD  = 1, /* HOME: Living procedural landscape + 7-Phase Cycle + Seed Input + Macro Sculpting */
     MODE_SEED   = 2, /* SEQ:  Seed Lab, Pattern Memory Lock, Scale, Coprime Loop Lengths, Step Gates */
     MODE_SOUND  = 3, /* ENV:  Deep 2-page per-layer Voice Designer (24 DSP engines + Env/LFO) */
     MODE_FX     = 4, /* FX:   2-page Abyssal FX Rack (Cathedral Shimmer Reverb + Tape Echo + Freeze) */
-    MODE_CUSTOM = 5, /* GLO:  4-Stem Mixer, Visual Atmosphere Themes, LED Presets, Play & Save opts */
+    MODE_CUSTOM = 5, /* GLO:  2-page Global Instrument Frequency, 4-Stem Mixer, Themes, LEDs & Time */
     MODE_COUNT  = 6
 };
 

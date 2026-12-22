@@ -445,7 +445,7 @@
   <div class="brand">
     <div>
       <h1>Dusk &amp; Dawn</h1>
-      <div class="meta">M-VAVE FM-1 Firmware <strong>v2.1.1</strong> (<code>FM-1_7390211</code>) · Original DSP by <strong>Xuneza</strong></div>
+      <div class="meta">M-VAVE FM-1 Firmware <strong>v2.2.0</strong> (<code>FM-1_7390220</code>) · Original DSP by <strong>Xuneza</strong></div>
     </div>
   </div>
   <div class="nav">
@@ -458,7 +458,7 @@
       <option value="3">⏱ Time: Swift (40s)</option>
       <option value="4">⏱ Time: Haste (10s)</option>
     </select>
-    <select id="midiSelect" class="midi-sel" title="Connect external MIDI keyboard"><option value="">MIDI In: Off</option></select>
+    <select id="midiSelect" class="midi-sel" title="Connect external MIDI keyboard to feed Seed Input & CCs"><option value="">MIDI In: Off</option></select>
     <a href="flash.html" class="pill pill-flash">⚡ Flash to FM-1</a>
     <a href="cheatsheet.html" class="pill">📖 Cheat Sheet</a>
     <a href="https://github.com/Xuneza/dusk-and-dawn-fm1" target="_blank" rel="noopener" class="pill">GitHub ↗</a>
@@ -487,7 +487,7 @@
         <div class="knobs-row" id="knobsTop"></div>
       </div>
       <div>
-        <div class="section-lbl">Context Sculpting Knobs 1–4</div>
+        <div class="section-lbl">Context Sculpting Knobs 1–4 (Press GLO for Global Instrument Frequency: DRON / SHAD / BELL / ATMO)</div>
         <div class="knobs-row" id="knobsBot"></div>
       </div>
       <div>
@@ -499,16 +499,16 @@
 
   <div class="kbd-wrap">
     <div class="kbd-head">
-      <span><strong>27-Key FM-1 Keyboard (F3–G5)</strong> — Click/drag keys, connect a USB-MIDI keyboard, or type on your computer keyboard</span>
-      <span>Keys: <code>Z–M</code> &amp; <code>Q–I</code> · <code>Space</code> Play/Pause · <code>[</code> / <code>]</code> Octave · <code>1–5</code> Modes</span>
+      <span><strong>27-Key Seed Input (F3–G5)</strong> — Keys sculpt the live World Seed &amp; motif DNA (no live notes over the world); white keys edit gates/FX/mutes in SEQ/FX/GLO</span>
+      <span>Keys: <code>Z–M</code> &amp; <code>Q–I</code> · <code>Space</code> Play/Pause · <code>[</code> / <code>]</code> Seed Oct · <code>1–5</code> Modes</span>
     </div>
     <div class="piano" id="piano"></div>
   </div>
 </div>
 
 <div class="footer">
-  <span>All 24 synthesis engines, 12 realms &amp; environmental textures are synthesized from scratch in code by Xuneza (0 external samples).</span>
-  <span><code>SAVE</code> persists to browser storage · <a href="flash.html">Flash v2.1.1 onto a real M-VAVE FM-1</a></span>
+  <span>All 24 synthesis engines, 12 worlds &amp; environmental textures are synthesized from scratch in code by Xuneza (0 external samples).</span>
+  <span><code>SAVE</code> persists to browser storage · <a href="flash.html">Flash v2.2.0 onto a real M-VAVE FM-1</a></span>
 </div>
 
 <script>
@@ -517,32 +517,32 @@
    * Hardware Index Contracts (exact match with firmware/nocturne_config.h)
    * ========================================================================= */
   const BUTTONS = [
-    { id: 8,  label: "HOME", sub: "WORLD",  key: "1" },
-    { id: 11, label: "SEQ",  sub: "SEED",   key: "2" },
-    { id: 4,  label: "ENV",  sub: "SOUND",  key: "3" },
-    { id: 2,  label: "FX",   sub: "RACK",   key: "4" },
-    { id: 7,  label: "GLO",  sub: "CUSTOM", key: "5" },
-    { id: 12, label: "PLAY", sub: "RUN",    key: " " },
-    { id: 10, label: "ARP",  sub: "SEED!",  key: ""  },
-    { id: 13, label: "REC",  sub: "MUTATE", key: ""  },
-    { id: 5,  label: "LFO",  sub: "LATCH",  key: ""  },
-    { id: 3,  label: "SEL",  sub: "LAYER",  key: ""  },
-    { id: 6,  label: "EDIT", sub: "SCALE",  key: ""  },
-    { id: 9,  label: "SAVE", sub: "FLASH",  key: ""  },
-    { id: 0,  label: "OCT-", sub: "DOWN",   key: "[" },
-    { id: 1,  label: "OCT+", sub: "UP",     key: "]" }
+    { id: 8,  label: "HOME", sub: "WORLD",    key: "1" },
+    { id: 11, label: "SEQ",  sub: "SEED",     key: "2" },
+    { id: 4,  label: "ENV",  sub: "SOUND",    key: "3" },
+    { id: 2,  label: "FX",   sub: "RACK",     key: "4" },
+    { id: 7,  label: "GLO",  sub: "FREQ/MIX", key: "5" },
+    { id: 12, label: "PLAY", sub: "RUN",      key: " " },
+    { id: 10, label: "ARP",  sub: "NEW SEED", key: ""  },
+    { id: 13, label: "REC",  sub: "MUTATE",   key: ""  },
+    { id: 5,  label: "LFO",  sub: "LOCK",     key: ""  },
+    { id: 3,  label: "SEL",  sub: "LAYER",    key: ""  },
+    { id: 6,  label: "EDIT", sub: "SCALE/PG", key: ""  },
+    { id: 9,  label: "SAVE", sub: "FLASH",    key: ""  },
+    { id: 0,  label: "OCT-", sub: "DOWN",     key: "[" },
+    { id: 1,  label: "OCT+", sub: "UP",       key: "]" }
   ];
 
   const KNOBS_TOP = [
-    { id: 6, label: "PRESETS",   sub: "12 REALMS", cls: "magenta" },
+    { id: 6, label: "PRESETS",   sub: "12 WORLDS",  cls: "magenta" },
     { id: 1, label: "ALGORITHM", sub: "BPM / SEED", cls: "cyan" },
     { id: 0, label: "SELECT",    sub: "LAYER",      cls: "" }
   ];
   const KNOBS_BOT = [
-    { id: 2, label: "KNOB 1", sub: "DARK / DENS", cls: "magenta" },
-    { id: 3, label: "KNOB 2", sub: "TENSN / DJVU", cls: "" },
-    { id: 4, label: "KNOB 3", sub: "SPACE / DRFT", cls: "cyan" },
-    { id: 5, label: "KNOB 4", sub: "DRIFT / EVLV", cls: "" }
+    { id: 2, label: "KNOB 1", sub: "DARK / DRON F", cls: "magenta" },
+    { id: 3, label: "KNOB 2", sub: "TENSN / SHAD F", cls: "" },
+    { id: 4, label: "KNOB 3", sub: "SPACE / BELL F", cls: "cyan" },
+    { id: 5, label: "KNOB 4", sub: "DRIFT / ATMO F", cls: "" }
   ];
 
   /* 27 FM-1 keys: index 0 = F3 (MIDI 53) .. index 26 = G5 (MIDI 79) */
@@ -557,7 +557,7 @@
     "t": 19, "6": 20, "y": 21, "7": 22, "u": 23, "i": 24, "9": 25, "o": 26
   };
 
-  const STORE_KEY = "dusk_and_dawn_fm1_flash_v3";
+  const STORE_KEY = "dusk_and_dawn_fm1_flash_v4";
   const canvas = document.getElementById("lcd");
   const ctx = canvas.getContext("2d");
   const imgData = ctx.createImageData(240, 240);
@@ -926,7 +926,7 @@
     audioRunning = true;
     btn.classList.add("on");
     btn.textContent = "🔊 Audio On";
-    document.getElementById("statusLeft").textContent = "Running FM-1_7390211";
+    document.getElementById("statusLeft").textContent = "Running FM-1_7390220";
   }
 
   function ensureAudio() {

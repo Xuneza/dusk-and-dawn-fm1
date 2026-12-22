@@ -310,6 +310,7 @@ typedef struct {
     uint8_t  mode;
     uint8_t  sound_page;       /* 0 = TONE, 1 = ENV/LFO */
     uint8_t  fx_page;          /* 0 = CATHEDRAL, 1 = TAPE/MSTR */
+    uint8_t  custom_page;      /* 0 = INSTRUMENT FREQ (KNOB 1-4), 1 = MIX/THEME/LEDS/ROOT */
     uint8_t  theme;            /* 0..3 THEME_* */
     uint8_t  led_mode;         /* 0..3 LED_* */
     uint8_t  auto_play;        /* 1 = auto-play on boot */
@@ -471,9 +472,9 @@ static void ui_draw_header(const synth_t *sy, const gen_engine_t *g, const ui_st
     if (sy->fx.freeze || (sy->fx.perf_flags & PFX_FREEZE)) {
         ui_rect(130, 5, 34, 16, ui_blend565(COL_CYAN, COL_TEXT, pulse >> 2));
         ui_text(133, 9, "FRZ!", COL_BG, 1);
-    } else if (g->hold_latch) {
+    } else if (g->motif_lock) {
         ui_rect(130, 5, 34, 16, COL_AMBER);
-        ui_text(133, 9, "HOLD", COL_BG, 1);
+        ui_text(133, 9, "LOCK", COL_BG, 1);
     } else if (g->playing) {
         ui_box(130, 5, 34, 16, COL_BG, ui_blend565(th->lantern, COL_GREEN, pulse >> 1));
         ui_text(134, 9, "LIVE", COL_GREEN, 1);
@@ -1174,15 +1175,18 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
     ui_seed6(82 + ox, 160, g->seed, sflash > 0 ? COL_TEXT : th->lantern, 1);
     uint32_t mood_idx = (phase < 2u) ? 0u : ((phase < 4u) ? 1u : ((phase < 6u) ? 2u : 3u));
     ui_text(132 + ox, 160, DIRECTOR_PHASES[mood_idx], mood_idx == 3u ? COL_ROSE : th->accent2, 1);
-    if (us->last_note[0]) ui_text(184 + ox, 160, us->last_note, th->accent, 1);
+    if (g->motif_lock) ui_text(182 + ox, 160, "LOCK", COL_AMBER, 1);
+    else if (us->last_note[0]) ui_text(184 + ox, 160, us->last_note, th->accent, 1);
 
-    /* 4 Miniature Layer Activity Meters (DRON / SHAD / BELL / ATMO) */
+    /* 4 Miniature Layer Activity Meters (DRON / SHAD / BELL / ATMO + Frequency %) */
     for (i = 0; i < LAY_COUNT; i++) {
         int32_t lx_m = 6 + ox + (int32_t)i * 58;
         uint8_t sel = (g->active_layer == i);
+        uint8_t silent = (sy->lay[i].mute || g->lay_freq[i] == 0u) ? 1u : 0u;
         ui_box(lx_m, 172, 54, 17, sel ? COL_PANEL2 : COL_PANEL, sel ? LAYER_COLS[i] : COL_BORDER);
-        ui_text(lx_m + 3, 174, LAYER_NAMES[i], sy->lay[i].mute ? COL_DIM : LAYER_COLS[i], 1);
-        int32_t mw = sy->lay[i].mute ? 0 : (((int32_t)sy->lay_meter[i] * 48) / 127);
+        ui_text(lx_m + 3, 174, LAYER_NAMES[i], silent ? COL_DIM : LAYER_COLS[i], 1);
+        ui_num(lx_m + 31, 174, g->lay_freq[i], silent ? COL_DIM : COL_TEXT, 1);
+        int32_t mw = silent ? 0 : (((int32_t)sy->lay_meter[i] * 48) / 127);
         if (mw > 48) mw = 48;
         ui_rect(lx_m + 3, 183, 48, 3, COL_BG);
         if (mw > 0) ui_rect(lx_m + 3, 183, mw, 3, LAYER_COLS[i]);
@@ -1410,26 +1414,32 @@ static void ui_draw_fx(const synth_t *sy, const ui_state_t *us, int32_t ox, uint
     }
 }
 
-/* ---- Mode 5 (GLO): 4-Stem Mixer & Deep Visual/LED Customization ---- */
+/* ---- Mode 5 (GLO): 2-Page Global Instrument Frequency & 4-Stem Customization ---- */
 static void ui_draw_custom(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us,
                            int32_t ox, uint32_t now_ms)
 {
     const ui_theme_t *th = &UI_THEMES[us->theme % THEME_COUNT];
     uint32_t i;
 
-    ui_text(8 + ox, 31, "W-KEYS 1-4:MUTE  5-8:SOLO", COL_DIM, 1);
+    if (us->custom_page == 0u) {
+        ui_text(8 + ox, 31, "GLO 1/2: INSTRUMENT FREQ (K1-K4)", COL_AMBER, 1);
+    } else {
+        ui_text(8 + ox, 31, "GLO 2/2: MIX, THEME, LEDS & ROOT", COL_CYAN, 1);
+    }
 
-    /* 4-Stem Animated Faders */
+    /* 4-Stem Animated Faders (Page 1: Global Instrument Frequency 0..100%; Page 2: Mix Level 0..127) */
     for (i = 0; i < LAY_COUNT; i++) {
         int32_t x = 10 + ox + (int32_t)i * 56;
         uint8_t sel = (g->active_layer == i);
-        ui_box(x, 44, 50, 86, COL_PANEL, sel ? LAYER_COLS[i] : COL_BORDER);
+        ui_box(x, 44, 50, 86, COL_PANEL, (us->custom_page == 0u || sel) ? LAYER_COLS[i] : COL_BORDER);
         ui_text(x + 12, 48, LAYER_NAMES[i], LAYER_COLS[i], 1);
 
-        int32_t fh = ((int32_t)sy->lay[i].level * 48) / 127;
+        int32_t val = (us->custom_page == 0u) ? (int32_t)g->lay_freq[i] : (int32_t)sy->lay[i].level;
+        int32_t vmax = (us->custom_page == 0u) ? 100 : 127;
+        int32_t fh = (val * 48) / vmax;
         ui_rect(x + 16, 60, 18, 48, COL_BG);
         if (fh > 0) {
-            uint16_t fc = sy->lay[i].mute ? COL_DIM : LAYER_COLS[i];
+            uint16_t fc = (sy->lay[i].mute || g->lay_freq[i] == 0u) ? COL_DIM : LAYER_COLS[i];
             ui_rect(x + 16, 60 + 48 - fh, 18, fh, fc);
             ui_rect(x + 14, 60 + 48 - fh, 22, 3, sy->lay[i].mute ? COL_BORDER : COL_TEXT);
             if (!sy->lay[i].mute && sy->lay_meter[i] > 4u) {
@@ -1437,32 +1447,41 @@ static void ui_draw_custom(const synth_t *sy, const gen_engine_t *g, const ui_st
                 if (ah > 2) ui_rect(x + 22, 60 + 48 - ah, 6, ah, ui_blend565(fc, COL_TEXT, 8u));
             }
         }
-        ui_rect(x + 6, 113, 38, 12, sy->lay[i].mute ? COL_ROSE : COL_GREEN);
-        ui_text(x + 12, 116, sy->lay[i].mute ? "MUTE" : " ON ", COL_BG, 1);
+        uint8_t silent = (sy->lay[i].mute || g->lay_freq[i] == 0u) ? 1u : 0u;
+        ui_rect(x + 6, 113, 38, 12, sy->lay[i].mute ? COL_ROSE : (silent ? COL_DIM : COL_GREEN));
+        ui_text(x + 12, 116, sy->lay[i].mute ? "MUTE" : (silent ? " 0% " : " ON "), COL_BG, 1);
     }
 
-    /* Customization Panel: Theme, LEDs, Scale Lock, Auto-Play */
+    /* Customization Panel: Theme, LEDs, Seed Snap, Auto-Play, Time Speed */
     ui_box(8 + ox, 136, 224, 42, COL_PANEL2, th->accent);
     ui_text(14 + ox, 142, "THEME:", COL_DIM, 1);
     ui_text(54 + ox, 142, th->name, th->lantern, 1);
     ui_text(122 + ox, 142, "LEDS:", COL_DIM, 1);
     ui_text(156 + ox, 142, LED_MODE_NAMES[us->led_mode % LED_COUNT], th->accent2, 1);
 
-    ui_text(14 + ox, 158, "KEYS:", COL_DIM, 1);
-    ui_text(46 + ox, 158, g->scale_lock ? "LOCK" : "FREE", g->scale_lock ? COL_VIOLET : COL_GREEN, 1);
+    ui_text(14 + ox, 158, "SEED:", COL_DIM, 1);
+    ui_text(46 + ox, 158, g->scale_lock ? "SNAP" : "FREE", g->scale_lock ? COL_VIOLET : COL_GREEN, 1);
     ui_text(78 + ox, 158, "AUTO:", COL_DIM, 1);
     ui_text(110 + ox, 158, us->auto_play ? "ON " : "OFF", us->auto_play ? COL_GREEN : COL_DIM, 1);
     ui_text(136 + ox, 158, "TIME:", COL_DIM, 1);
     ui_text(168 + ox, 158, TIME_SPEED_NAMES[us->time_speed % TIME_SPEED_COUNT],
             us->time_speed == 0u ? COL_CYAN : COL_AMBER, 1);
 
-    ui_text(6 + ox, 181, "EDIT:LOCK W9:AUTO W10:TIME SAVE", COL_DIM, 1);
+    ui_text(6 + ox, 181, "GLO/EDIT:PG W1-8:M/S W10:TIME", COL_DIM, 1);
 
-    static const char *const CLBL[4] = { "LEVEL ", "THEME ", "LEDS  ", "ROOT  " };
-    int32_t cval[4] = { sy->lay[g->active_layer].level, us->theme, us->led_mode, g->root };
-    int32_t cmax[4] = { 127, THEME_COUNT - 1, LED_COUNT - 1, 11 };
-    uint16_t ccol[4] = { LAYER_COLS[g->active_layer % LAY_COUNT], th->lantern, th->accent2, COL_MAGENTA };
-    ui_draw_knob_bar(CLBL, cval, cmax, ccol, us, now_ms);
+    if (us->custom_page == 0u) {
+        static const char *const FLBL[4] = { "DRON F", "SHAD F", "BELL F", "ATMO F" };
+        int32_t fval[4] = { g->lay_freq[0], g->lay_freq[1], g->lay_freq[2], g->lay_freq[3] };
+        int32_t fmax[4] = { 100, 100, 100, 100 };
+        uint16_t fcol[4] = { LAYER_COLS[0], LAYER_COLS[1], LAYER_COLS[2], LAYER_COLS[3] };
+        ui_draw_knob_bar(FLBL, fval, fmax, fcol, us, now_ms);
+    } else {
+        static const char *const CLBL[4] = { "LEVEL ", "THEME ", "LEDS  ", "ROOT  " };
+        int32_t cval[4] = { sy->lay[g->active_layer].level, us->theme, us->led_mode, g->root };
+        int32_t cmax[4] = { 127, THEME_COUNT - 1, LED_COUNT - 1, 11 };
+        uint16_t ccol[4] = { LAYER_COLS[g->active_layer % LAY_COUNT], th->lantern, th->accent2, COL_MAGENTA };
+        ui_draw_knob_bar(CLBL, cval, cmax, ccol, us, now_ms);
+    }
 }
 
 /* ---- Master Frame Renderer ---- */
