@@ -78,6 +78,9 @@ static void app_init(uint32_t flash_jedec, uint8_t flash_ok)
     g_ui.theme           = THEME_LANTERN;
     g_ui.led_mode        = LED_LANTERN;
     g_ui.auto_play       = 1;
+    g_ui.time_speed      = 2u; /* NORMAL (2 min per phase = 14 min full 7-phase journey) */
+    g_ui.moon_time_ms    = 0u;
+    g_ui.last_tick_ms    = 0u;
     g_ui.flash_jedec     = flash_jedec;
     g_ui.flash_ok        = flash_ok;
     g_ui.splash_start_ms = 0;
@@ -177,7 +180,8 @@ static const char *const CYCLE_TOASTS[CYCLE_PHASE_COUNT] = {
     "DAWN OF THE SECOND DAY",
     "DUSK OF THE SECOND DAY",
     "DAWN OF THE FINAL DAY",
-    "DUSK OF THE FINAL DAY"
+    "DUSK OF THE FINAL DAY",
+    "THE FINAL HOUR"
 };
 
 static const uint16_t CYCLE_TOAST_COLS[CYCLE_PHASE_COUNT] = {
@@ -186,22 +190,105 @@ static const uint16_t CYCLE_TOAST_COLS[CYCLE_PHASE_COUNT] = {
     COL_PEACH,   /* Dawn 2 */
     COL_VIOLET,  /* Dusk 2 */
     COL_PEACH,   /* Dawn 3 */
-    COL_ROSE     /* Dusk 3 */
+    COL_ROSE,    /* Dusk 3 */
+    COL_ROSE     /* The Final Hour */
 };
+
+static const char *const TIME_SPEED_TOASTS[TIME_SPEED_COUNT] = {
+    "TIME: FROZEN",
+    "TIME: SLOW (4M/PH)",
+    "TIME: NORMAL (2M/PH)",
+    "TIME: SWIFT (40S/PH)",
+    "TIME: HASTE (10S/PH)"
+};
+
+/* Speed multipliers in half-units: 0x, 0.5x, 1x, 3x, 12x */
+static const uint32_t TIME_SPEED_MUL_HALF[TIME_SPEED_COUNT] = { 0u, 1u, 2u, 6u, 24u };
+
+static void app_set_time_speed(uint8_t new_spd, uint32_t now_ms, uint8_t show_toast)
+{
+    if (new_spd >= TIME_SPEED_COUNT) new_spd = TIME_SPEED_COUNT - 1u;
+    g_ui.time_speed   = new_spd;
+    g_ui.last_tick_ms = now_ms;
+    if (show_toast) {
+        ui_toast(TIME_SPEED_TOASTS[new_spd], new_spd == 0u ? COL_CYAN : COL_AMBER, now_ms, 1200);
+    }
+}
 
 static void app_sync_cycle_phase(uint32_t now_ms, uint8_t force_toast)
 {
-    uint32_t elapsed = (now_ms - g_ui.moon_epoch_ms) % CYCLE_TOTAL_MS;
-    uint8_t  ph      = (uint8_t)(elapsed / CYCLE_PHASE_MS);
+    uint32_t ts = now_ms ? now_ms : 1u;
+    uint8_t  prev_ph = g_gen.cycle_phase;
+
+    /* Advance speed-controlled virtual cycle clock smoothly without jumping on speed change */
+    if (g_ui.last_tick_ms > 0u && now_ms > g_ui.last_tick_ms) {
+        uint32_t dt = now_ms - g_ui.last_tick_ms;
+        if (dt > 5000u) dt = 5000u; /* clamp long pauses safely */
+        uint32_t adv = (dt * TIME_SPEED_MUL_HALF[g_ui.time_speed % TIME_SPEED_COUNT]) / 2u;
+        g_ui.moon_time_ms += adv;
+    }
+    g_ui.last_tick_ms = now_ms;
+
+    /* Detect natural cycle wrap from THE FINAL HOUR -> DAWN OF THE FIRST DAY! */
+    uint8_t wrapped_to_dawn = 0u;
+    if (g_ui.moon_time_ms >= CYCLE_TOTAL_MS) {
+        g_ui.moon_time_ms %= CYCLE_TOTAL_MS;
+        if (prev_ph == (CYCLE_PHASE_COUNT - 1u)) wrapped_to_dawn = 1u;
+    }
+
+    uint8_t ph = (uint8_t)(g_ui.moon_time_ms / CYCLE_PHASE_MS);
     if (ph >= CYCLE_PHASE_COUNT) ph = CYCLE_PHASE_COUNT - 1u;
+
+    /* Compute Final Moment Culmination (0..127 during final ~12% of THE FINAL HOUR) */
+    uint8_t culm = 0u;
+    if (ph == (CYCLE_PHASE_COUNT - 1u)) {
+        uint32_t in_ph = g_ui.moon_time_ms % CYCLE_PHASE_MS;
+        const uint32_t culm_start = (CYCLE_PHASE_MS * 88u) / 100u; /* last 12% (~14.4s @ NORM) */
+        if (in_ph >= culm_start) {
+            uint32_t c = ((in_ph - culm_start) * 127u) / (CYCLE_PHASE_MS - culm_start);
+            if (c > 127u) c = 127u;
+            culm = (uint8_t)c;
+        }
+    }
+    g_ui.culmination = culm;
+
+    if (wrapped_to_dawn || (prev_ph == (CYCLE_PHASE_COUNT - 1u) && ph == 0u)) {
+        /* Seamless white-gold sunrise dissolve + cathedral shimmer musical rebirth! */
+        g_ui.rebirth_flash_ms = ts;
+        plat_audio_lock();
+        gen_on_dawn_rebirth(&g_gen, &g_synth);
+        plat_audio_unlock();
+        g_ui.prev_cycle_phase = 0u;
+        ui_toast("DAWN OF THE FIRST DAY", COL_AMBER, now_ms, 2200);
+        return;
+    }
 
     if (ph != g_gen.cycle_phase) {
         plat_audio_lock();
-        g_gen.cycle_phase    = ph;
-        g_gen.director_phase = (uint8_t)(ph < 2u ? 0u : (ph < 4u ? 1u : (ph == 4u ? 2u : 3u)));
+        g_gen.cycle_phase     = ph;
+        g_gen.culmination     = culm;
+        g_gen.culm_toll_stage = 0u;
+        g_gen.director_phase  = (uint8_t)(ph < 2u ? 0u : (ph < 4u ? 1u : (ph < 6u ? 2u : 3u)));
+        if (ph < (CYCLE_PHASE_COUNT - 1u)) g_synth.culmination_shimmer = 0u;
         gen_update_tempo(&g_gen);
         plat_audio_unlock();
+    } else {
+        /* Sync live culmination bloom & sound two solemn Clock Tower midnight tolls! */
+        plat_audio_lock();
+        g_gen.culmination = culm;
+        g_synth.culmination_shimmer = culm;
+        if (ph == (CYCLE_PHASE_COUNT - 1u) && g_gen.playing && !g_synth.lay[LAY_BELLS].mute) {
+            if (culm >= 36u && g_gen.culm_toll_stage == 0u) {
+                g_gen.culm_toll_stage = 1u;
+                synth_note_on_ex(&g_synth, LAY_BELLS, (uint8_t)(60u + (g_gen.root % 12u)), 104u, VOICE_OWNER_GEN);
+            } else if (culm >= 84u && g_gen.culm_toll_stage == 1u) {
+                g_gen.culm_toll_stage = 2u;
+                synth_note_on_ex(&g_synth, LAY_BELLS, (uint8_t)(67u + (g_gen.root % 12u)), 112u, VOICE_OWNER_GEN);
+            }
+        }
+        plat_audio_unlock();
     }
+
     if (force_toast || (ph != g_ui.prev_cycle_phase && g_ui.mode == MODE_WORLD)) {
         g_ui.prev_cycle_phase = ph;
         ui_toast(CYCLE_TOASTS[ph], CYCLE_TOAST_COLS[ph], now_ms, 1700);
@@ -228,9 +315,12 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
     /* ---- MODE_SPLASH: 1.5 s Lantern Ignition Intro (any button/key enters WORLD) ---- */
     if (g_ui.mode == MODE_SPLASH) {
         if ((now_ms - g_ui.splash_start_ms) >= 1500u || btn_pressed || keys_now) {
-            g_ui.moon_epoch_ms    = now_ms;
+            g_ui.moon_time_ms     = 0u;
+            g_ui.last_tick_ms     = now_ms;
             g_ui.prev_cycle_phase = 0u;
+            g_ui.culmination      = 0u;
             g_gen.cycle_phase     = 0u;
+            g_gen.culmination     = 0u;
             gen_update_tempo(&g_gen);
             ui_set_mode(MODE_WORLD, now_ms);
             ui_toast(CYCLE_TOASTS[0], CYCLE_TOAST_COLS[0], now_ms, 1700);
@@ -240,7 +330,7 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         return;
     }
 
-    /* Keep 6-phase Day/Dusk cycle & melancholy escalation synced continuously (never reset by presets!) */
+    /* Keep 7-phase Day/Dusk/Final Hour cycle synced continuously (never reset by presets!) */
     app_sync_cycle_phase(now_ms, 0u);
 
     /* ---- 2. Printed Panel Buttons ---- */
@@ -348,9 +438,10 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             g_gen.scale_lock ^= 1u;
             ui_toast(g_gen.scale_lock ? "SCALE LOCK: ON" : "SCALE LOCK: FREE PLAY", COL_VIOLET, now_ms, 1000);
         } else if (g_ui.mode == MODE_WORLD && (btn_held & (1u << BTN_SEL))) {
-            /* SEL + EDIT in WORLD: step forward 1 Dawn/Dusk phase cleanly! */
+            /* SEL + EDIT in WORLD: step forward 1 phase cleanly (Final Hour -> Dawn 1 triggers rebirth!) */
             uint8_t next_ph = (uint8_t)((g_gen.cycle_phase + 1u) % CYCLE_PHASE_COUNT);
-            g_ui.moon_epoch_ms = now_ms - (uint32_t)next_ph * CYCLE_PHASE_MS;
+            g_ui.moon_time_ms = (uint32_t)next_ph * CYCLE_PHASE_MS;
+            g_ui.last_tick_ms = now_ms;
             app_sync_cycle_phase(now_ms, 1u);
         } else {
             /* In WORLD & SEED: EDIT swaps the 9 bittersweet & dark scales & flashes scale keys! */
@@ -359,7 +450,11 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
     }
 
     if (btn_pressed & (1u << BTN_OCT_DOWN)) {
-        if (g_ui.mode == MODE_SEED) {
+        if ((g_ui.mode == MODE_WORLD || g_ui.mode == MODE_CUSTOM) && (btn_held & (1u << BTN_SEL))) {
+            /* SEL + OCT- : slow down or freeze the passage of time! */
+            if (g_ui.time_speed > 0u) app_set_time_speed((uint8_t)(g_ui.time_speed - 1u), now_ms, 1u);
+            else app_set_time_speed(0u, now_ms, 1u);
+        } else if (g_ui.mode == MODE_SEED) {
             app_clamp_add(&g_gen.loop_len[g_gen.active_layer], -1, 3, MAX_LOOP_STEPS);
         } else if (g_ui.mode == MODE_SOUND) {
             if (g_synth.lay[g_gen.active_layer].octave > -2) g_synth.lay[g_gen.active_layer].octave--;
@@ -370,7 +465,11 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         }
     }
     if (btn_pressed & (1u << BTN_OCT_UP)) {
-        if (g_ui.mode == MODE_SEED) {
+        if ((g_ui.mode == MODE_WORLD || g_ui.mode == MODE_CUSTOM) && (btn_held & (1u << BTN_SEL))) {
+            /* SEL + OCT+ : accelerate the passage of time (up to HASTE 10s/phase)! */
+            if (g_ui.time_speed + 1u < TIME_SPEED_COUNT) app_set_time_speed((uint8_t)(g_ui.time_speed + 1u), now_ms, 1u);
+            else app_set_time_speed((uint8_t)(TIME_SPEED_COUNT - 1u), now_ms, 1u);
+        } else if (g_ui.mode == MODE_SEED) {
             app_clamp_add(&g_gen.loop_len[g_gen.active_layer], 1, 3, MAX_LOOP_STEPS);
         } else if (g_ui.mode == MODE_SOUND) {
             if (g_synth.lay[g_gen.active_layer].octave < 2) g_synth.lay[g_gen.active_layer].octave++;
@@ -569,6 +668,8 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             } else if (st == 8) {
                 g_ui.auto_play ^= 1u;
                 ui_toast(g_ui.auto_play ? "AUTO-PLAY ON" : "AUTO-PLAY OFF", COL_AMBER, now_ms, 900);
+            } else if (st == 9) {
+                app_set_time_speed((uint8_t)((g_ui.time_speed + 1u) % TIME_SPEED_COUNT), now_ms, 1u);
             }
             continue;
         }

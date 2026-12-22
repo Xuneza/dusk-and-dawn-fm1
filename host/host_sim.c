@@ -311,11 +311,14 @@ static void test_render_audio_and_screens(void)
             fwrite(pcm, sizeof(int16_t), NOCT_AUDIO_HALF_WORDS, wav);
 
             if (r == 0u && b == 140u) {
-                /* Verify SEL+EDIT in WORLD steps through all 6 Dawn/Dusk phases cleanly
+                /* Verify SEL+EDIT in WORLD steps through all 7 phases cleanly,
+                 * verify Time Speed (FROZEN / HASTE), Final Moment Culmination -> Dawn 1 Rebirth,
                  * AND verify preset switching NEVER resets cycle_phase or moves the moon! */
                 int32_t enc0[ENC_COUNT] = {0};
                 g_ui.mode = MODE_WORLD;
-                g_ui.moon_epoch_ms = 0u;
+                g_ui.moon_time_ms = 0u;
+                g_ui.last_tick_ms = 1000u;
+                g_ui.time_speed = 2u; /* NORMAL */
                 g_gen.cycle_phase = 0u;
                 g_ui.prev_cycle_phase = 0u;
                 gen_update_tempo(&g_gen);
@@ -332,22 +335,43 @@ static void test_render_audio_and_screens(void)
                 gen_apply_realm(&g_gen, &g_synth, 0u, &g_ui.theme); /* CLOCKWORK */
                 assert(g_gen.cycle_phase == 1u && g_gen.moon_x == 134u);
 
-                /* Verify Final Dusk slows tempo solemnly and darkens bright major 3rd -> minor 3rd */
-                g_gen.cycle_phase = 5u;
+                /* Verify Time Speed Control: SEL + OCT- -> SLOW -> FROZEN stops time! */
+                app_handle_input(1u << BTN_OCT_DOWN, 1u << BTN_SEL, 0, enc0, 900, 1100u);
+                assert(g_ui.time_speed == 1u);
+                app_handle_input(1u << BTN_OCT_DOWN, 1u << BTN_SEL, 0, enc0, 900, 1200u);
+                assert(g_ui.time_speed == 0u);
+                uint32_t frozen_t = g_ui.moon_time_ms;
+                app_handle_input(0, 0, 0, enc0, 900, 3200u);
+                assert(g_ui.moon_time_ms == frozen_t);
+                /* Accelerate to HASTE (12x) and verify Final Hour culmination -> seamless Dawn 1 rebirth! */
+                app_set_time_speed(4u, 3200u, 0u);
+                g_ui.moon_time_ms = 6u * CYCLE_PHASE_MS + 114000u; /* deep inside Final Hour culmination */
+                g_gen.cycle_phase = 6u;
+                app_sync_cycle_phase(3300u, 0u);
+                assert(g_ui.culmination > 50u);
+                /* Advance past CYCLE_TOTAL_MS -> wraps seamlessly into Dawn 1 with rebirth flash! */
+                app_sync_cycle_phase(4500u, 0u);
+                assert(g_gen.cycle_phase == 0u && g_ui.rebirth_flash_ms > 0u && g_ui.culmination == 0u);
+                app_set_time_speed(2u, 4500u, 0u);
+
+                /* Verify The Final Hour slows tempo solemnly and darkens bright major 3rd -> minor 3rd */
+                g_gen.cycle_phase = 6u;
                 gen_update_tempo(&g_gen);
                 assert(g_gen.step_samples > dawn1_step);
                 assert(gen_apply_melancholy_semitone(0u, 0u, 64u, 0u) == 64u); /* E4 bright on Dawn 1 */
-                assert(gen_apply_melancholy_semitone(0u, 0u, 64u, 5u) == 63u); /* Eb4 melancholy on Final Dusk! */
-                assert(gen_apply_melancholy_semitone(1u, 9u, 60u, 5u) == 60u); /* ABYSSAL SEA untouched */
-                assert(gen_apply_melancholy_semitone(5u, 0u, 64u, 5u) == 64u); /* HOLLOW WIND untouched */
+                assert(gen_apply_melancholy_semitone(0u, 0u, 64u, 6u) == 63u); /* Eb4 grieving minor on Final Hour! */
+                assert(gen_apply_melancholy_semitone(1u, 9u, 60u, 6u) == 60u); /* ABYSSAL SEA untouched */
+                assert(gen_apply_melancholy_semitone(5u, 0u, 64u, 6u) == 64u); /* HOLLOW WIND untouched */
 
-                /* Capture all 6 visible Dawn/Dusk phases (Dawn 1, Dusk 1, Dawn 2, Dusk 2, Dawn 3, Dusk 3) */
-                g_ui.moon_epoch_ms = 0u;
+                /* Capture all 7 visible phases (Dawn 1 .. Dusk 3 .. The Final Hour) */
                 g_ui.toast_until = 0u;
+                g_ui.rebirth_flash_ms = 0u;
+                g_ui.culmination = 0u;
                 strcpy(g_ui.last_note, "E4");
                 g_synth.bell_flash = 22000;
                 for (uint32_t ph = 0u; ph < CYCLE_PHASE_COUNT; ph++) {
-                    uint32_t pt = ph * CYCLE_PHASE_MS + 4000u;
+                    uint32_t pt = ph * CYCLE_PHASE_MS + 6000u;
+                    g_ui.moon_time_ms = pt;
                     g_gen.cycle_phase = (uint8_t)ph;
                     ui_set_mode(MODE_WORLD, pt - 300u);
                     ui_render_frame(&g_synth, &g_gen, &g_ui, pt);
@@ -356,50 +380,60 @@ static void test_render_audio_and_screens(void)
                     dump_rgb565(path);
                 }
 
-                /* Capture settled WORLD card on Final Dusk (Phase 5, iconic looming crimson moon!) */
-                g_gen.cycle_phase = 5u;
-                ui_set_mode(MODE_WORLD, 228600u);
-                g_ui.knob_anim_ms[0] = 228640u;
-                ui_toast("DUSK OF THE FINAL DAY", COL_ROSE, 228600u, 100u);
-                for (uint32_t ft = 228600u; ft <= 228900u; ft += 33u) {
+                /* Capture Final Moment Culmination glow right before Dawn 1 rebirth */
+                g_gen.cycle_phase = 6u;
+                g_ui.moon_time_ms = 6u * CYCLE_PHASE_MS + 114000u;
+                g_ui.culmination  = 78u;
+                ui_render_frame(&g_synth, &g_gen, &g_ui, 720400u);
+                dump_rgb565("build/screen_culm.rgb565");
+
+                /* Capture settled WORLD card on THE FINAL HOUR (cracked weeping Moon, Clock Tower, collapsed Knight!) */
+                g_gen.cycle_phase = 6u;
+                g_ui.moon_time_ms = 6u * CYCLE_PHASE_MS + 12000u;
+                g_ui.culmination  = 0u;
+                ui_set_mode(MODE_WORLD, 732000u);
+                g_ui.knob_anim_ms[0] = 732040u;
+                for (uint32_t ft = 732000u; ft <= 732300u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 g_ui.toast_until = 0u;
-                ui_render_frame(&g_synth, &g_gen, &g_ui, 229000u);
+                ui_render_frame(&g_synth, &g_gen, &g_ui, 732400u);
                 dump_rgb565("build/screen_world.rgb565");
 
                 /* SEED LAB screen */
-                ui_set_mode(MODE_SEED, 229020u);
-                g_ui.step_flash_ms = 229040u;
+                ui_set_mode(MODE_SEED, 732420u);
+                g_ui.step_flash_ms = 732440u;
                 g_ui.step_flash_idx = 3;
-                for (uint32_t ft = 229020u; ft <= 229260u; ft += 33u) {
+                for (uint32_t ft = 732420u; ft <= 732660u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_seed.rgb565");
 
                 /* SOUND LAB screen (Page 2: ENV/LFO curve) */
-                ui_set_mode(MODE_SOUND, 229280u);
+                ui_set_mode(MODE_SOUND, 732680u);
                 g_ui.sound_page = 1;
-                for (uint32_t ft = 229280u; ft <= 229500u; ft += 33u) {
+                for (uint32_t ft = 732680u; ft <= 732900u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_sound.rgb565");
 
                 /* FX RACK screen */
-                ui_set_mode(MODE_FX, 229520u);
+                ui_set_mode(MODE_FX, 732920u);
                 g_ui.fx_page = 0;
-                for (uint32_t ft = 229520u; ft <= 229740u; ft += 33u) {
+                for (uint32_t ft = 732920u; ft <= 733140u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_fx.rgb565");
 
                 /* CUSTOMIZE & MIXER screen */
-                ui_set_mode(MODE_CUSTOM, 229760u);
-                for (uint32_t ft = 229760u; ft <= 229980u; ft += 33u) {
+                ui_set_mode(MODE_CUSTOM, 733160u);
+                for (uint32_t ft = 733160u; ft <= 733380u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_custom.rgb565");
                 g_gen.cycle_phase = 0u;
+                g_ui.moon_time_ms = 0u;
+                g_ui.culmination  = 0u;
             }
         }
     }
@@ -410,7 +444,7 @@ static void test_render_audio_and_screens(void)
     printf("       Audio metrics: peak_q23=%d (%.1f%% FS), rms_q15=%.1f, stereo_diff=%.1f\n",
            max_abs, 100.0 * max_abs / 8388607.0, rms, stereo_diff);
     assert(rms > 400.0 && stereo_diff > 40.0);
-    printf("       PASS: Bittersweet WAV, 6 Dawn/Dusk phases & all UI screens rendered cleanly!\n");
+    printf("       PASS: Melancholic WAV, 7 phases (incl. Final Hour & rebirth) & all UI screens rendered!\n");
 }
 
 int main(void)
@@ -419,6 +453,6 @@ int main(void)
     test_seed_determinism_and_realms();
     test_no_stuck_notes();
     test_render_audio_and_screens();
-    printf("[ALL DUSK & DAWN v2.0.4 HOST TESTS PASSED]\n");
+    printf("[ALL DUSK & DAWN v2.1.0 HOST TESTS PASSED]\n");
     return 0;
 }

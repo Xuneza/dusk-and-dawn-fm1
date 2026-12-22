@@ -10,17 +10,18 @@
 
 /* ---- Firmware Identity (The Firmware Hub unique FM-1_ ID) ---- */
 #ifndef DUSKDAWN_ID
-#define DUSKDAWN_ID "FM-1_7390204"
+#define DUSKDAWN_ID "FM-1_7390210"
 #endif
 #ifndef DUSKDAWN_VER
-#define DUSKDAWN_VER "2.0.4"
+#define DUSKDAWN_VER "2.1.0"
 #endif
 #define DUSKDAWN_NAME "Dusk & Dawn"
 
-/* ---- 3-Day 6-Phase Escalating Dawn/Dusk Cycle (45 s/phase = 4.5 min full arc) ---- */
-#define CYCLE_PHASE_COUNT 6u
-#define CYCLE_PHASE_MS    45000u
+/* ---- 7-Phase Escalating Cycle (Dawn 1 -> Dusk 3 -> The Final Hour; 2 min/phase @ 1x) ---- */
+#define CYCLE_PHASE_COUNT 7u
+#define CYCLE_PHASE_MS    120000u
 #define CYCLE_TOTAL_MS    (CYCLE_PHASE_COUNT * CYCLE_PHASE_MS)
+#define TIME_SPEED_COUNT  5u  /* 0=FROZEN, 1=SLOW, 2=NORMAL, 3=SWIFT, 4=HASTE */
 
 /* ---- Flash Chip Compatibility (Old Puya P25Q80 + Autumn 2026+ UC25HQ80) ----
  * Both chips are 1 MiB (0x100000 bytes) with identical SPI NOR command sets.

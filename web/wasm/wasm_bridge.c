@@ -142,6 +142,16 @@ WASM_EXPORT float    *wasm_audio_r_ptr(void) { return wasm_audio_r; }
 WASM_EXPORT uint8_t  *wasm_leds_ptr(void)    { return sim_leds; }
 WASM_EXPORT uint8_t  *wasm_store_ptr(void)   { return sim_flash + STORE_BANK0_OFF; }
 WASM_EXPORT uint32_t  wasm_store_size(void)  { return 0x2000u; } /* both 4K banks */
+WASM_EXPORT void wasm_set_time_speed(uint32_t spd, uint32_t now_ms)
+{
+    app_set_time_speed((uint8_t)spd, now_ms, 1u);
+}
+
+WASM_EXPORT uint32_t wasm_get_time_speed(void)
+{
+    return (uint32_t)g_ui.time_speed;
+}
+
 WASM_EXPORT uint32_t  wasm_take_dirty(void)
 {
     uint32_t d = sim_flash_dirty;

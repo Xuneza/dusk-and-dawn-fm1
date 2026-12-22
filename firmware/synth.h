@@ -117,10 +117,11 @@ typedef struct {
     uint8_t        master_vol;   /* 0..127 */
     int32_t        master_smooth;
 
-    /* Live global macro offsets driven by 3-Day Cycle & Director Evolve (-48..+48) */
-    int8_t         evolve_dark;  /* modulates darkness slowly */
-    int8_t         evolve_space; /* modulates reverb/shimmer slowly */
-    uint8_t        moon_wow;     /* subtle escalating nostalgic tape wow (0..32) */
+    /* Live global macro offsets driven by 7-Phase Cycle & Director Evolve (-48..+48) */
+    int8_t         evolve_dark;          /* modulates darkness slowly */
+    int8_t         evolve_space;         /* modulates reverb/shimmer slowly */
+    uint8_t        moon_wow;             /* subtle escalating nostalgic tape wow (0..38) */
+    uint8_t        culmination_shimmer;  /* 0..127 golden shimmer bloom during Final Moment */
 
     drone_voice_t  drone;
     poly_voice_t   shade[3];
@@ -134,11 +135,15 @@ typedef struct {
     uint32_t       wow_ph;
     uint32_t       shim_ph;      /* double-speed shimmer read offset */
 
-    /* Delay & 4-line Cathedral Reverb states */
+    /* Delay & 4-line Modulated Cathedral Shimmer Reverb states */
     uint32_t       dly_wr;
+    uint32_t       dly_len_smooth;       /* smooth zipper-free delay time glide */
     int32_t        dly_lp_l, dly_lp_r;
+    int32_t        dly_hp_l, dly_hp_r;   /* removes muddy bass buildup in echo repeats */
     uint32_t       verb_wr;
+    uint32_t       verb_mod_ph;          /* quadrature chorus LFO for silky non-metallic hall */
     int32_t        verb_lp[4];
+    int32_t        shim_lp;              /* velvet LP filter for ghostly non-harsh shimmer */
     dsp_svf_t      master_svf_l, master_svf_r;
     int32_t        dc_l, dc_r;           /* gentle ~35 Hz sub-sonic blocker (protects tiny FM-1 speaker!) */
 
@@ -190,6 +195,7 @@ static void synth_init(synth_t *s)
     s->fx.master_filt  = 64;
     s->fx.freeze       = 0;
     s->fx.perf_flags   = 0;
+    s->dly_len_smooth  = 4200u + (uint32_t)s->fx.dly_time * 92u;
 
     s->drone.cur_inc   = dsp_midi_inc(45); /* A2 warm foundation */
     s->drone.tgt_inc   = s->drone.cur_inc;
@@ -401,10 +407,10 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     /* Precompute Delay & 4-Line Cathedral Shimmer Reverb constants */
     int32_t eff_wow = clamp_i32((int32_t)s->fx.tape_wow + (int32_t)s->moon_wow, 0, 127);
     s->wow_ph += (12000u + (uint32_t)eff_wow * 260u) * frames;
-    int32_t wow_off = mul_q15(dsp_sin(s->wow_ph), eff_wow * 4); /* subtle pitch wobble */
+    /* Q4 fractional sample wow offset (+/- 0..95 samples smoothly interpolated in Stage 1) */
+    int32_t wow_off = mul_q15(dsp_sin(s->wow_ph), eff_wow * 12);
     uint32_t dly_len_l = 4200u + (uint32_t)s->fx.dly_time * 92u;
     if (dly_len_l > DLY_BUF_LEN - 256u) dly_len_l = DLY_BUF_LEN - 256u;
-    uint32_t dly_len_r = (dly_len_l * 3u) >> 2;
     int32_t  dly_fb_q15 = freeze_on ? 31900 : ((int32_t)s->fx.dly_fb * 235);
 
     int32_t verb_fb_q15;
@@ -415,7 +421,8 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
         verb_fb_q15 = 16500 + vsz * 120; /* up to ~31500 (~96% long cavern decay!) */
     }
     int32_t verb_damp_q15 = 10000 + (int32_t)s->fx.verb_damp * 165; /* LP feedback darkening */
-    int32_t shim_amt_q15  = (pfx & PFX_SHIMMER) ? 13000 : ((int32_t)s->fx.verb_shimmer * 96);
+    int32_t shim_amt_q15  = (pfx & PFX_SHIMMER) ? 13000 :
+                            clamp_i32((int32_t)s->fx.verb_shimmer * 96 + (int32_t)s->culmination_shimmer * 56, 0, 14500);
     int32_t verb_mix_q15  = clamp_i32(((int32_t)s->fx.verb_mix + (int32_t)s->evolve_space) * 240, 0, 31000);
 
     /* Master tilt filter & gentle warm tape glue (never crushes pads/bells under bass!) */
@@ -712,35 +719,69 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
             send_r += mul_q15(ar, a_snd);
         }
 
-        /* ==================== STAGE 1: STEREO MODULATED TAPE ECHO ==================== */
-        uint32_t dl_idx = (s->dly_wr - dly_len_l + (uint32_t)wow_off) & DLY_BUF_MASK;
-        uint32_t dr_idx = (s->dly_wr - dly_len_r - (uint32_t)wow_off) & DLY_BUF_MASK;
-        int32_t tap_l = synth_dly_l[dl_idx];
-        int32_t tap_r = synth_dly_r[dr_idx];
-        /* Dark analog tape low-pass in feedback loop */
+        /* ==================== STAGE 1: SMOOTH INTERPOLATED STEREO TAPE ECHO ==================== */
+        /* Smooth delay time glide eliminates zipper clicks when sweeping DLY TM */
+        int32_t ddiff = (int32_t)dly_len_l - (int32_t)s->dly_len_smooth;
+        s->dly_len_smooth += (uint32_t)(ddiff >> 9);
+        uint32_t cur_dl = s->dly_len_smooth;
+        if (cur_dl < 1200u) cur_dl = 1200u;
+        if (cur_dl > DLY_BUF_LEN - 256u) cur_dl = DLY_BUF_LEN - 256u;
+        uint32_t cur_dr = (cur_dl * 3u) >> 2;
+
+        /* Linearly interpolated tape wow read (silky analog drift, zero grit!) */
+        int32_t w_int  = wow_off >> 4;
+        int32_t w_frac = wow_off & 15;
+        uint32_t dl0 = (s->dly_wr - cur_dl + (uint32_t)w_int) & DLY_BUF_MASK;
+        uint32_t dl1 = (dl0 + 1u) & DLY_BUF_MASK;
+        int32_t tap_l = synth_dly_l[dl0] + (((synth_dly_l[dl1] - synth_dly_l[dl0]) * w_frac) >> 4);
+
+        uint32_t dr0 = (s->dly_wr - cur_dr - (uint32_t)w_int) & DLY_BUF_MASK;
+        uint32_t dr1 = (dr0 + 1u) & DLY_BUF_MASK;
+        int32_t tap_r = synth_dly_r[dr0] + (((synth_dly_r[dr1] - synth_dly_r[dr0]) * (15 - w_frac)) >> 4);
+
+        /* Warm analog tape LP + gentle bass mud-cleaner HP in feedback loop */
         s->dly_lp_l += (tap_l - s->dly_lp_l) >> 2;
         s->dly_lp_r += (tap_r - s->dly_lp_r) >> 2;
+        s->dly_hp_l += (s->dly_lp_l - s->dly_hp_l) >> 7;
+        s->dly_hp_r += (s->dly_lp_r - s->dly_hp_r) >> 7;
+        int32_t fb_l = s->dly_lp_l - s->dly_hp_l;
+        int32_t fb_r = s->dly_lp_r - s->dly_hp_r;
+
         int32_t dly_in_l = freeze_on ? 0 : (send_l >> 1);
         int32_t dly_in_r = freeze_on ? 0 : (send_r >> 1);
-        synth_dly_l[s->dly_wr] = (int16_t)clamp_q15(dly_in_l + mul_q15(s->dly_lp_r, dly_fb_q15));
-        synth_dly_r[s->dly_wr] = (int16_t)clamp_q15(dly_in_r + mul_q15(s->dly_lp_l, dly_fb_q15));
+        synth_dly_l[s->dly_wr] = (int16_t)clamp_q15(dly_in_l + mul_q15(fb_r, dly_fb_q15));
+        synth_dly_r[s->dly_wr] = (int16_t)clamp_q15(dly_in_r + mul_q15(fb_l, dly_fb_q15));
         s->dly_wr = (s->dly_wr + 1u) & DLY_BUF_MASK;
 
-        /* ==================== STAGE 2: 4-LINE HADAMARD SHIMMER CATHEDRAL REVERB ==================== */
+        /* ==================== STAGE 2: MODULATED 4-LINE HADAMARD SHIMMER CATHEDRAL ==================== */
+        /* Slow quadrature chorus modulation (+/-10 samples) dissolves metallic comb ringing into silk! */
+        s->verb_mod_ph += 38000u; /* ~0.39 Hz lush hall drift */
+        int32_t vm_s = dsp_sin(s->verb_mod_ph) >> 8;             /* -128..+127 (Q4 fractional samples) */
+        int32_t vm_c = dsp_sin(s->verb_mod_ph + 0x40000000u) >> 8;
         int32_t vt[4];
         uint32_t j;
         for (j = 0; j < 4u; j++) {
-            uint32_t ridx = (s->verb_wr - VLEN[j]) & VERB_MASK;
-            int32_t raw_t = synth_verb[j][ridx];
-            /* Darkness damping inside each tank line */
+            int32_t mod_q4 = (j == 1u) ? vm_s : ((j == 3u) ? vm_c : ((j == 2u) ? -(vm_s >> 1) : 0));
+            int32_t m_int  = mod_q4 >> 4;
+            int32_t m_frac = mod_q4 & 15;
+            uint32_t r0 = (s->verb_wr - VLEN[j] + (uint32_t)m_int) & VERB_MASK;
+            uint32_t r1 = (r0 + 1u) & VERB_MASK;
+            int32_t raw_t = synth_verb[j][r0] + (((synth_verb[j][r1] - synth_verb[j][r0]) * m_frac) >> 4);
+            /* Darkness damping inside each cathedral line */
             s->verb_lp[j] = s->verb_lp[j] + mul_q15(raw_t - s->verb_lp[j], 32767 - verb_damp_q15);
             vt[j] = s->verb_lp[j];
         }
-        /* Ghostly octave-up Shimmer tap (reads line 0 & 2 at 2x speed with smooth crossfade!) */
+
+        /* Smooth triangle-crossfaded octave-up Velvet Shimmer (zero glitching or harsh aliasing!) */
         s->shim_ph = (s->shim_ph + 2u) & VERB_MASK;
-        int32_t sh_a = synth_verb[0][s->shim_ph];
-        int32_t sh_b = synth_verb[2][(s->shim_ph + 4096u) & VERB_MASK];
-        int32_t shimmer = mul_q15((sh_a + sh_b) >> 1, shim_amt_q15);
+        uint32_t sp_b = (s->shim_ph + (VERB_LINE_LEN >> 1)) & VERB_MASK;
+        /* Triangle crossfade weight w_a in 0..32767 across 4096-sample grain window */
+        uint32_t win_p = s->shim_ph & 4095u;
+        int32_t  w_a   = (int32_t)((win_p < 2048u ? win_p : (4095u - win_p)) << 4);
+        int32_t  w_b   = 32767 - w_a;
+        int32_t  sh_raw = mul_q15(synth_verb[0][s->shim_ph], w_a) + mul_q15(synth_verb[2][sp_b], w_b);
+        s->shim_lp += (sh_raw - s->shim_lp) >> 2; /* warm angelic glass velvet LP */
+        int32_t shimmer = mul_q15(s->shim_lp, shim_amt_q15);
 
         /* Householder / Hadamard orthogonal 4x4 diffusion matrix: out[j] = 0.5*sum - vt[j] */
         int32_t vsum = (vt[0] + vt[1] + vt[2] + vt[3]) >> 1;
@@ -754,12 +795,13 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
         }
         s->verb_wr = (s->verb_wr + 1u) & VERB_MASK;
 
-        int32_t verb_l = (vt[0] + vt[2]) >> 1;
-        int32_t verb_r = (vt[1] + vt[3]) >> 1;
+        /* Enveloping stereo hall projection */
+        int32_t verb_l = (vt[0] + vt[2] - (vt[1] >> 3)) >> 1;
+        int32_t verb_r = (vt[1] + vt[3] - (vt[0] >> 3)) >> 1;
 
         /* ==================== STAGE 3: MASTER MIX, SUB-SONIC PROTECTION & TAPE GLUE ==================== */
-        int32_t mix_l = dry_l + (tap_l >> 2) + mul_q15(verb_l, verb_mix_q15);
-        int32_t mix_r = dry_r + (tap_r >> 2) + mul_q15(verb_r, verb_mix_q15);
+        int32_t mix_l = dry_l + ((tap_l * 5) >> 4) + mul_q15(verb_l, verb_mix_q15);
+        int32_t mix_r = dry_r + ((tap_r * 5) >> 4) + mul_q15(verb_r, verb_mix_q15);
 
         /* Gentle ~35 Hz 1-pole sub-sonic blocker removes DC & speaker-rattling infrasonics cleanly */
         s->dc_l += (mix_l - s->dc_l) >> 8;
