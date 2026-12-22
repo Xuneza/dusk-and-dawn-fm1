@@ -61,3 +61,6 @@ sh tools/build.sh
 
 echo "=== 4. Verifying Firmware Hub submission requirements ==="
 python3 tools/verify_fmhub.py
+
+# Refresh README screenshots (docs/screens) from the fresh UI captures
+python3 tools/update_screens.py || echo "[WARN] Pillow missing: README screenshots not refreshed"

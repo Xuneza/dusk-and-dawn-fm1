@@ -993,7 +993,7 @@
   /* ---- Boot WebAssembly Firmware ---- */
   async function boot() {
     try {
-      const res = await fetch("dusk_and_dawn.wasm");
+      const res = await fetch("dusk_and_dawn.wasm?v=0.6.1", { cache: "no-cache" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const bytes = await res.arrayBuffer();
       const { instance } = await WebAssembly.instantiate(bytes, {});

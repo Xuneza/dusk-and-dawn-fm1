@@ -2,7 +2,23 @@
 
 **A purely generative melancholic lullaby instrument for the M-VAVE FM-1** (by **Xuneza**) — *fragile hope woven through quiet sorrow, sculpted by 6-digit World Seeds and key-seeded input as a weary young hero in a traveler's tunic journeys from sunlit fields through western swamps and northern volcanic peaks to a quiet graveyard beneath a sad, blood-weeping moon and an always-visible clock tower.*
 
-![Dusk & Dawn](docs/card.png)
+![The three-day journey of Dusk & Dawn — Dawn, Noon and Dusk across the fields, swamp and volcano, ending at the graveyard in the Final Hour](docs/screens/journey.png)
+
+### The Journey
+
+| Fields outside the Clock Tower | | |
+| :---: | :---: | :---: |
+| ![Dawn of the First Day](docs/screens/00_dawn1.png) | ![Noon of the First Day](docs/screens/01_noon1.png) | ![Dusk of the First Day](docs/screens/02_dusk1.png) |
+| **DAWN 1**: the hero wakes by the campfire | **NOON 1**: walking upright, the fields roll past | **DUSK 1**: camping at the edge of the swamp |
+| **The Western Swamp** | | |
+| ![Dawn of the Second Day](docs/screens/03_dawn2.png) | ![Noon of the Second Day](docs/screens/04_noon2.png) | ![Dusk of the Second Day](docs/screens/05_dusk2.png) |
+| **DAWN 2**: tired, the fire burning low | **NOON 2**: hunched over, the lantern lowered | **DUSK 2**: beneath the smoking volcano |
+| **The Northern Mountains & Volcano** | | |
+| ![Dawn of the Final Day](docs/screens/06_dawn3.png) | ![Noon of the Final Day](docs/screens/07_noon3.png) | ![Dusk of the Final Day](docs/screens/08_dusk3.png) |
+| **DAWN 3**: the blood rain begins | **NOON 3**: limping on with the sword as a cane | **DUSK 3**: kneeling in prayer at the grave |
+| **The Graveyard outside the Clock Tower** | | |
+| ![The Final Hour](docs/screens/09_final_hour.png) | ![Boot screen](docs/screens/splash.png) | ![Sound page](docs/screens/sound.png) |
+| **THE FINAL HOUR**: lying on the grave, giving up | Boot screen | The `SOUND` page |
 
 > **▶ [Play Dusk & Dawn in Your Browser](https://xuneza.github.io/dusk-and-dawn-fm1/)** · **[Web-MIDI Flasher](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html)** · **[Printable Cheat Sheet](https://xuneza.github.io/dusk-and-dawn-fm1/cheatsheet.html)**
 >
