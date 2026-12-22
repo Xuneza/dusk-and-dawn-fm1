@@ -50,7 +50,7 @@ jobs:
           cp build/dusk_and_dawn.wasm build/pages/dusk_and_dawn.wasm
           cp web/install/index.html build/pages/flash.html
           cp docs/card.png build/pages/card.png
-          cp build/dusk-and-dawn-2.1.0.fwsc build/pages/dusk-and-dawn-2.1.0.fwsc
+          cp build/dusk-and-dawn-2.1.1.fwsc build/pages/dusk-and-dawn-2.1.1.fwsc
           cp build/SHA256SUMS build/pages/SHA256SUMS
 
       - name: Setup Pages

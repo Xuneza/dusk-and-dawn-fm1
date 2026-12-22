@@ -1,4 +1,4 @@
-# Dusk & Dawn (`v2.1.0`)
+# Dusk & Dawn (`v2.1.1`)
 
 **Original Melancholic Dark Ambient Seed Synthesizer for the M-VAVE FM-1** (by **Xuneza**).
 
@@ -33,7 +33,7 @@ Every single sound in Dusk & Dawn—all **24 real-time synthesis engines, 12 cur
   - **4 Selectable Visual Themes** (`LANTERN`, `BLOODMOON`, `GHOSTMIST`, `MOSS RUIN`) and **4 Physical LED Presets** (`LANTERN`, `THEORY`, `NIGHT`, `STEALTH`).
 - **Full New-Chip & Firmware Hub Compliance**:
   - Supports **both** 1 MiB NOR flash chips: original **Puya P25Q80 (`0x856014`)** AND autumn 2026+ **UC25HQ80 (`0xB36014`)** in both the app and RAM update loader.
-  - Reports the detected flash JEDEC ID in the USB-MIDI `cmd 0x11` handshake reply (bytes 24–26), unique identity **`FM-1_7390210`**, bundled Felucca RAM update loader (`ota.bin`), AC79 `CPU.md` erratum auditing, and GitHub-signed attestation via `zvenson/fm1-build@v1`.
+  - Reports the detected flash JEDEC ID in the USB-MIDI `cmd 0x11` handshake reply (bytes 24–26), unique identity **`FM-1_7390211`**, bundled Felucca RAM update loader (`ota.bin`), AC79 `CPU.md` erratum auditing, and GitHub-signed attestation via `zvenson/fm1-build@v1`.
 
 ## Hardware Controls (Exact Printed FM-1 Panel)
 
@@ -59,7 +59,7 @@ Every single sound in Dusk & Dawn—all **24 real-time synthesis engines, 12 cur
 
 - **Play in Browser (No Device Needed)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/`](https://xuneza.github.io/dusk-and-dawn-fm1/)** — compiles and runs the exact same C firmware via WebAssembly with live 44.1 kHz audio, pixel-accurate 240×240 display, Time Speed control, computer keyboard, and Web-MIDI support.
 - **1-Click Web-MIDI Installer (Chrome / Edge)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/flash.html`](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html)**, plug in your FM-1 over USB, click **Connect FM-1**, then **Install to FM-1**.
-- **Command-Line / Firmware Hub**: Install `dusk-and-dawn-2.1.0.fwsc` from [Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases) using [The Firmware Hub](https://thefirmwarehub.com/) or `python3 bsp/tools/fm1_install.py build/dusk-and-dawn-2.1.0.fwsc`.
+- **Command-Line / Firmware Hub**: Install `dusk-and-dawn-2.1.1.fwsc` from [Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases) using [The Firmware Hub](https://thefirmwarehub.com/) or `python3 bsp/tools/fm1_install.py build/dusk-and-dawn-2.1.1.fwsc`.
 - **Return to Stock V15/V16**: Install official `FM-1.fwsc` directly over USB-MIDI while Dusk & Dawn is running, or hold **`OCT−`** at power-on for Safe USB Rescue mode.
 
 ## Code Architecture Walkthrough

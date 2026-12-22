@@ -536,31 +536,35 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                 int32_t sig = 0;
                 uint8_t eng = ps->engine % ENGINES_PER_LAYER;
                 if (eng == 0u) {
-                    /* GHOST VOX: soft airy vowel pad */
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), (int32_t)ps->timbre * 90);
-                    sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) + (dsp_tri(v->ph2) >> 1);
+                    /* GHOST VOX: veiled mournful breathy vowel choir */
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), (int32_t)ps->timbre * 76);
+                    sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 14)) >> 1) +
+                          (dsp_tri(v->ph2) >> 2) + (dsp_sin(v->ph1 >> 1) >> 2);
                     sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
                 } else if (eng == 1u) {
-                    /* DUSK PAD: warm detuned analog strings */
-                    sig = (dsp_saw(v->ph1) >> 2) + (dsp_saw(v->ph2) >> 2) + (dsp_tri(v->ph1 >> 1) >> 2);
-                    sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
+                    /* DUSK PAD: melancholic tape-veiled dark strings & sub shadow (never bright/joyful!) */
+                    int32_t body_l = (dsp_tri(v->ph1) >> 1) + (dsp_saw(v->ph1) >> 3);
+                    int32_t body_r = (dsp_tri(v->ph2) >> 1) + (dsp_saw(v->ph2) >> 3);
+                    int32_t sub_sh = dsp_sin(v->ph1 >> 1) >> 2;
+                    sig = ((body_l + body_r) >> 1) + sub_sh;
+                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 3) >> 2, 27500);
                 } else if (eng == 2u) {
                     /* CRYPT ORG: hollow dark cathedral organ */
-                    sig = (dsp_sin(v->ph1) >> 1) + (dsp_sin(v->ph1 * 3u) >> 3) + (dsp_tri(v->ph2 >> 1) >> 2);
-                    sig = dsp_svf_lp(&v->svf, sig, s_f, 25000);
+                    sig = (dsp_sin(v->ph1) >> 1) + (dsp_sin(v->ph1 * 3u) >> 4) + (dsp_tri(v->ph2 >> 1) >> 2);
+                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 3) >> 2, 26000);
                 } else if (eng == 3u) {
                     /* GLASS FOG: icy FM shimmer haze */
-                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), (int32_t)ps->timbre * 180);
-                    sig = dsp_sin(v->ph1 + ((uint32_t)fm << 15));
+                    int32_t fm = mul_q15(dsp_sin(v->mod_ph), (int32_t)ps->timbre * 150);
+                    sig = (dsp_sin(v->ph1 + ((uint32_t)fm << 15)) >> 1) + (dsp_sin(v->ph2 >> 1) >> 2);
                     sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
                 } else if (eng == 4u) {
-                    /* CELLO MIST: expressive dark strings */
-                    sig = (dsp_saw(v->ph1) >> 1) + (dsp_tri(v->ph2) >> 2);
-                    sig = dsp_svf_lp(&v->svf, sig, s_f, s_qd);
+                    /* CELLO MIST: expressive dark weeping strings */
+                    sig = (dsp_tri(v->ph1) >> 1) + (dsp_saw(v->ph1) >> 2) + (dsp_tri(v->ph2 >> 1) >> 2);
+                    sig = dsp_svf_lp(&v->svf, sig, (s_f * 3) >> 2, s_qd);
                 } else {
                     /* ASH BRASS: foreboding dark swell (smooth, never harsh) */
-                    int32_t fsw = clamp_i32(s_f + (v->fenv >> 4), 240, 22000);
-                    sig = (dsp_tri(v->ph1) >> 1) + (dsp_saw(v->ph2) >> 2);
+                    int32_t fsw = clamp_i32(((s_f * 3) >> 2) + (v->fenv >> 5), 220, 18000);
+                    sig = (dsp_tri(v->ph1) >> 1) + (dsp_saw(v->ph2) >> 3) + (dsp_sin(v->ph1 >> 1) >> 2);
                     sig = dsp_svf_lp(&v->svf, sig, fsw, s_qd);
                 }
 

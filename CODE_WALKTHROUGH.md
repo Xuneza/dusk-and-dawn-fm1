@@ -1,6 +1,6 @@
-# Dusk & Dawn (`v2.1.0`) — Code Walkthrough & Architecture Guide
+# Dusk & Dawn (`v2.1.1`) — Code Walkthrough & Architecture Guide
 
-This document explains **how Dusk & Dawn v2.1.0 works from silicon up to sound and pixels**—how it boots on the M-VAVE FM-1's JieLi AC791N (`pi32v2`) microcontroller using `hugelton/felucca-bsp`, why specific hardware safeguards exist (including both **Puya P25Q80 `0x856014`** and **UC25HQ80 `0xB36014`** flash chips and the **AC79 64-bit multiply silicon erratum**), how the **24 original procedural synth engines + polished Modulated 4-Line Hadamard Shimmer Cathedral Reverb** work in pure fixed-point math, how the **6-digit deterministic World Seed brain, controllable Time Speed & 7-phase Dawn-to-Final-Hour arc with seamless Dawn rebirth** drive both sound and pixels, how the exact same C codebase runs in the browser via WebAssembly, and how the `.fwsc` package is signed and verified for The Firmware Hub.
+This document explains **how Dusk & Dawn v2.1.1 works from silicon up to sound and pixels**—how it boots on the M-VAVE FM-1's JieLi AC791N (`pi32v2`) microcontroller using `hugelton/felucca-bsp`, why specific hardware safeguards exist (including both **Puya P25Q80 `0x856014`** and **UC25HQ80 `0xB36014`** flash chips and the **AC79 64-bit multiply silicon erratum**), how the **24 original procedural synth engines + polished Modulated 4-Line Hadamard Shimmer Cathedral Reverb** work in pure fixed-point math, how the **6-digit deterministic World Seed brain, controllable Time Speed & 7-phase Dawn-to-Final-Hour arc with seamless Dawn rebirth** drive both sound and pixels, how the exact same C codebase runs in the browser via WebAssembly, and how the `.fwsc` package is signed and verified for The Firmware Hub.
 
 ---
 
@@ -45,7 +45,7 @@ The JieLi AC791N executes code straight from 1 MiB SPI NOR flash via **XIP**, wh
 
 ## 3. Boot Sequence, Both Flash Chips & Interrupt Safety (`firmware/nocturne.c`)
 
-- **Dual Flash Chip Support (`0x856014` & `0xB36014`)**: `app_main()` reads `g_flash_jedec = fl_jedec()`, validates `FL_JEDEC_OK(g_flash_jedec)`, displays `UC25` or `P25Q` in the top header, and exposes `#define OTA_FLASH_ID() g_flash_jedec` so USB-MIDI handshake `cmd 0x11` reports identity **`FM-1_7390210`** plus the 24-bit JEDEC ID in bytes 24–26.
+- **Dual Flash Chip Support (`0x856014` & `0xB36014`)**: `app_main()` reads `g_flash_jedec = fl_jedec()`, validates `FL_JEDEC_OK(g_flash_jedec)`, displays `UC25` or `P25Q` in the top header, and exposes `#define OTA_FLASH_ID() g_flash_jedec` so USB-MIDI handshake `cmd 0x11` reports identity **`FM-1_7390211`** plus the 24-bit JEDEC ID in bytes 24–26.
 - **Real-Time Interrupt Separation**:
   - `fm1_timer5_irq` (10 kHz, priority 4) scans the 41-LED / key / encoder matrix and polls USB at 2 kHz.
   - `fm1_alnk0_irq` (~172.3 Hz, priority 3) renders 256 stereo Q23 frames (`app_audio_render()`) into I2S DMA + UAC1 USB Audio capture.
