@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.6.0 — Purely Generative Melancholic Seed Synth for the M-VAVE FM-1
+ * Dusk & Dawn v0.6.1 — Purely Generative Melancholic Seed Synth for the M-VAVE FM-1
  * By Xuneza — built on hugelton/felucca-bsp (MPL-2.0).
  *
  * Hardware contracts fulfilled:
  *   - Supports BOTH 1 MiB NOR flash chips: Puya P25Q80 (0x856014) and UC25HQ80 (0xB36014)
  *   - Reports detected flash JEDEC ID in USB OTA handshake (cmd 0x11, bytes 24..26)
- *   - Unique Firmware Hub identity: FM-1_7390060 (USB port name: "FM-1 Dusk & Dawn")
+ *   - Unique Firmware Hub identity: FM-1_7390061 (USB port name: "FM-1 Dusk & Dawn")
  *   - Full OTA update entry (ota.c) so players can always switch to another firmware or V15/V16
  *   - Boot-loop rescue guard (.noinit) + OCT- held at power-on safe rescue + OCT-&OCT+ 3s UBOOT
  *   - Checked stereo Q23 ALNK0 audio DMA (fm1_audio_init_checked) @ 24 MHz / 544 (~44117.647 Hz)

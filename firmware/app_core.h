@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.6.0 — Portable Application Core ("The Hero Is Lost")
+ * Dusk & Dawn v0.6.1 — Portable Application Core ("The Hero Is Lost")
  *
  * Full-customization melancholic generative seed synth controller for M-VAVE FM-1:
  *   - 100% real printed FM-1 buttons & knobs (zero nonexistent "ENC" references)
@@ -143,26 +143,26 @@ static void app_cycle_scale(int32_t delta, uint32_t now_ms)
 
 static const char *const CYCLE_TOASTS[CYCLE_PHASE_COUNT] = {
     "DAWN OF THE FIRST DAY",
-    "DAY OF THE FIRST DAY",
+    "NOON OF THE FIRST DAY",
     "DUSK OF THE FIRST DAY",
     "DAWN OF THE SECOND DAY",
-    "DAY OF THE SECOND DAY",
+    "NOON OF THE SECOND DAY",
     "DUSK OF THE SECOND DAY",
     "DAWN OF THE FINAL DAY",
-    "DAY OF THE FINAL DAY",
+    "NOON OF THE FINAL DAY",
     "DUSK OF THE FINAL DAY",
     "THE FINAL HOUR"
 };
 
 static const uint16_t CYCLE_TOAST_COLS[CYCLE_PHASE_COUNT] = {
     COL_AMBER,   /* 0: Dawn 1 (Fields) */
-    COL_CYAN,    /* 1: Day 1 (Fields -> Swamp) */
+    COL_CYAN,    /* 1: Noon 1 (Fields -> Swamp) */
     COL_PEACH,   /* 2: Dusk 1 (Swamp) */
     COL_AMBER,   /* 3: Dawn 2 (Swamp) */
-    COL_CYAN,    /* 4: Day 2 (Swamp -> Volcano) */
+    COL_CYAN,    /* 4: Noon 2 (Swamp -> Volcano) */
     COL_VIOLET,  /* 5: Dusk 2 (Volcano) */
     COL_PEACH,   /* 6: Dawn 3 (Volcano) */
-    COL_ROSE,    /* 7: Day 3 (Volcano -> Graveyard) */
+    COL_ROSE,    /* 7: Noon 3 (Volcano -> Graveyard) */
     COL_ROSE,    /* 8: Dusk 3 (Graveyard Prayer) */
     COL_ROSE     /* 9: The Final Hour (Graveyard) */
 };

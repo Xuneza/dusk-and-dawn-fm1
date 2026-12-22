@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.6.0 — "The Hero Is Lost"
+ * Dusk & Dawn v0.6.1 — "The Hero Is Lost"
  * Seed-Based Melancholic Generative Synthesizer for the M-VAVE FM-1
  * By Xuneza — built on hugelton/felucca-bsp.
  *
@@ -10,14 +10,14 @@
 
 /* ---- Firmware Identity (The Firmware Hub unique FM-1_ ID) ---- */
 #ifndef DUSKDAWN_ID
-#define DUSKDAWN_ID "FM-1_7390060"
+#define DUSKDAWN_ID "FM-1_7390061"
 #endif
 #ifndef DUSKDAWN_VER
-#define DUSKDAWN_VER "0.6.0"
+#define DUSKDAWN_VER "0.6.1"
 #endif
 #define DUSKDAWN_NAME "Dusk & Dawn"
 
-/* ---- 10-Phase Journey Cycle (Dawn/Day/Dusk x3 + The Final Hour; 2 min/phase @ 1x) ---- */
+/* ---- 10-Phase Journey Cycle (Dawn/Noon/Dusk x3 + The Final Hour; 2 min/phase @ 1x) ---- */
 #define CYCLE_PHASE_COUNT 10u
 #define CYCLE_PHASE_MS    120000u
 #define CYCLE_TOTAL_MS    (CYCLE_PHASE_COUNT * CYCLE_PHASE_MS)

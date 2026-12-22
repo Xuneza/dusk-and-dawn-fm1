@@ -50,7 +50,7 @@ def rgb565_to_png(src: Path, dst: Path):
     dst.write_bytes(png)
     print(f"[OK] rendered {dst} ({dst.stat().st_size} B)")
 
-for name in ("splash", "world", "phase0", "phase1", "phase2", "phase3", "phase4", "phase5", "phase6", "phase7", "phase8", "phase9", "culm", "seed", "sound", "fx", "custom"):
+for name in ("splash", "world", "phase0", "phase1", "noon1_b", "phase2", "phase3", "phase4", "phase5", "phase6", "phase7", "phase8", "phase9", "culm", "seed", "sound", "fx", "custom"):
     rgb565_to_png(Path(f"build/screen_{name}.rgb565"), Path(f"build/screen_{name}.png"))
 
 rgb565_to_png(Path("build/screen_world.rgb565"), Path("docs/card.png"))

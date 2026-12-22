@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.6.0 — Native Linux Host Simulator & Automated Verification Harness
+ * Dusk & Dawn v0.6.1 — Native Linux Host Simulator & Automated Verification Harness
  *
  * Tests under ASan + UBSan:
  *   1. Dual-bank CRC32 Flash persistence (DND4/v4) on UC25HQ80 & P25Q80 + power-loss fallback
@@ -432,14 +432,41 @@ static void test_render_audio_and_screens(void)
                 assert(gen_apply_melancholy_semitone(1u, 9u, 60u, 9u) == 60u);
                 assert(gen_apply_melancholy_semitone(5u, 0u, 64u, 9u) == 64u);
 
-                /* Capture all 10 visible phases (Dawn/Day/Dusk x3 + The Final Hour across all 4 Biomes!) */
+                /* Verify middle phases use Noon labels and background visibly rolls while walking! */
+                assert(strcmp(CYCLE_TOASTS[1], "NOON OF THE FIRST DAY") == 0);
+                assert(strcmp(CYCLE_TOASTS[4], "NOON OF THE SECOND DAY") == 0);
+                assert(strcmp(CYCLE_TOASTS[7], "NOON OF THE FINAL DAY") == 0);
+                {
+                    uint32_t pt_a = 1u * CYCLE_PHASE_MS + 40000u;
+                    uint32_t pt_b = pt_a + 700u;
+                    g_ui.moon_time_ms = pt_a;
+                    g_gen.cycle_phase = 1u;
+                    ui_set_mode(MODE_WORLD, pt_a - 300u);
+                    ui_render_frame(&g_synth, &g_gen, &g_ui, pt_a);
+                    /* Snapshot meadow/road row y=148 (rolling foreground road) & y=139 (rolling fence/hills) */
+                    uint16_t row_mid_a[UI_W], row_fg_a[UI_W];
+                    memcpy(row_mid_a, &ui_fb[139u * UI_W], sizeof(row_mid_a));
+                    memcpy(row_fg_a,  &ui_fb[148u * UI_W], sizeof(row_fg_a));
+                    g_ui.moon_time_ms = pt_b;
+                    ui_render_frame(&g_synth, &g_gen, &g_ui, pt_b);
+                    uint32_t diff_mid = 0u, diff_fg = 0u;
+                    for (uint32_t x = 0u; x < UI_W; x++) {
+                        if (ui_fb[139u * UI_W + x] != row_mid_a[x]) diff_mid++;
+                        if (ui_fb[148u * UI_W + x] != row_fg_a[x])  diff_fg++;
+                    }
+                    assert(diff_mid >= 12u && diff_fg >= 10u);
+                    /* Dump a second Noon 1 frame 700ms later so visual inspection can confirm rolling motion! */
+                    dump_rgb565("build/screen_noon1_b.rgb565");
+                }
+
+                /* Capture all 10 visible phases (Dawn/Noon/Dusk x3 + The Final Hour across all 4 Biomes!) */
                 g_ui.toast_until = 0u;
                 g_ui.rebirth_flash_ms = 0u;
                 g_ui.culmination = 0u;
                 strcpy(g_ui.last_note, "D4");
                 g_synth.bell_flash = 22000;
                 for (uint32_t ph = 0u; ph < CYCLE_PHASE_COUNT; ph++) {
-                    /* Capture daytime travel phases mid-journey (55s) so knight is centered walking! */
+                    /* Capture Noon walking phases mid-journey (55s) with rolling parallax background! */
                     uint32_t offset = (ph == 1u || ph == 4u || ph == 7u) ? 55000u : 6000u;
                     uint32_t pt = ph * CYCLE_PHASE_MS + offset;
                     g_ui.moon_time_ms = pt;
@@ -671,6 +698,6 @@ int main(void)
     test_living_evolution_and_ambience();
     test_harmonic_conductor_and_anti_jumble();
     test_render_audio_and_screens();
-    printf("[ALL DUSK & DAWN v0.6.0 HOST TESTS PASSED]\n");
+    printf("[ALL DUSK & DAWN v0.6.1 HOST TESTS PASSED]\n");
     return 0;
 }

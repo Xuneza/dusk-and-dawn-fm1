@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.6.0 — Seed-Driven Melancholic Generative Engine (by Xuneza)
+ * Dusk & Dawn v0.6.1 — Seed-Driven Melancholic Generative Engine (by Xuneza)
  *
  * Original procedural generative architecture for the M-VAVE FM-1:
  *   - 6-digit deterministic World Seeds (000000..999999) deriving FULL musical & timbral DNA:
@@ -547,7 +547,7 @@ static void gen_rebuild_from_seed(gen_engine_t *g, uint32_t new_seed)
         if (m_h > 40) m_h = 40;
         g->mtn_mid[i] = (uint8_t)m_h;
     }
-    /* Keep the Hooded Knight's standing cliff ridge (left-center x~6..11) clear & dramatic */
+    /* Keep the Hero's standing cliff ridge (left-center x~6..11) clear & dramatic */
     g->mtn_mid[7] = 28; g->mtn_mid[8] = 31; g->mtn_mid[9] = 30; g->mtn_mid[10] = 24;
 
     g->chord_slot     = 0;
@@ -876,13 +876,13 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
     /* Distinct per-phase 4-layer mix balance (DRON, SHAD, BELL, ATMO; 100 = unity) */
     static const uint8_t PHASE_GAIN[CYCLE_PHASE_COUNT][LAY_COUNT] = {
         {  64,  86, 118,  52 }, /* 0 Dawn 1 (Fields campfire): fragile bright morning warmth */
-        {  62,  92, 120,  48 }, /* 1 Day 1  (Fields travel): open sunlit wistful wandering */
+        {  62,  92, 120,  48 }, /* 1 Noon 1 (Fields travel): open sunlit wistful wandering */
         {  82, 102, 108,  66 }, /* 2 Dusk 1 (Swamp campfire): warm twilight shadows & fireflies */
         {  80,  98, 108,  68 }, /* 3 Dawn 2 (Swamp campfire): pale misty swamp morning */
-        {  84, 104, 110,  62 }, /* 4 Day 2  (Swamp -> Volcano): wistful overcast march */
+        {  84, 104, 110,  62 }, /* 4 Noon 2 (Swamp -> Volcano): wistful overcast march */
         {  96, 108, 100,  76 }, /* 5 Dusk 2 (Volcano campfire): ember dusk & weary strings */
         { 102, 108,  96,  84 }, /* 6 Dawn 3 (Volcano blood rain): bruised dawn & first tears */
-        { 104, 106,  98,  86 }, /* 7 Day 3  (Volcano -> Graveyard): weary trudge in blood rain */
+        { 104, 106,  98,  86 }, /* 7 Noon 3 (Volcano -> Graveyard): weary trudge in blood rain */
         { 108, 104,  88,  92 }, /* 8 Dusk 3 (Graveyard prayer): kneeling elegy in blood rain */
         { 108, 110, 116,  90 }, /* 9 Final Hour (Graveyard): soaring Countdown Elegy */
     };

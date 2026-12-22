@@ -1,6 +1,6 @@
-# Dusk & Dawn (`v0.6.0`)
+# Dusk & Dawn (`v0.6.1`)
 
-**A purely generative melancholic lullaby instrument for the M-VAVE FM-1** (by **Xuneza**) — *fragile hope woven through quiet sorrow, sculpted by 6-digit World Seeds and key-seeded input as a weary hooded knight journeys from sunlit fields through western swamps and northern volcanic peaks to a quiet graveyard beneath a sad, blood-weeping moon and an always-visible clock tower.*
+**A purely generative melancholic lullaby instrument for the M-VAVE FM-1** (by **Xuneza**) — *fragile hope woven through quiet sorrow, sculpted by 6-digit World Seeds and key-seeded input as a weary young hero in a traveler's tunic journeys from sunlit fields through western swamps and northern volcanic peaks to a quiet graveyard beneath a sad, blood-weeping moon and an always-visible clock tower.*
 
 ![Dusk & Dawn](docs/card.png)
 
@@ -21,12 +21,12 @@ Every sound in Dusk & Dawn — all **24 original instruments, 12 bittersweet wor
   - **`DRON` (Mourning Foundations)**: `Mourn Sub`, `Worn Organ`, `Grief Bow`, `Hollow Chr`, `Toll Pedal`, `Fade Brass`.
   - **`SHAD` (Bittersweet Harmony Swells)**: `Heal Hymn`, `Weep Strng`, `Ash Choir`, `Reed Lamnt`, `Glass Veil`, `Last Breat`.
   - **`BELL` (Fragile Acoustic & Modal Leads)**: `Lull Box`, `Clay Flute`, `Felt Piano`, `Bowed Glas`, `Cath Toll`, `Weep Lute`.
-  - **`ATMO` (Gentle Evolving Weather & Ambience)**: `Cold Wind`, `Black Rain`, `Deep Rmbl`, `Dying Fire`, `Tape Hiss`, `Void Pulse` — breathing softly beneath the music across daylight, twilight campfires, and crimson storms.
-- **The 10-Phase Journey Across 4 Biomes (Dawn → Day → Dusk → The Final Hour)**:
-  - **Fields outside the Clock Tower (`DAWN 1` → `DAY 1`)**: Warm sunlit morning by the campfire, then bright clear daytime as the hooded knight walks upright carrying their glowing lantern westward toward the next camp.
-  - **The Western Swamp (`DUSK 1` → `DAWN 2` → `DAY 2`)**: Gnarled mossy swamp trees and glowing fireflies around a twilight campfire; visibly more weary by morning as the knight marches hunched northward with a lowered lantern.
-  - **The Northern Mountains & Volcano (`DUSK 2` → `DAWN 3` → `DAY 3`)**: Craggy peaks beneath a smoking volcanic caldera; exhausted at the dying campfire as diagonal crimson blood rain begins, then limping heavily with their sword as a cane.
-  - **The Graveyard outside the Clock Tower (`DUSK 3` → `THE FINAL HOUR`)**: Beneath pouring blood rain, the always-visible weeping moon, and the looming clock tower, the knight kneels in prayer at a carved grave during `DUSK 3` and lies down upon it giving up during **`THE FINAL HOUR`** — culminating in midnight chimes and a white-gold sunrise dissolve back into **`DAWN OF THE FIRST DAY`**.
+  - **`ATMO` (Gentle Evolving Weather & Ambience)**: `Cold Wind`, `Black Rain`, `Deep Rmbl`, `Dying Fire`, `Tape Hiss`, `Void Pulse` — breathing softly beneath the music across high noon, twilight campfires, and crimson storms.
+- **The 10-Phase Journey Across 4 Biomes (Dawn → Noon → Dusk → The Final Hour)**:
+  - **Fields outside the Clock Tower (`DAWN 1` → `NOON 1`)**: Warm sunlit morning by the campfire, then bright high noon as the hero walks upright carrying their glowing lantern westward while the fields, fences, and clouds roll gently past.
+  - **The Western Swamp (`DUSK 1` → `DAWN 2` → `NOON 2`)**: Gnarled mossy swamp trees and glowing fireflies around a twilight campfire; visibly more weary by morning as the hero marches hunched northward through the rolling swamp with a lowered lantern.
+  - **The Northern Mountains & Volcano (`DUSK 2` → `DAWN 3` → `NOON 3`)**: Craggy peaks beneath a smoking volcanic caldera; exhausted at the dying campfire as diagonal crimson blood rain begins, then limping slowly with their sword as a cane as the rocky trail crawls by.
+  - **The Graveyard outside the Clock Tower (`DUSK 3` → `THE FINAL HOUR`)**: Beneath pouring blood rain, the always-visible weeping moon, and the looming clock tower, the hero kneels in prayer at a carved grave during `DUSK 3` and lies down upon it giving up during **`THE FINAL HOUR`** — culminating in midnight chimes and a white-gold sunrise dissolve back into **`DAWN OF THE FIRST DAY`**.
   - **Control the Flow of Time**: Freeze, slow down, or speed up time across 5 speeds (`FROZEN`, `SLOW 4m`, `NORMAL 2m`, `SWIFT 40s`, `HASTE 10s`), or step directly to the next phase whenever you wish.
 - **Cathedral Space & Analog Tape Atmosphere**:
   - Luminous modulated cathedral shimmer reverb with **Infinite Freeze**, warm stereo tape echo with analog drift, and a master tilt filter.
@@ -38,7 +38,7 @@ Every sound in Dusk & Dawn — all **24 original instruments, 12 bittersweet wor
 | Printed Control | What It Does |
 | --- | --- |
 | **`27 Keys` / `USB-MIDI`** | **Seed Input** — In `WORLD` and `SOUND`, pressing keys reshapes the 6-digit World Seed and weaves notes into the lullaby memory (lower keys `F3–E4` pull the musical root). Keys never play dry notes over the generative music. |
-| **`HOME`** | **World View** — Watch the weeping moon, always-visible clock tower, 4 biomes, campfires, hooded knight's journey, live seed, layer meters, and macro sculpting knobs (`DARK`, `TENSN`, `SPACE`, `DRIFT`). Press **`HOME` again** to reset voices and release Freeze. |
+| **`HOME`** | **World View** — Watch the weeping moon, always-visible clock tower, 4 biomes, campfires, the tunic-clad hero's journey, live seed, layer meters, and macro sculpting knobs (`DARK`, `TENSN`, `SPACE`, `DRIFT`). Press **`HOME` again** to reset voices and release Freeze. |
 | **`GLO`** | **Global Instrument Frequency & Mix (2 Pages)** — **Page 1/2 (default)**: `KNOB 1–4` directly control how often each layer enters (`DRON F`, `SHAD F`, `BELL F`, `ATMO F`, `0–100%`). Press **`GLO`** or **`EDIT`** for **Page 2/2**: `LEVEL`, `THEME` (4 visual palettes), `LEDS` (4 LED modes), and `ROOT` (12 keys). White keys 1–4 mute layers, 5–8 solo layers, 9 toggles auto-play, 10 cycles Time Speed. |
 | **`SEQ`** | **Seed Lab** — Inspect and sculpt the 6-digit `#SEED` and 4 rhythm loops. White keys 1–16 toggle step triggers; `OCT−`/`OCT+` change loop length (`3–16`); `ALGORITHM` dials the exact Seed; `KNOB 1–4` sculpt `DENS`, `DEJAVU`, `DRIFT`, and `EVOLVE`. |
 | **`ENV`** | **Sound Lab** — Shape every layer's voice across 2 pages (press `ENV` or `EDIT` to flip `TONE` ↔ `ENV/LFO`; turn `PRESETS` to browse all 6 instruments on the active layer; `OCT−`/`OCT+` shifts layer octave). |
@@ -58,7 +58,7 @@ Every sound in Dusk & Dawn — all **24 original instruments, 12 bittersweet wor
 
 - **Play in Browser (No Device Required)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/`](https://xuneza.github.io/dusk-and-dawn-fm1/)** to listen, turn every knob, feed keys into the World Seed, control Time Speed, step through all 10 phases & 4 biomes, and connect a USB-MIDI controller right in your browser.
 - **Install to Your M-VAVE FM-1 (Chrome / Edge)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/flash.html`](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html)**, connect your FM-1 with a USB data cable, click **Connect FM-1**, then click **Install to FM-1**. Do not unplug USB while writing.
-- **Firmware Hub / Release Download**: Download `dusk-and-dawn-0.6.0.fwsc` from [Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases) to install through [The Firmware Hub](https://thefirmwarehub.com/).
+- **Firmware Hub / Release Download**: Download `dusk-and-dawn-0.6.1.fwsc` from [Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases) to install through [The Firmware Hub](https://thefirmwarehub.com/).
 - **Return to Stock Firmware**: At any time, connect your FM-1 to the Web-MIDI Flasher or The Firmware Hub and install M-VAVE's official `FM-1.fwsc`. If ever needed, hold **`OCT−`** while powering on to enter Safe USB Rescue mode.
 
 ## License
