@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Verify NOCTURNE-1 meets every requirement from https://thefirmwarehub.com/submit/."""
+"""Verify Dusk & Dawn meets every requirement from https://thefirmwarehub.com/kb/ and /submit/
+(zero third-party Python dependencies — pure stdlib so zvenson/fm1-build@v1 passes cleanly)."""
 import json
 import re
 import struct
 import sys
 from pathlib import Path
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 
 SAMPLE_EXTS = {".wav", ".aif", ".aiff", ".flac", ".mp3", ".ogg", ".syx", ".sf2"}
 VALID_KINDS = {"synth", "groove", "drums", "chords", "tracker", "other"}
+VALID_DEVICES = {"m-vave-fm-1", "m-vave-smk-37-pro", "m-vave-smk-37-elite", "m-vave-mke-p37"}
+ALLOWED_FIELDS = {
+    "what", "displayname", "author", "kinds", "devices", "video",
+    "play", "editor", "cheat", "image", "sounds", "color", "verify", "smk37",
+}
 
 
 def fail(msg):
@@ -30,6 +35,13 @@ def decode_fwsc_product(raw: bytes) -> str:
     return "".join(chars)
 
 
+def read_png_size(path: Path):
+    data = path.read_bytes()
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        fail(f"card image is not a valid PNG: {path}")
+    return struct.unpack(">II", data[16:24])
+
+
 def main():
     # 1. Open-source license & Apache-2.0 SDK attribution
     for rel in ("LICENSE", "NOTICE", "LICENSES/Apache-2.0.txt", "README.md", "fmhub.json"):
@@ -37,25 +49,42 @@ def main():
         if not p.exists() or p.stat().st_size == 0:
             fail(f"missing required file: {rel}")
 
-    # 2. Validate fmhub.json against The Firmware Hub specification
+    # 2. Validate fmhub.json against The Firmware Hub specification (no unknown fields!)
     hub = json.loads((ROOT / "fmhub.json").read_text())
+    unknown = set(hub.keys()) - ALLOWED_FIELDS
+    if unknown:
+        fail(f"fmhub.json has unknown fields: {sorted(unknown)}")
+
     what = hub.get("what", "")
-    if not what or len(what) > 300:
-        fail(f"fmhub.json 'what' must be 1..300 chars (got {len(what)})")
+    if not (20 <= len(what) <= 300):
+        fail(f"fmhub.json 'what' must be 20..300 chars (got {len(what)})")
     if re.search(r"<[^>]+>|https?://", what):
         fail("fmhub.json 'what' must be plain English with no HTML or links")
 
     dn = hub.get("displayname", "")
-    if dn and len(dn) > 40:
-        fail(f"fmhub.json 'displayname' > 40 chars ({len(dn)})")
+    if dn and not (2 <= len(dn) <= 40):
+        fail(f"fmhub.json 'displayname' must be 2..40 chars ({len(dn)})")
 
     author = hub.get("author", "")
-    if author and len(author) > 60:
-        fail(f"fmhub.json 'author' > 60 chars ({len(author)})")
+    if author and (len(author) > 60 or re.search(r"https?://", author)):
+        fail(f"fmhub.json 'author' invalid ({author!r})")
 
     kinds = hub.get("kinds", [])
     if not isinstance(kinds, list) or not kinds or any(k not in VALID_KINDS for k in kinds):
         fail(f"fmhub.json 'kinds' invalid: {kinds}")
+
+    devices = hub.get("devices", [])
+    if devices and (not isinstance(devices, list) or any(d not in VALID_DEVICES for d in devices)):
+        fail(f"fmhub.json 'devices' invalid: {devices}")
+
+    for url_field in ("play", "editor", "cheat", "video"):
+        v = hub.get(url_field)
+        if v and not v.startswith("https://"):
+            fail(f"fmhub.json '{url_field}' must be an https:// URL (got {v!r})")
+
+    sounds = hub.get("sounds", "")
+    if sounds and not re.match(r"^(none|own(\b|:)|CC0:|public domain:|licensed:)", sounds):
+        fail(f"fmhub.json 'sounds' must start with own/CC0/public domain/licensed/none (got {sounds!r})")
 
     color = hub.get("color", "")
     if not re.match(r"^#[0-9A-Fa-f]{6}$", color):
@@ -71,18 +100,18 @@ def main():
         fail(f"fmhub.json 'image' missing: {img_rel}")
     if img_path.stat().st_size > 300 * 1024:
         fail(f"card image exceeds 300 KB ({img_path.stat().st_size} B)")
-    im = Image.open(img_path)
-    if im.width != im.height or not (240 <= im.width <= 1024):
-        fail(f"card image must be square 240..1024 px (got {im.size})")
+    w, h = read_png_size(img_path)
+    if w != h or not (240 <= w <= 1024):
+        fail(f"card image must be square 240..1024 px (got {w}x{h})")
 
-    # 3. Ensure no unlicensed audio sample assets exist in repo (outside build/)
+    # 3. Ensure no undeclared audio sample assets exist in repo (outside build/)
     bad_samples = []
     for p in ROOT.rglob("*"):
         if "build" in p.parts or ".git" in p.parts:
             continue
         if p.is_file() and p.suffix.lower() in SAMPLE_EXTS:
             bad_samples.append(str(p.relative_to(ROOT)))
-    if bad_samples and not hub.get("sounds"):
+    if bad_samples and not sounds:
         fail(f"found sample files without fmhub.json 'sounds' declaration: {bad_samples}")
 
     # 4. Validate built .fwsc package (identity, update loader, both flash chips in app.bin)
@@ -106,10 +135,11 @@ def main():
     print(f"[OK] Firmware Hub compliance PASSED!")
     print(f"     Identity : {ident}")
     print(f"     Package  : {fwsc.name} ({len(raw)} B)")
-    print(f"     Card IMG : {img_rel} ({im.width}x{im.height}, {img_path.stat().st_size} B)")
+    print(f"     Card IMG : {img_rel} ({w}x{h}, {img_path.stat().st_size} B)")
     print(f"     Color    : {color} (luma={luma:.1f})")
+    print(f"     Sounds   : {sounds}")
+    print(f"     Play URL : {hub.get('play', '-')}")
     print(f"     Flash    : Puya P25Q80 (0x856014) + UC25HQ80 (0xB36014) supported")
-    print(f"     Samples  : 0 external audio files (100% procedural DSP)")
 
 
 if __name__ == "__main__":

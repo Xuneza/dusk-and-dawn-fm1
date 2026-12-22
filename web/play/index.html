@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MPL-2.0
+     Dusk & Dawn — Interactive Browser Synth (by Xuneza)
+     Runs the exact unchanged M-VAVE FM-1 C firmware compiled to WebAssembly
+     (dusk_and_dawn.wasm): real 24-engine DSP audio, real 240x240 display,
+     all 14 printed buttons, 7 encoders, 27 LED-lit keys, computer keyboard,
+     Web-MIDI keyboard input, and persistent flash SAVE via localStorage. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dusk &amp; Dawn · Play in Browser (M-VAVE FM-1)</title>
+<link rel="icon" type="image/png" href="card.png">
+<style>
+  :root {
+    --bg: #080510;
+    --chassis: #151024;
+    --chassis2: #1e1633;
+    --bezel: #0b0816;
+    --border: #36285e;
+    --border-hi: #553f91;
+    --text: #f3efff;
+    --dim: #9b8ec2;
+    --amber: #fbbf24;
+    --magenta: #d946ef;
+    --cyan: #22d3ee;
+    --rose: #f43f5e;
+    --green: #34d399;
+    --violet: #a855f7;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(217, 70, 239, 0.16), transparent 55%),
+      radial-gradient(ellipse at 85% 95%, rgba(251, 191, 36, 0.10), transparent 50%),
+      var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 14px 36px;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .topbar {
+    width: 100%;
+    max-width: 980px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    letter-spacing: 0.05em;
+    background: linear-gradient(90deg, var(--amber), var(--magenta));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .brand .meta { font-size: 0.8rem; color: var(--dim); }
+  .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    background: var(--chassis2);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .pill:hover { border-color: var(--border-hi); text-decoration: none; }
+  .pill:active { transform: translateY(1px); }
+  .pill-audio {
+    background: linear-gradient(135deg, var(--amber), #f59e0b);
+    color: #0b0816;
+    border-color: #fcd34d;
+  }
+  .pill-audio.on {
+    background: linear-gradient(135deg, var(--green), #10b981);
+    color: #061812;
+    border-color: #6ee7b7;
+  }
+  .pill-phase {
+    background: linear-gradient(135deg, #be123c, #7e22ce);
+    color: #fff;
+    border-color: #f43f5e;
+  }
+  .pill-flash {
+    background: rgba(34, 211, 238, 0.14);
+    border-color: rgba(34, 211, 238, 0.5);
+    color: var(--cyan);
+  }
+  select.midi-sel {
+    background: var(--chassis);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 0.8rem;
+  }
+
+  /* ---- Hardware FM-1 Faceplate ---- */
+  .unit {
+    width: 100%;
+    max-width: 980px;
+    background: linear-gradient(180deg, #1b142d 0%, var(--chassis) 100%);
+    border: 1px solid var(--border-hi);
+    border-radius: 22px;
+    padding: 20px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .deck {
+    display: grid;
+    grid-template-columns: minmax(260px, 340px) 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 780px) {
+    .deck { grid-template-columns: 1fr; }
+  }
+
+  /* Left: Crisp 240x240 LCD Screen */
+  .lcd-frame {
+    background: var(--bezel);
+    border: 2px solid #2b2149;
+    border-radius: 16px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.85);
+  }
+  .lcd-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 312px;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #3c2d68;
+    background: #06040e;
+  }
+  canvas#lcd {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .lcd-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 5, 16, 0.72);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    cursor: pointer;
+    text-align: center;
+    padding: 18px;
+    transition: opacity 0.2s ease;
+  }
+  .lcd-overlay.hidden { opacity: 0; pointer-events: none; }
+  .lcd-overlay .play-big {
+    padding: 12px 22px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--amber), var(--magenta));
+    color: #0b0816;
+    font-weight: 800;
+    font-size: 0.95rem;
+    box-shadow: 0 8px 28px rgba(251, 191, 36, 0.35);
+  }
+  .lcd-overlay .hint { font-size: 0.78rem; color: #dcd4f5; }
+  .lcd-caption {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--dim);
+    margin-top: 8px;
+    letter-spacing: 0.04em;
+  }
+
+  /* Right: Controls Panel (Knobs + Buttons) */
+  .controls { display: flex; flex-direction: column; gap: 16px; }
+  .section-lbl {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+
+  /* Rotary Knobs Grid */
+  .knobs-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 520px) {
+    .knobs-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .knob-cell {
+    background: var(--chassis2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .knob-name {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--text);
+  }
+  .knob-sub { font-size: 0.62rem; color: var(--dim); }
+  .dial {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #3a2d62, #140e24 72%);
+    border: 2px solid var(--border-hi);
+    position: relative;
+    cursor: ns-resize;
+    touch-action: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  }
+  .dial::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 5px;
+    width: 3px;
+    height: 13px;
+    border-radius: 2px;
+    background: var(--amber);
+    transform: translateX(-50%);
+  }
+  .dial.cyan::after { background: var(--cyan); }
+  .dial.magenta::after { background: var(--magenta); }
+  .knob-step {
+    display: flex;
+    gap: 4px;
+    width: 100%;
+    justify-content: center;
+  }
+  .knob-step button {
+    width: 28px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bezel);
+    color: var(--text);
+    font-weight: 700;
+    font-size: 0.8rem;
+    cursor: pointer;
+    padding: 0;
+  }
+  .knob-step button:hover { border-color: var(--amber); color: var(--amber); }
+
+  .master-cell {
+    background: var(--chassis2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .master-cell input[type="range"] {
+    width: 100%;
+    accent-color: var(--amber);
+    cursor: pointer;
+  }
+
+  /* 14 Printed FM-1 Buttons */
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 7px;
+  }
+  @media (max-width: 600px) {
+    .btn-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  }
+  .fm-btn {
+    position: relative;
+    background: var(--chassis2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 4px 7px;
+    color: var(--text);
+    font-weight: 800;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    transition: transform 0.06s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .fm-btn:hover { border-color: var(--border-hi); }
+  .fm-btn:active, .fm-btn.held {
+    transform: translateY(1px);
+    background: #2f2154;
+    border-color: var(--amber);
+  }
+  .fm-btn .sub { font-size: 0.56rem; font-weight: 600; color: var(--dim); }
+  .fm-btn .led {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #23193d;
+    transition: background 0.08s ease, box-shadow 0.08s ease;
+  }
+  .fm-btn.led-dim .led { background: #a855f7; box-shadow: 0 0 5px #a855f7; }
+  .fm-btn.led-lit .led { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .fm-btn.led-hi  .led { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+
+  /* ---- 27-Key Playable FM-1 Piano (F3..G5) ---- */
+  .kbd-wrap {
+    margin-top: 18px;
+    background: var(--bezel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+  }
+  .kbd-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.72rem;
+    color: var(--dim);
+    margin-bottom: 8px;
+  }
+  .piano {
+    position: relative;
+    width: 100%;
+    height: 112px;
+    display: flex;
+    touch-action: none;
+  }
+  .wkey {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    background: linear-gradient(180deg, #ede9fe 0%, #dcd4f5 88%, #c4b5fd 100%);
+    border: 1px solid #3c2d68;
+    border-radius: 0 0 7px 7px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 6px;
+    color: #2e1d52;
+    font-size: 0.62rem;
+    font-weight: 700;
+  }
+  .wkey.active {
+    background: linear-gradient(180deg, #fde68a 0%, #fbbf24 100%);
+    color: #0b0816;
+  }
+  .bkey {
+    position: absolute;
+    top: 0;
+    width: 4.2%;
+    height: 62%;
+    background: linear-gradient(180deg, #1b1330 0%, #090612 100%);
+    border: 1px solid #4c3880;
+    border-radius: 0 0 5px 5px;
+    z-index: 3;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 5px;
+    color: #9b8ec2;
+    font-size: 0.54rem;
+    font-weight: 700;
+  }
+  .bkey.active {
+    background: linear-gradient(180deg, #f43f5e 0%, #9f1239 100%);
+    color: #fff;
+  }
+  .kled {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-bottom: 4px;
+    background: rgba(50, 36, 86, 0.35);
+  }
+  .bkey .kled { width: 6px; height: 6px; margin-bottom: 3px; }
+  .key-led-1 .kled { background: #a855f7; box-shadow: 0 0 6px #a855f7; }
+  .key-led-2 .kled { background: #fbbf24; box-shadow: 0 0 9px #fbbf24; }
+  .key-led-3 .kled { background: #22d3ee; box-shadow: 0 0 11px #22d3ee; }
+
+  .footer {
+    width: 100%;
+    max-width: 980px;
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: var(--dim);
+  }
+  .footer code {
+    background: var(--chassis2);
+    border: 1px solid var(--border);
+    padding: 1px 5px;
+    border-radius: 5px;
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div>
+      <h1>Dusk &amp; Dawn</h1>
+      <div class="meta">M-VAVE FM-1 Firmware <strong>v2.0.4</strong> (<code>FM-1_7390204</code>) · Original DSP by <strong>Xuneza</strong></div>
+    </div>
+  </div>
+  <div class="nav">
+    <button id="btnAudio" class="pill pill-audio">▶ Start Audio</button>
+    <button id="btnPhase" class="pill pill-phase" title="Triggers SEL + EDIT in WORLD to step Dawn 1 → Dusk 3">☾ Next Dawn/Dusk</button>
+    <select id="midiSelect" class="midi-sel" title="Connect external MIDI keyboard"><option value="">MIDI In: Off</option></select>
+    <a href="flash.html" class="pill pill-flash">⚡ Flash to FM-1</a>
+    <a href="cheatsheet.html" class="pill">📖 Cheat Sheet</a>
+    <a href="https://github.com/Xuneza/dusk-and-dawn-fm1" target="_blank" rel="noopener" class="pill">GitHub ↗</a>
+  </div>
+</div>
+
+<div class="unit">
+  <div class="deck">
+    <div class="lcd-frame">
+      <div class="lcd-wrap">
+        <canvas id="lcd" width="240" height="240"></canvas>
+        <div id="lcdOverlay" class="lcd-overlay">
+          <div class="play-big">▶ Click to Power On &amp; Listen</div>
+          <div class="hint">Exact FM-1 C firmware running live in WebAssembly<br>Real 24-engine DSP · Real 240×240 screen</div>
+        </div>
+      </div>
+      <div class="lcd-caption">
+        <span id="statusLeft">WASM ready</span>
+        <span id="statusRight">44.1 kHz · 30 FPS</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div>
+        <div class="section-lbl">Printed Rotary Encoders (Drag Up/Down, Scroll Wheel, or Tap − / +)</div>
+        <div class="knobs-row" id="knobsTop"></div>
+      </div>
+      <div>
+        <div class="section-lbl">Context Sculpting Knobs 1–4</div>
+        <div class="knobs-row" id="knobsBot"></div>
+      </div>
+      <div>
+        <div class="section-lbl">Printed FM-1 Panel Buttons (Hold Shift + Click to Latch Combos like SEL+EDIT / EDIT+REC)</div>
+        <div class="btn-grid" id="btnGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kbd-wrap">
+    <div class="kbd-head">
+      <span><strong>27-Key FM-1 Keyboard (F3–G5)</strong> — Click/drag keys, connect a USB-MIDI keyboard, or type on your computer keyboard</span>
+      <span>Keys: <code>Z–M</code> &amp; <code>Q–I</code> · <code>Space</code> Play/Pause · <code>[</code> / <code>]</code> Octave · <code>1–5</code> Modes</span>
+    </div>
+    <div class="piano" id="piano"></div>
+  </div>
+</div>
+
+<div class="footer">
+  <span>All 24 synthesis engines, 12 realms &amp; environmental textures are synthesized from scratch in code by Xuneza (0 external samples).</span>
+  <span><code>SAVE</code> persists to browser storage · <a href="flash.html">Flash v2.0.4 onto a real M-VAVE FM-1</a></span>
+</div>
+
+<script>
+(() => {
+  /* =========================================================================
+   * Hardware Index Contracts (exact match with firmware/nocturne_config.h)
+   * ========================================================================= */
+  const BUTTONS = [
+    { id: 8,  label: "HOME", sub: "WORLD",  key: "1" },
+    { id: 11, label: "SEQ",  sub: "SEED",   key: "2" },
+    { id: 4,  label: "ENV",  sub: "SOUND",  key: "3" },
+    { id: 2,  label: "FX",   sub: "RACK",   key: "4" },
+    { id: 7,  label: "GLO",  sub: "CUSTOM", key: "5" },
+    { id: 12, label: "PLAY", sub: "RUN",    key: " " },
+    { id: 10, label: "ARP",  sub: "SEED!",  key: ""  },
+    { id: 13, label: "REC",  sub: "MUTATE", key: ""  },
+    { id: 5,  label: "LFO",  sub: "LATCH",  key: ""  },
+    { id: 3,  label: "SEL",  sub: "LAYER",  key: ""  },
+    { id: 6,  label: "EDIT", sub: "SCALE",  key: ""  },
+    { id: 9,  label: "SAVE", sub: "FLASH",  key: ""  },
+    { id: 0,  label: "OCT-", sub: "DOWN",   key: "[" },
+    { id: 1,  label: "OCT+", sub: "UP",     key: "]" }
+  ];
+
+  const KNOBS_TOP = [
+    { id: 6, label: "PRESETS",   sub: "12 REALMS", cls: "magenta" },
+    { id: 1, label: "ALGORITHM", sub: "BPM / SEED", cls: "cyan" },
+    { id: 0, label: "SELECT",    sub: "LAYER",      cls: "" }
+  ];
+  const KNOBS_BOT = [
+    { id: 2, label: "KNOB 1", sub: "DARK / DENS", cls: "magenta" },
+    { id: 3, label: "KNOB 2", sub: "TENSN / DJVU", cls: "" },
+    { id: 4, label: "KNOB 3", sub: "SPACE / DRFT", cls: "cyan" },
+    { id: 5, label: "KNOB 4", sub: "DRIFT / EVLV", cls: "" }
+  ];
+
+  /* 27 FM-1 keys: index 0 = F3 (MIDI 53) .. index 26 = G5 (MIDI 79) */
+  const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const IS_BLACK   = [0,1,0,1,0,0,1,0,1,0,1,0];
+  const KEYBOARD_MAP = {
+    // Lower row -> F3..E4 (indices 0..11)
+    "z": 0, "s": 1, "x": 2, "d": 3, "c": 4, "v": 5, "g": 6,
+    "b": 7, "h": 8, "n": 9, "j": 10, "m": 11,
+    // Upper row -> F4..G5 (indices 12..26)
+    "q": 12, "2": 13, "w": 14, "3": 15, "e": 16, "r": 17, "5": 18,
+    "t": 19, "6": 20, "y": 21, "7": 22, "u": 23, "i": 24, "9": 25, "o": 26
+  };
+
+  const STORE_KEY = "dusk_and_dawn_fm1_flash_v3";
+  const canvas = document.getElementById("lcd");
+  const ctx = canvas.getContext("2d");
+  const imgData = ctx.createImageData(240, 240);
+
+  let wasm = null;
+  let audioCtx = null;
+  let audioNode = null;
+  let audioTimer = null;
+  let audioRunning = false;
+  let bootTime = performance.now();
+
+  let pendingBtnPress = 0;
+  let heldBtnMask = 0;
+  let latchedModMask = 0;
+  let mouseKeysMask = 0;
+  let pcKeysMask = 0;
+  const encAccum = [0, 0, 0, 0, 0, 0, 0];
+  let masterAdc = 860;
+
+  const btnEls = new Map();
+  const keyEls = [];
+
+  /* ---- Build UI: Encoders + MASTER ---- */
+  function makeKnob(def) {
+    const cell = document.createElement("div");
+    cell.className = "knob-cell";
+    cell.innerHTML = `
+      <div class="knob-name">${def.label}</div>
+      <div class="dial ${def.cls}" data-rot="0"></div>
+      <div class="knob-sub">${def.sub}</div>
+      <div class="knob-step">
+        <button type="button" data-d="-1">−</button>
+        <button type="button" data-d="1">+</button>
+      </div>`;
+    const dial = cell.querySelector(".dial");
+    let rot = 0;
+    const nudge = (d) => {
+      encAccum[def.id] += d;
+      rot = (rot + d * 24) % 360;
+      dial.style.transform = `rotate(${rot}deg)`;
+    };
+    cell.querySelectorAll(".knob-step button").forEach(b => {
+      b.onclick = () => { ensureAudio(); nudge(parseInt(b.dataset.d, 10)); };
+    });
+    dial.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      ensureAudio();
+      nudge(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+    let dragY = null;
+    dial.addEventListener("pointerdown", (e) => {
+      ensureAudio();
+      dial.setPointerCapture(e.pointerId);
+      dragY = e.clientY;
+    });
+    dial.addEventListener("pointermove", (e) => {
+      if (dragY === null) return;
+      const dy = dragY - e.clientY;
+      if (Math.abs(dy) >= 9) {
+        const steps = Math.trunc(dy / 9);
+        nudge(steps);
+        dragY -= steps * 9;
+      }
+    });
+    dial.addEventListener("pointerup", () => { dragY = null; });
+    dial.addEventListener("pointercancel", () => { dragY = null; });
+    return cell;
+  }
+
+  const knobsTop = document.getElementById("knobsTop");
+  KNOBS_TOP.forEach(k => knobsTop.appendChild(makeKnob(k)));
+  const masterCell = document.createElement("div");
+  masterCell.className = "master-cell";
+  masterCell.innerHTML = `
+    <div class="knob-name">MASTER</div>
+    <input id="masterSlider" type="range" min="0" max="1023" value="860">
+    <div class="knob-sub" id="masterPct">84%</div>`;
+  knobsTop.appendChild(masterCell);
+  const masterSlider = document.getElementById("masterSlider");
+  masterSlider.oninput = () => {
+    masterAdc = parseInt(masterSlider.value, 10);
+    document.getElementById("masterPct").textContent = Math.round((masterAdc / 1023) * 100) + "%";
+  };
+
+  const knobsBot = document.getElementById("knobsBot");
+  KNOBS_BOT.forEach(k => knobsBot.appendChild(makeKnob(k)));
+
+  /* ---- Build UI: 14 Printed Buttons ---- */
+  const btnGrid = document.getElementById("btnGrid");
+  BUTTONS.forEach(b => {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "fm-btn";
+    el.innerHTML = `<span class="led"></span><span>${b.label}</span><span class="sub">${b.sub}</span>`;
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      ensureAudio();
+      if (e.shiftKey && (b.id === 3 || b.id === 6)) {
+        // Shift+Click latches SEL or EDIT for two-button combos on single-pointer devices
+        latchedModMask ^= (1 << b.id);
+        el.classList.toggle("held", (latchedModMask & (1 << b.id)) !== 0);
+        return;
+      }
+      pendingBtnPress |= (1 << b.id);
+      heldBtnMask |= (1 << b.id);
+      el.classList.add("held");
+    });
+    const release = () => {
+      heldBtnMask &= ~(1 << b.id);
+      if (!(latchedModMask & (1 << b.id))) el.classList.remove("held");
+    };
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointerleave", release);
+    el.addEventListener("pointercancel", release);
+    btnGrid.appendChild(el);
+    btnEls.set(b.id, el);
+  });
+
+  /* ---- Build UI: 27-Key FM-1 Keyboard (F3..G5) ---- */
+  const piano = document.getElementById("piano");
+  const whiteCount = 16;
+  let wIdx = 0;
+  let activePointerKey = -1;
+
+  for (let k = 0; k < 27; k++) {
+    const midi = 53 + k;
+    const pc = midi % 12;
+    const oct = Math.floor(midi / 12) - 1;
+    const black = IS_BLACK[pc] === 1;
+    const el = document.createElement("div");
+    el.className = black ? "bkey" : "wkey";
+    el.dataset.k = String(k);
+    el.innerHTML = `<span class="kled"></span><span>${NOTE_NAMES[pc]}${black ? "" : oct}</span>`;
+    if (black) {
+      el.style.left = `calc(${(wIdx / whiteCount) * 100}% - 2.1%)`;
+    } else {
+      wIdx++;
+    }
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      ensureAudio();
+      activePointerKey = k;
+      mouseKeysMask |= (1 << k);
+      el.classList.add("active");
+    });
+    el.addEventListener("pointerenter", () => {
+      if (activePointerKey >= 0 && activePointerKey !== k) {
+        mouseKeysMask &= ~(1 << activePointerKey);
+        keyEls[activePointerKey].classList.remove("active");
+        activePointerKey = k;
+        mouseKeysMask |= (1 << k);
+        el.classList.add("active");
+      }
+    });
+    piano.appendChild(el);
+    keyEls.push(el);
+  }
+  const clearPointerKey = () => {
+    if (activePointerKey >= 0) {
+      mouseKeysMask &= ~(1 << activePointerKey);
+      keyEls[activePointerKey].classList.remove("active");
+      activePointerKey = -1;
+    }
+  };
+  window.addEventListener("pointerup", clearPointerKey);
+  window.addEventListener("pointercancel", clearPointerKey);
+
+  /* ---- Computer Keyboard Playback ---- */
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k in KEYBOARD_MAP) {
+      e.preventDefault();
+      ensureAudio();
+      const idx = KEYBOARD_MAP[k];
+      pcKeysMask |= (1 << idx);
+      keyEls[idx].classList.add("active");
+      return;
+    }
+    const b = BUTTONS.find(x => x.key === k);
+    if (b) {
+      e.preventDefault();
+      ensureAudio();
+      pendingBtnPress |= (1 << b.id);
+      heldBtnMask |= (1 << b.id);
+      btnEls.get(b.id).classList.add("held");
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    if (k in KEYBOARD_MAP) {
+      const idx = KEYBOARD_MAP[k];
+      pcKeysMask &= ~(1 << idx);
+      keyEls[idx].classList.remove("active");
+      return;
+    }
+    const b = BUTTONS.find(x => x.key === k);
+    if (b) {
+      heldBtnMask &= ~(1 << b.id);
+      btnEls.get(b.id).classList.remove("held");
+    }
+  });
+
+  /* ---- 1-Click Dawn/Dusk Phase Stepper ---- */
+  document.getElementById("btnPhase").onclick = () => {
+    ensureAudio();
+    if (!wasm) return;
+    const nowMs = Math.floor(performance.now() - bootTime) >>> 0;
+    // Ensure WORLD mode then trigger SEL + EDIT cleanly
+    wasm.wasm_step_input((1 << 8), 0, (mouseKeysMask | pcKeysMask), 0,0,0,0,0,0,0, masterAdc, nowMs);
+    wasm.wasm_step_input((1 << 6), (1 << 3), (mouseKeysMask | pcKeysMask), 0,0,0,0,0,0,0, masterAdc, nowMs + 1);
+  };
+
+  /* ---- Flash Persistence in localStorage ---- */
+  function loadSavedFlash() {
+    try {
+      const b64 = localStorage.getItem(STORE_KEY);
+      if (!b64) return;
+      const bin = atob(b64);
+      const sz = wasm.wasm_store_size();
+      if (bin.length !== sz) return;
+      const mem = new Uint8Array(wasm.memory.buffer, wasm.wasm_store_ptr(), sz);
+      for (let i = 0; i < sz; i++) mem[i] = bin.charCodeAt(i);
+    } catch (_) {}
+  }
+  function syncSavedFlash() {
+    if (!wasm || !wasm.wasm_take_dirty()) return;
+    try {
+      const sz = wasm.wasm_store_size();
+      const mem = new Uint8Array(wasm.memory.buffer, wasm.wasm_store_ptr(), sz);
+      let s = "";
+      for (let i = 0; i < sz; i++) s += String.fromCharCode(mem[i]);
+      localStorage.setItem(STORE_KEY, btoa(s));
+    } catch (_) {}
+  }
+
+  /* ---- Web-MIDI Keyboard Input ---- */
+  const midiSel = document.getElementById("midiSelect");
+  let midiAccess = null;
+  let activeMidiIn = null;
+
+  function populateMidi() {
+    if (!midiAccess) return;
+    const prev = midiSel.value;
+    midiSel.innerHTML = '<option value="">MIDI In: Select…</option>';
+    for (const inp of midiAccess.inputs.values()) {
+      const opt = document.createElement("option");
+      opt.value = inp.id;
+      opt.textContent = "MIDI: " + (inp.name || inp.id);
+      midiSel.appendChild(opt);
+    }
+    if (prev) midiSel.value = prev;
+  }
+  midiSel.addEventListener("focus", async () => {
+    if (midiAccess || !navigator.requestMIDIAccess) return;
+    try {
+      midiAccess = await navigator.requestMIDIAccess();
+      midiAccess.onstatechange = populateMidi;
+      populateMidi();
+    } catch (_) {}
+  });
+  midiSel.addEventListener("change", () => {
+    if (activeMidiIn) activeMidiIn.onmidimessage = null;
+    activeMidiIn = midiAccess ? midiAccess.inputs.get(midiSel.value) : null;
+    if (activeMidiIn) {
+      ensureAudio();
+      activeMidiIn.onmidimessage = (ev) => {
+        if (!wasm || !ev.data || ev.data.length < 2) return;
+        wasm.wasm_midi_in(ev.data[0], ev.data[1], ev.data[2] || 0);
+      };
+    }
+  });
+
+  /* ---- AudioWorklet Ring-Buffer Engine (single shared WASM instance!) ---- */
+  const WORKLET_CODE = `
+    class RingPlayer extends AudioWorkletProcessor {
+      constructor() {
+        super();
+        this.cap = 16384;
+        this.bufL = new Float32Array(this.cap);
+        this.bufR = new Float32Array(this.cap);
+        this.r = 0; this.w = 0;
+        this.port.onmessage = (e) => {
+          const { l, r } = e.data;
+          for (let i = 0; i < l.length; i++) {
+            this.bufL[this.w] = l[i];
+            this.bufR[this.w] = r[i];
+            this.w = (this.w + 1) & (this.cap - 1);
+          }
+        };
+      }
+      process(_inputs, outputs) {
+        const outL = outputs[0][0], outR = outputs[0][1];
+        for (let i = 0; i < outL.length; i++) {
+          if (this.r !== this.w) {
+            outL[i] = this.bufL[this.r];
+            outR[i] = this.bufR[this.r];
+            this.r = (this.r + 1) & (this.cap - 1);
+          } else {
+            outL[i] = 0; outR[i] = 0;
+          }
+        }
+        return true;
+      }
+    }
+    registerProcessor("dusk-ring", RingPlayer);
+  `;
+
+  async function startAudio() {
+    if (!wasm) return;
+    const btn = document.getElementById("btnAudio");
+    const overlay = document.getElementById("lcdOverlay");
+    overlay.classList.add("hidden");
+
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC({ sampleRate: 44100 });
+      try {
+        const blob = new Blob([WORKLET_CODE], { type: "application/javascript" });
+        const url = URL.createObjectURL(blob);
+        await audioCtx.audioWorklet.addModule(url);
+        URL.revokeObjectURL(url);
+        audioNode = new AudioWorkletNode(audioCtx, "dusk-ring", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+        audioNode.connect(audioCtx.destination);
+        let nextTime = performance.now();
+        const CHUNK = 1024;
+        const CHUNK_MS = (CHUNK / audioCtx.sampleRate) * 1000;
+        audioTimer = setInterval(() => {
+          if (!audioRunning || audioCtx.state !== "running") return;
+          const now = performance.now();
+          let safety = 0;
+          while (nextTime <= now + CHUNK_MS * 2 && safety < 3) {
+            const n = wasm.wasm_render_audio(CHUNK);
+            const l = new Float32Array(wasm.memory.buffer, wasm.wasm_audio_l_ptr(), n).slice();
+            const r = new Float32Array(wasm.memory.buffer, wasm.wasm_audio_r_ptr(), n).slice();
+            audioNode.port.postMessage({ l, r }, [l.buffer, r.buffer]);
+            nextTime += CHUNK_MS;
+            safety++;
+          }
+          if (now - nextTime > 200) nextTime = now;
+        }, 14);
+      } catch (_) {
+        // Fallback for older browsers without AudioWorklet
+        audioNode = audioCtx.createScriptProcessor(1024, 0, 2);
+        audioNode.onaudioprocess = (ev) => {
+          const outL = ev.outputBuffer.getChannelData(0);
+          const outR = ev.outputBuffer.getChannelData(1);
+          if (!audioRunning) { outL.fill(0); outR.fill(0); return; }
+          const n = wasm.wasm_render_audio(outL.length);
+          outL.set(new Float32Array(wasm.memory.buffer, wasm.wasm_audio_l_ptr(), n));
+          outR.set(new Float32Array(wasm.memory.buffer, wasm.wasm_audio_r_ptr(), n));
+        };
+        audioNode.connect(audioCtx.destination);
+      }
+      document.getElementById("statusRight").textContent = `${Math.round(audioCtx.sampleRate / 100) / 10} kHz · 30 FPS`;
+    }
+
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+    audioRunning = true;
+    btn.classList.add("on");
+    btn.textContent = "🔊 Audio On";
+    document.getElementById("statusLeft").textContent = "Running FM-1_7390204";
+  }
+
+  function ensureAudio() {
+    if (!audioRunning) startAudio();
+  }
+
+  document.getElementById("btnAudio").onclick = async () => {
+    if (!audioRunning) {
+      await startAudio();
+    } else {
+      audioRunning = false;
+      if (audioCtx && audioCtx.state === "running") await audioCtx.suspend();
+      const btn = document.getElementById("btnAudio");
+      btn.classList.remove("on");
+      btn.textContent = "🔇 Audio Muted";
+    }
+  };
+  document.getElementById("lcdOverlay").onclick = () => startAudio();
+
+  /* ---- 30 FPS Display & Hardware LED Sync Loop ---- */
+  let lastFrame = 0;
+  function frameLoop(ts) {
+    requestAnimationFrame(frameLoop);
+    if (!wasm || ts - lastFrame < 32) return;
+    lastFrame = ts;
+    const nowMs = Math.floor(ts - bootTime) >>> 0;
+
+    const btnP = pendingBtnPress;
+    pendingBtnPress = 0;
+    const btnH = heldBtnMask | latchedModMask;
+    const keys = (mouseKeysMask | pcKeysMask) >>> 0;
+
+    wasm.wasm_step_input(
+      btnP, btnH, keys,
+      encAccum[0], encAccum[1], encAccum[2], encAccum[3],
+      encAccum[4], encAccum[5], encAccum[6],
+      masterAdc, nowMs
+    );
+    for (let i = 0; i < 7; i++) encAccum[i] = 0;
+
+    wasm.wasm_render_frame(nowMs);
+    const rgba = new Uint8ClampedArray(wasm.memory.buffer, wasm.wasm_fb_rgba_ptr(), 240 * 240 * 4);
+    imgData.data.set(rgba);
+    ctx.putImageData(imgData, 0, 0);
+
+    // Sync all 41 hardware LEDs (0..13 buttons, 14..40 piano keys)
+    const leds = new Uint8Array(wasm.memory.buffer, wasm.wasm_leds_ptr(), 41);
+    btnEls.forEach((el, id) => {
+      const lv = leds[id];
+      el.classList.toggle("led-dim", lv === 1);
+      el.classList.toggle("led-lit", lv === 2);
+      el.classList.toggle("led-hi",  lv >= 3);
+    });
+    for (let k = 0; k < 27; k++) {
+      const lv = leds[14 + k];
+      const el = keyEls[k];
+      el.classList.toggle("key-led-1", lv === 1);
+      el.classList.toggle("key-led-2", lv === 2);
+      el.classList.toggle("key-led-3", lv >= 3);
+    }
+    syncSavedFlash();
+  }
+
+  /* ---- Boot WebAssembly Firmware ---- */
+  async function boot() {
+    try {
+      const res = await fetch("dusk_and_dawn.wasm");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const bytes = await res.arrayBuffer();
+      const { instance } = await WebAssembly.instantiate(bytes, {});
+      wasm = instance.exports;
+      wasm.wasm_clear_flash();
+      loadSavedFlash();
+      wasm.wasm_init();
+      bootTime = performance.now();
+      // Render initial frame right away behind the start overlay
+      wasm.wasm_render_frame(1150);
+      const rgba = new Uint8ClampedArray(wasm.memory.buffer, wasm.wasm_fb_rgba_ptr(), 240 * 240 * 4);
+      imgData.data.set(rgba);
+      ctx.putImageData(imgData, 0, 0);
+      requestAnimationFrame(frameLoop);
+    } catch (e) {
+      document.getElementById("statusLeft").textContent = "Load error: " + e.message;
+      document.querySelector(".lcd-overlay .hint").textContent = "Could not load dusk_and_dawn.wasm (" + e.message + ")";
+    }
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

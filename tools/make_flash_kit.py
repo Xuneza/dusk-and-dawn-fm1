@@ -3,14 +3,14 @@
 """Assemble a self-contained portable Flash Kit (build/dusk-and-dawn-flash-kit/) and ZIP archive
 so Xuneza can test-flash Dusk & Dawn onto a real M-VAVE FM-1 in either of two ways:
   1. Browser Web-MIDI Installer (Chrome/Edge): run start_web_installer.py -> opens http://localhost:8765/
-  2. Command-Line USB-MIDI Installer: python3 fm1_install.py install/dusk-and-dawn-2.0.3.fwsc
+  2. Command-Line USB-MIDI Installer: python3 fm1_install.py install/dusk-and-dawn-2.0.4.fwsc
 """
 import shutil
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "2.0.3"
+VERSION = "2.0.4"
 FWSC_NAME = f"dusk-and-dawn-{VERSION}.fwsc"
 KIT = ROOT / "build" / "dusk-and-dawn-flash-kit"
 ZIP_OUT = ROOT / "build" / f"dusk-and-dawn-{VERSION}-flash-kit.zip"
@@ -48,7 +48,7 @@ INSTRUCTIONS_TXT = f'''Dusk & Dawn (by Xuneza) — M-VAVE FM-1 Flash Kit
 ================================================
 
 Package: {FWSC_NAME}
-Identity: FM-1_7390203
+Identity: FM-1_7390204
 Flash Chips Supported: Puya P25Q80 (0x856014) AND UC25HQ80 (0xB36014)
 
 Before you flash:

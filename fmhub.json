@@ -1,8 +1,12 @@
 {
   "displayname": "Dusk & Dawn",
-  "what": "Dark foreboding seed-based ambient generative synth: 6-digit World Seeds, 12 Realms, 24 procedural engines (drones, ghost choirs, ruin bells, wind/rain/fire), cathedral shimmer freeze reverb, Lost Hero animated world, 4 themes, and both FM-1 flash chips.",
+  "what": "Bittersweet seed-based ambient synth with 12 realms, 24 procedural engines, cathedral shimmer freeze reverb, and a 6-phase dawn-to-dusk looming moon that deepens the music toward dusk. Supports both FM-1 flash chips.",
   "author": "Xuneza",
   "kinds": ["synth"],
+  "devices": ["m-vave-fm-1"],
+  "play": "https://xuneza.github.io/dusk-and-dawn-fm1/",
+  "cheat": "https://xuneza.github.io/dusk-and-dawn-fm1/cheatsheet.html",
   "image": "docs/card.png",
-  "color": "#FBBF24"
+  "color": "#FBBF24",
+  "sounds": "own: all 24 synth engines, presets, and soundscapes synthesized from scratch in code by Xuneza"
 }

@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: MPL-2.0
-# Automatically builds Dusk & Dawn and publishes the HTTPS Web-MIDI FM-1 Flasher
-# to GitHub Pages (https://<owner>.github.io/<repo>/).
-name: Deploy Web-MIDI Installer to GitHub Pages
+# Build & deploy the Dusk & Dawn interactive browser synth (WebAssembly),
+# 1-click Web-MIDI FM-1 Flasher, Cheat Sheet, and .fwsc package to GitHub Pages.
+name: Deploy Browser Synth & Web-MIDI Flasher to GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -14,36 +17,42 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install build dependencies
+      - name: Install build dependencies (clang + lld for wasm32, curl, xz)
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang python3-pil curl xz-utils
+          sudo apt-get install -y clang lld curl xz-utils
 
-      - name: Fetch JieLi pi32v2 toolchain & AC79 SDK
+      - name: Fetch JieLi pi32v2 Linux toolchain
         run: |
           mkdir -p "$HOME/.jieli"
           curl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ -C "$HOME/.jieli"
           TC="$(ls -d "$HOME/.jieli"/jieli-linux-toolchains-* | sort | tail -1)"
           ln -sfn "$(basename "$TC")" "$HOME/.jieli/toolchain"
-          sh bsp/tools/get_sdk.sh "$HOME/.jieli/ac79-sdk"
 
-      - name: Build Dusk & Dawn .fwsc & stage Pages site
+      - name: Fetch SHA-256 verified JieLi AC79 SDK
+        run: sh bsp/tools/get_sdk.sh "$HOME/.jieli/ac79-sdk"
+
+      - name: Build FM-1 .fwsc, Browser WASM Firmware & stage GitHub Pages site
         run: |
           sh tools/build.sh
+          sh tools/build_wasm.sh
           mkdir -p build/pages
-          cp web/install/index.html build/pages/index.html
+          cp web/play/index.html build/pages/index.html
+          cp web/play/cheatsheet.html build/pages/cheatsheet.html
+          cp build/dusk_and_dawn.wasm build/pages/dusk_and_dawn.wasm
+          cp web/install/index.html build/pages/flash.html
           cp docs/card.png build/pages/card.png
-          cp build/dusk-and-dawn-2.0.3.fwsc build/pages/dusk-and-dawn-2.0.3.fwsc
+          cp build/dusk-and-dawn-2.0.4.fwsc build/pages/dusk-and-dawn-2.0.4.fwsc
           cp build/SHA256SUMS build/pages/SHA256SUMS
 
       - name: Setup Pages

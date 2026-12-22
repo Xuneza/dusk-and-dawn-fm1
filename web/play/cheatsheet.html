@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MPL-2.0
+     Dusk & Dawn v2.0.4 — Printable Quick Reference Cheat Sheet (by Xuneza) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dusk &amp; Dawn · M-VAVE FM-1 Cheat Sheet</title>
+<link rel="icon" type="image/png" href="card.png">
+<style>
+  :root {
+    --bg: #090612; --panel: #151026; --border: #3a2b66;
+    --text: #f3efff; --dim: #a598cc; --amber: #fbbf24;
+    --cyan: #22d3ee; --magenta: #d946ef; --rose: #f43f5e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 48px;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; justify-content: center;
+  }
+  .wrap { width: 100%; max-width: 860px; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 20px;
+  }
+  h1 { margin: 0; font-size: 1.5rem; color: var(--amber); }
+  .links { display: flex; gap: 10px; flex-wrap: wrap; }
+  .links a {
+    padding: 7px 12px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--cyan); text-decoration: none; font-size: 0.84rem; font-weight: 700;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+  }
+  h2 { margin: 0 0 10px; font-size: 0.92rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--magenta); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(58,43,102,0.55); vertical-align: top; }
+  th { color: var(--dim); font-size: 0.74rem; text-transform: uppercase; }
+  code {
+    background: #0c081a; border: 1px solid var(--border); padding: 1px 5px;
+    border-radius: 5px; color: var(--amber); font-weight: 700; font-size: 0.82rem;
+  }
+  ul { margin: 0; padding-left: 18px; font-size: 0.85rem; line-height: 1.55; color: #dcd4f5; }
+  @media print {
+    body { background: #fff; color: #111; }
+    .card { background: #fff; border-color: #bbb; }
+    code { background: #f2f2f2; color: #111; border-color: #bbb; }
+    .links { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Dusk &amp; Dawn · M-VAVE FM-1 Cheat Sheet</h1>
+      <div style="color:var(--dim);font-size:0.85rem">v2.0.4 · Identity <code>FM-1_7390204</code> · By Xuneza · 100% Procedural Original DSP</div>
+    </div>
+    <div class="links">
+      <a href="./">▶ Play in Browser</a>
+      <a href="flash.html">⚡ Flash to FM-1</a>
+      <a href="javascript:window.print()">🖨 Print</a>
+    </div>
+  </header>
+
+  <div class="card" style="margin-bottom:16px">
+    <h2>Printed Panel Controls</h2>
+    <table>
+      <tr><th>Control</th><th>Action</th></tr>
+      <tr><td><code>HOME</code></td><td><strong>WORLD VIEW</strong> — Living landscape, 6-Phase Dawn/Dusk Moon, 4 layer meters, Macro Knobs (<code>DARK</code>, <code>TENSN</code>, <code>SPACE</code>, <code>DRIFT</code>). Press <code>HOME</code> again in WORLD for All Notes Off + Unfreeze.</td></tr>
+      <tr><td><code>SEQ</code></td><td><strong>SEED LAB</strong> — 6-digit <code>#SEED</code>, 4 unequal coprime polyrhythmic loops. White keys 1–16 toggle step gates; <code>OCT−</code>/<code>OCT+</code> adjust loop length (3–16); <code>ALGORITHM</code> fine-dials Seed.</td></tr>
+      <tr><td><code>ENV</code></td><td><strong>SOUND LAB</strong> — 2-page per-layer Voice Designer (press <code>ENV</code>/<code>EDIT</code> to flip Tone ↔ Env/LFO; turn <code>PRESETS</code> to browse 6 engines per layer; <code>OCT−</code>/<code>OCT+</code> sets layer octave).</td></tr>
+      <tr><td><code>FX</code></td><td><strong>FX RACK</strong> — 2-page Cathedral Shimmer Reverb &amp; Tape Echo / Master Tilt Filter. White keys 1–4 = <code>FREEZE</code>, <code>DEEPLP</code>, <code>SHIM+</code>, <code>DROP</code>; white key 5 = Hold/Latch mode.</td></tr>
+      <tr><td><code>GLO</code></td><td><strong>CUSTOMIZE &amp; MIXER</strong> — White keys 1–4 mute, 5–8 solo, 9 auto-play; Knobs 1–4 = <code>LEVEL</code>, <code>THEME</code> (4 skins), <code>LEDS</code> (4 presets), <code>ROOT</code>; <code>EDIT</code> toggles Scale Lock.</td></tr>
+      <tr><td><code>PLAY</code> / <code>ARP</code> / <code>REC</code></td><td><code>PLAY</code> starts/pauses world · <code>ARP</code> rolls new 6-digit Seed · <code>REC</code> elastic-mutates current world.</td></tr>
+      <tr><td><code>LFO</code> / <code>SEL</code> / <code>EDIT</code></td><td><code>LFO</code> toggles Note Hold Latch · <code>SEL</code> cycles layer · <code>EDIT</code> cycles 9 scales (flashes scale LEDs).</td></tr>
+      <tr><td><code>PRESETS</code> / <code>ALGORITHM</code></td><td><code>PRESETS</code> browses 12 Realms (moon stays fixed in its Dawn/Dusk phase!) · <code>ALGORITHM</code> adjusts BPM (32–130).</td></tr>
+      <tr><td><code>SAVE</code></td><td>Saves complete customized world to dual-bank CRC32 Flash (<code>0xFC000..0xFDFFF</code>, supports P25Q80 &amp; UC25HQ80).</td></tr>
+    </table>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>2-Button Combos</h2>
+      <ul>
+        <li><code>SEL</code> + <code>EDIT</code> (in WORLD) — Step forward 1 Dawn/Dusk phase (<code>DAWN 1</code> → <code>DUSK 3</code>)</li>
+        <li><code>SEL</code> + <code>ARP</code> — Toggle 1-Finger Chord Voicings</li>
+        <li><code>EDIT</code> + <code>REC</code> — Toggle Cathedral Infinite <strong>FREEZE</strong></li>
+        <li><code>EDIT</code> + <code>ALGORITHM</code> — Browse all 9 scales</li>
+        <li>Hold <code>OCT−</code> at power-on — Safe USB Rescue</li>
+        <li>Hold <code>OCT−</code> + <code>OCT+</code> 3 s — ROM UBOOT</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>6-Phase Dawn/Dusk Arc</h2>
+      <ul>
+        <li><code>DAWN 1</code> — Bright, lilting morning warmth (+8% pace)</li>
+        <li><code>DUSK 1</code> — First twilight glow, moon steps closer</li>
+        <li><code>DAWN 2</code> — Cooler nostalgic sky, wistful harmony</li>
+        <li><code>DUSK 2</code> — Stormy dusk, deeper cathedral reverb</li>
+        <li><code>DAWN 3</code> — Crimson horizon, solemn slower pulse</li>
+        <li><code>DUSK 3</code> — Trembling moon, heartbreaking minor close</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>12 Original Realms</h2>
+      <ul>
+        <li><strong>CLOCKWORK</strong> · <strong>STAR TOWER</strong> · <strong>WISTFUL SNG</strong></li>
+        <li><strong>ABYSSAL SEA</strong> · <strong>SPRING MIST</strong> · <strong>AUTUMN MILL</strong></li>
+        <li><strong>HOLLOW WIND</strong> · <strong>OLD CARNVAL</strong> · <strong>LANTERN INN</strong></li>
+        <li><strong>MOSSY GROVE</strong> · <strong>MISTY SHORE</strong> · <strong>LAST BELLS</strong></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>24 Procedural DSP Engines</h2>
+      <ul>
+        <li><strong>DRON:</strong> Abyss Sub, Reese Fog, Cathedral, Bowed Iron, Void Choir, Hollow Hrn</li>
+        <li><strong>SHAD:</strong> Ghost Vox, Dusk Pad, Crypt Org, Glass Fog, Cello Mist, Ash Brass</li>
+        <li><strong>BELL:</strong> Ruin Bell, Glass Harp, Music Box, Crypt Plk, Iron Gong, Warm Tines</li>
+        <li><strong>ATMO:</strong> Cold Wind, Black Rain, Deep Rmbl, Dying Fire, Tape Hiss, Void Pulse</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</body>
+</html>

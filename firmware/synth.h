@@ -4,7 +4,7 @@
  * 100% procedural real-time fixed-point DSP @ 44,117.647 Hz (zero samples, zero float):
  *   Layer 0 (DRONE): 6 abyssal sub/reese/organ/bowed/choir/horn drone engines w/ slow glide & LFO
  *   Layer 1 (SHADE): 3-voice stereo-spread haunting pad / ghost choir / crypt organ / cello / brass
- *   Layer 2 (BELLS): 3-voice modal/FM ruin bells, glass harp, music box, crypt pluck, gong, rhodes
+ *   Layer 2 (BELLS): 3-voice modal/FM ruin bells, glass harp, music box, crypt pluck, gong, warm tines
  *   Layer 3 (ATMOS): 6 physical-model world textures (cold wind, black rain, rumble, dying fire, tape, sonar)
  *   Master FX Rack : Stereo Modulated Tape Echo (64 KB) + 4-Line Hadamard Shimmer Cathedral Reverb
  *                    with Infinite Freeze (64 KB) + Master Tilt Filter + Tape Drive
@@ -37,7 +37,7 @@ static const char *const LAYER_NAMES[LAY_COUNT] = {
 static const char *const ENGINE_NAMES[LAY_COUNT][ENGINES_PER_LAYER] = {
     { "ABYSS SUB ", "REESE FOG ", "CATHEDRAL ", "BOWED IRON", "VOID CHOIR", "HOLLOW HRN" },
     { "GHOST VOX ", "DUSK PAD  ", "CRYPT ORG ", "GLASS FOG ", "CELLO MIST", "ASH BRASS " },
-    { "RUIN BELL ", "GLASS HARP", "MUSIC BOX ", "CRYPT PLK ", "IRON GONG ", "WARM RHODE" },
+    { "RUIN BELL ", "GLASS HARP", "MUSIC BOX ", "CRYPT PLK ", "IRON GONG ", "WARM TINES" },
     { "COLD WIND ", "BLACK RAIN", "DEEP RMBL ", "DYING FIRE", "TAPE HISS ", "VOID PULSE" }
 };
 
@@ -621,7 +621,7 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                     sig = dsp_sin(v->ph1 + ((uint32_t)fm << 14));
                     sig = dsp_svf_lp(&v->svf, sig, b_f, 22000);
                 } else {
-                    /* WARM RHODE: melancholic dusty electric piano */
+                    /* WARM TINES: melancholic dusty electric tines */
                     v->mod_ph += inc << 1;
                     int32_t fm = mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, (int32_t)pb->timbre * 115));
                     sig = dsp_sin(v->ph1 + ((uint32_t)fm << 14));

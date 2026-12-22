@@ -583,7 +583,7 @@ static void ui_draw_ominous_moon(int32_t mx, int32_t my, int32_t r, uint32_t pro
         ui_pset(mx + ex + px_off + 1, ey + py_off, COL_TEXT);
     }
 
-    /* Heavy slanted V-scowl brow ridges overhanging the eyes (classic Majora intensity!) */
+    /* Heavy slanted V-scowl brow ridges overhanging the eyes */
     int32_t b;
     int32_t brow_len = ew + (r / 6) + 2;
     for (b = 0; b < brow_len; b++) {
@@ -644,7 +644,7 @@ static void ui_draw_ominous_moon(int32_t mx, int32_t my, int32_t r, uint32_t pro
     }
 }
 
-/* ---- Mode 1 (HOME): Living Procedural "Lost Hero" Landscape Canvas! ---- */
+/* ---- Mode 1 (HOME): Living Procedural Landscape Canvas! ---- */
 static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us,
                           int32_t ox, uint32_t now_ms)
 {
@@ -710,7 +710,7 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
     }
     ui_draw_ominous_moon(mx, my, mr, moon_prog, th, now_ms, (int32_t)sy->peak_l + (int32_t)sy->peak_r);
 
-    /* Crisp Majora-inspired Dawn/Dusk phase badge in top-right sky */
+    /* Crisp Dawn/Dusk phase badge in top-right sky */
     static const char *const PHASE_BADGE[CYCLE_PHASE_COUNT] = {
         "DAWN 1", "DUSK 1", "DAWN 2", "DUSK 2", "DAWN 3", "DUSK 3"
     };
@@ -916,7 +916,7 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
     ui_draw_knob_bar(WLBL, wval, wmax, wcol, us, now_ms);
 }
 
-/* ---- Mode 2 (SEQ): Seed Lab & 4 Unequal Brian-Eno Tape Loops ---- */
+/* ---- Mode 2 (SEQ): Seed Lab & 4 Unequal Polyrhythmic Loops ---- */
 static void ui_draw_seed(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us,
                          int32_t ox, uint32_t now_ms)
 {

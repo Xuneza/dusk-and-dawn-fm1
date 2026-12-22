@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
-# Full NOCTURNE-1 verification suite:
-#   1. Compile & run host simulator under ASan + UBSan (flash, DSP WAV, 6 Coach lessons, UI frames)
-#   2. Convert real 240x240 RGB565 framebuffers -> PNGs and update docs/card.png
+# Full Dusk & Dawn verification suite (zero external Python dependencies -> fm1-build@v1 safe!):
+#   1. Compile & run host simulator under ASan + UBSan
+#   2. Convert real 240x240 RGB565 framebuffers -> PNGs & update docs/card.png (pure stdlib zlib)
 #   3. Build & audit real M-VAVE FM-1 pi32v2 .fwsc package (app + RAM update loader)
 #   4. Validate Firmware Hub submission manifest & package
 set -e
@@ -25,30 +25,34 @@ $HOST_CC -O2 -g $SAN_FLAGS \
 
 echo "=== 2. Converting 240x240 RGB565 UI captures -> PNG & docs/card.png ==="
 python3 - <<'PY'
-import struct
+import struct, zlib
 from pathlib import Path
-from PIL import Image
+
+def png_chunk(tag: bytes, data: bytes) -> bytes:
+    crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
 
 def rgb565_to_png(src: Path, dst: Path):
     raw = src.read_bytes()
-    im = Image.new("RGB", (240, 240))
-    px = im.load()
     vals = struct.unpack("<" + "H" * (240 * 240), raw)
+    rows = bytearray()
     for y in range(240):
-        row = y * 240
+        rows.append(0)  # PNG filter type 0 (None)
+        base = y * 240
         for x in range(240):
-            c = vals[row + x]
-            r = ((c >> 11) & 0x1F) * 255 // 31
-            g = ((c >> 5)  & 0x3F) * 255 // 63
-            b = ( c        & 0x1F) * 255 // 31
-            px[x, y] = (r, g, b)
-    im.save(dst, optimize=True)
+            c = vals[base + x]
+            rows.append(((c >> 11) & 0x1F) * 255 // 31)
+            rows.append(((c >> 5)  & 0x3F) * 255 // 63)
+            rows.append(( c        & 0x1F) * 255 // 31)
+    ihdr = struct.pack(">IIBBBBB", 240, 240, 8, 2, 0, 0, 0)
+    idat = zlib.compress(bytes(rows), 9)
+    png = b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", ihdr) + png_chunk(b"IDAT", idat) + png_chunk(b"IEND", b"")
+    dst.write_bytes(png)
     print(f"[OK] rendered {dst} ({dst.stat().st_size} B)")
 
 for name in ("splash", "world", "phase0", "phase1", "phase2", "phase3", "phase4", "phase5", "seed", "sound", "fx", "custom"):
     rgb565_to_png(Path(f"build/screen_{name}.rgb565"), Path(f"build/screen_{name}.png"))
 
-# Use the live Dusk & Dawn "Lost Hero" WORLD screen capture (240x240 PNG) as The Firmware Hub card image!
 rgb565_to_png(Path("build/screen_world.rgb565"), Path("docs/card.png"))
 PY
 

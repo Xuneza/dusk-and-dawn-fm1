@@ -419,6 +419,6 @@ int main(void)
     test_seed_determinism_and_realms();
     test_no_stuck_notes();
     test_render_audio_and_screens();
-    printf("[ALL DUSK & DAWN v2.0.3 HOST TESTS PASSED]\n");
+    printf("[ALL DUSK & DAWN v2.0.4 HOST TESTS PASSED]\n");
     return 0;
 }

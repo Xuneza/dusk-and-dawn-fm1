@@ -1,82 +1,23 @@
 # SPDX-License-Identifier: MPL-2.0
-# Automated reproducible FM-1 .fwsc build & GitHub Release workflow.
-# Tag a release (e.g. git tag v2.0.0 && git push origin v2.0.0) to build, test,
-# and attach dusk-and-dawn-<version>.fwsc, SHA256SUMS, and Apache-2.0 license notice.
-name: Build and Release Dusk & Dawn
+# Official Firmware Hub signed build & release workflow (zvenson/fm1-build@v1).
+# Tag a release (e.g. git tag v2.0.4 && git push origin v2.0.4) to build from
+# source, run tests, generate Sigstore artifact attestation ("Built from source
+# on GitHub"), and publish dusk-and-dawn-<version>.fwsc to GitHub Releases.
+name: release
 
 on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
-
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang python3-pil curl xz-utils
-
-      - name: Fetch JieLi pi32v2 Linux toolchain
-        run: |
-          mkdir -p "$HOME/.jieli"
-          curl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ -C "$HOME/.jieli"
-          TC="$(ls -d "$HOME/.jieli"/jieli-linux-toolchains-* | sort | tail -1)"
-          ln -sfn "$(basename "$TC")" "$HOME/.jieli/toolchain"
-
-      - name: Fetch SHA-256 verified JieLi AC79 SDK
-        run: sh bsp/tools/get_sdk.sh "$HOME/.jieli/ac79-sdk"
-
-      - name: Determine release version
-        id: ver
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=2.0.0-dev" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Run host tests, UI capture, firmware build & Firmware Hub checks
-        run: sh tests/run_tests.sh
-
-      - name: Build tagged release package
-        run: python3 tools/build_pkg.py --version "${{ steps.ver.outputs.version }}"
-
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: |
-            build/dusk-and-dawn-${{ steps.ver.outputs.version }}.fwsc
-            build/nocturne.bin
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: dusk-and-dawn-${{ steps.ver.outputs.version }}
-          path: |
-            build/dusk-and-dawn-${{ steps.ver.outputs.version }}.fwsc
-            build/nocturne.bin
-            build/SHA256SUMS
-            LICENSES/Apache-2.0.txt
-            NOTICE
-
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            build/dusk-and-dawn-${{ steps.ver.outputs.version }}.fwsc
-            build/SHA256SUMS
-            LICENSES/Apache-2.0.txt
-            NOTICE
-          generate_release_notes: true
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write      # publish the GitHub Release
+      id-token: write      # Sigstore signing certificate
+      attestations: write  # GitHub artifact attestation
+    with:
+      build: sh tools/build.sh --version "${GITHUB_REF_NAME#v}"
+      packages: build/dusk-and-dawn-*.fwsc
+      test: sh tests/run_tests.sh

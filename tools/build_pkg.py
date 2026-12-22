@@ -29,8 +29,8 @@ APP_XIP = 0x02000120
 APP_SLOT = 0x8DFBC
 LOADER_LOAD = 0x01C0A800
 LOADER_NAME = b"usb_hid_ota.bin"
-DEFAULT_PRODUCT = "FM-1_7390203"
-DEFAULT_VERSION = "2.0.3"
+DEFAULT_PRODUCT = "FM-1_7390204"
+DEFAULT_VERSION = "2.0.4"
 
 CFLAGS = [
     "-Os",
@@ -224,6 +224,8 @@ def main():
     ap.add_argument("--product", default=DEFAULT_PRODUCT)
     ap.add_argument("--version", default=DEFAULT_VERSION)
     args = ap.parse_args()
+    if not args.version:
+        args.version = DEFAULT_VERSION
 
     tc = Path(os.environ.get("JIELI_TOOLCHAIN", Path.home() / ".jieli/toolchain")).expanduser().resolve()
     sdk = Path(os.environ.get("AC79_SDK", Path.home() / ".jieli/ac79-sdk")).expanduser().resolve()

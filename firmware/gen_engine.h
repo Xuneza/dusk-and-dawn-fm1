@@ -1,14 +1,13 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v2.0.0 — Seed-Based Dark Ambient Generative Brain
+ * Dusk & Dawn — Seed-Based Ambient Generative Brain (by Xuneza)
  *
- * Combines the finest generative ambient techniques into one customizable FM-1 engine:
+ * Original procedural generative architecture for the M-VAVE FM-1:
  *   - 6-digit deterministic World Seeds (000000..999999) reproducing both music & landscape
- *   - 12 curated dark & foreboding "Lost Hero" Realms
- *   - 9 haunting scales (Phrygian, Natural/Harmonic Minor, Locrian, Dorian, Hirajoshi, etc.)
- *   - 4 unequal Brian-Eno coprime tape-loop clocks (DRONE, SHADE, BELLS, ATMOS)
- *   - Mutable Marbles / Turing-Machine pitch register with Deja Vu lock (0..100%) & Drift
- *   - Long-form autonomous Director/Evolve tension arc (LOST -> DREAD -> OMEN -> GLIMMER)
- *   - Elastic anchor-bounded Mutate & one-finger dark chord voicing engine
+ *   - 12 curated bittersweet & atmospheric Realms (including Abyssal Sea & Hollow Wind)
+ *   - 9 scales spanning wistful major/modal warmth and deep nocturnal shadow
+ *   - 4 unequal coprime polyrhythmic tape-loop clocks (DRONE, SHADE, BELLS, ATMOS)
+ *   - Deterministic shift-register pitch memory with Deja Vu lock (0..100%) & Drift
+ *   - 6-phase escalating Dawn/Dusk musical melancholy arc & one-finger chord voicing
  */
 #pragma once
 #include <stdint.h>
@@ -27,7 +26,7 @@ static uint32_t gen_hash(uint32_t seed, uint32_t salt)
     return x;
 }
 
-/* ---- 9 Scales: Bittersweet Majora-Style Melancholy + Preserved Dark Scales ---- */
+/* ---- 9 Scales: Bittersweet Nostalgic Warmth + Deep Nocturnal Shadow ---- */
 typedef struct {
     const char *name;
     const char *short_name;
@@ -38,23 +37,23 @@ typedef struct {
 } ambient_scale_t;
 
 static const ambient_scale_t AMBIENT_SCALES[SCALE_COUNT] = {
-    /* 0: Major (1 2 3 4 5 6 7) — nostalgic bright Clock Town / Romani warmth */
+    /* 0: Major (1 2 3 4 5 6 7) — bright nostalgic dawn warmth */
     { "MAJOR    ", "MAJOR", (1u<<0)|(1u<<2)|(1u<<4)|(1u<<5)|(1u<<7)|(1u<<9)|(1u<<11),  {0,2,4,5,7,9,11}, 7, 1 },
-    /* 1: Natural Minor (1 2 b3 4 5 b6 b7) — ABYSSAL SEA & bittersweet Final Hours */
+    /* 1: Natural Minor (1 2 b3 4 5 b6 b7) — ABYSSAL SEA & bittersweet twilight */
     { "NAT MINOR", "MINOR", (1u<<0)|(1u<<2)|(1u<<3)|(1u<<5)|(1u<<7)|(1u<<8)|(1u<<10),  {0,2,3,5,7,8,10}, 7, 0 },
-    /* 2: Lydian (1 2 3 #4 5 6 7) — dreamy floating Astral Observatory wonder */
+    /* 2: Lydian (1 2 3 #4 5 6 7) — dreamy floating starlight wonder */
     { "LYDIAN   ", "LYDIA", (1u<<0)|(1u<<2)|(1u<<4)|(1u<<6)|(1u<<7)|(1u<<9)|(1u<<11),  {0,2,4,6,7,9,11}, 7, 1 },
-    /* 3: Dorian (1 2 b3 4 5 6 b7) — Song of Healing wistful comforting warmth */
+    /* 3: Dorian (1 2 b3 4 5 6 b7) — wistful comforting melancholic warmth */
     { "DORIAN   ", "DORIA", (1u<<0)|(1u<<2)|(1u<<3)|(1u<<5)|(1u<<7)|(1u<<9)|(1u<<10),  {0,2,3,5,7,9,10}, 7, 1 },
-    /* 4: Mixolydian (1 2 3 4 5 6 b7) — folkloric bittersweet autumn meadow / Deku groove */
+    /* 4: Mixolydian (1 2 3 4 5 6 b7) — folkloric bittersweet autumn meadow groove */
     { "MIXOLYDN ", "MIXOL", (1u<<0)|(1u<<2)|(1u<<4)|(1u<<5)|(1u<<7)|(1u<<9)|(1u<<10),  {0,2,4,5,7,9,10}, 7, 1 },
-    /* 5: Phrygian Dominant (1 b2 3 4 5 b6 b7) — HOLLOW WIND cursed mountain pass */
+    /* 5: Phrygian Dominant (1 b2 3 4 5 b6 b7) — HOLLOW WIND mountain pass */
     { "PHRYG DOM", "PHRDM", (1u<<0)|(1u<<1)|(1u<<4)|(1u<<5)|(1u<<7)|(1u<<8)|(1u<<10),  {0,1,4,5,7,8,10}, 7, 0 },
-    /* 6: Major Pentatonic (1 2 3 5 6) — innocent sparkling music-box / Fairy Fountain */
+    /* 6: Major Pentatonic (1 2 3 5 6) — innocent sparkling music-box shimmer */
     { "MAJ PENT ", "MJPEN", (1u<<0)|(1u<<2)|(1u<<4)|(1u<<7)|(1u<<9),                   {0,2,4,7,9,0,0},  5, 1 },
     /* 7: Hirajoshi (1 2 b3 5 b6) — wistful misty coastal chimes */
     { "HIRAJOSHI", "HIRAJ", (1u<<0)|(1u<<2)|(1u<<3)|(1u<<7)|(1u<<8),                   {0,2,3,7,8,0,0},  5, 0 },
-    /* 8: Phrygian (1 b2 b3 4 5 b6 b7) — ancient foreboding Stone Tower shadow */
+    /* 8: Phrygian (1 b2 b3 4 5 b6 b7) — ancient foreboding stone shadow */
     { "PHRYGIAN ", "PHRYG", (1u<<0)|(1u<<1)|(1u<<3)|(1u<<5)|(1u<<7)|(1u<<8)|(1u<<10),  {0,1,3,5,7,8,10}, 7, 0 },
 };
 
@@ -66,7 +65,7 @@ static const char *const DIRECTOR_PHASES[4] = {
     "WISTFUL", "NOSTALG", "SOMBER ", "ENDINGS"
 };
 
-/* ---- 12 Curated Realms (ABYSSAL SEA & HOLLOW WIND kept intact; 10 bittersweet-cheery Majora-spirit worlds!) ---- */
+/* ---- 12 Curated Realms (ABYSSAL SEA & HOLLOW WIND kept intact; 10 bittersweet nostalgic worlds!) ---- */
 typedef struct {
     const char *name;
     const char *lore;          /* short evocative subtitle */
@@ -79,7 +78,7 @@ typedef struct {
     uint8_t     levels[4];     /* default layer levels */
     uint8_t     cutoffs[4];    /* default layer cutoffs */
     uint8_t     density;       /* 0..100 overall event density */
-    uint8_t     deja_vu;       /* 0..100 Turing lock */
+    uint8_t     deja_vu;       /* 0..100 pattern lock */
     uint8_t     verb_size;
     uint8_t     shimmer;
     uint8_t     dly_fb;
@@ -90,16 +89,16 @@ static const dark_realm_t DARK_REALMS[REALM_COUNT] = {
     /* Name            Lore                       Seed     Sc Rt BPM  Theme            Engs       DRON SHAD BELL ATMO   Cutoffs        Dns Dja Vrb Shm Dly Drv */
     { "CLOCKWORK  ", "BRIGHT CHIMES AT DAWN ",  41729u, 0,  0, 82, THEME_LANTERN,   {2,1,2,0}, { 64, 102, 118, 34}, {52,72, 98,54}, 66, 78, 102, 56, 62, 14 },
     { "STAR TOWER ", "FLOATING GLASS WALTZ  ", 108442u, 2,  5, 72, THEME_GHOSTMIST, {0,3,1,4}, { 66, 106, 116, 40}, {50,74,102,52}, 62, 74, 116, 76, 70, 12 },
-    { "HEALING SNG", "BITTERSWEET LULLABY   ", 319004u, 3,  9, 64, THEME_LANTERN,   {4,0,5,3}, { 68, 110, 114, 44}, {48,68, 92,48}, 58, 76, 112, 54, 66, 14 },
+    { "WISTFUL SNG", "BITTERSWEET LULLABY   ", 319004u, 3,  9, 64, THEME_LANTERN,   {4,0,5,3}, { 68, 110, 114, 44}, {48,68, 92,48}, 58, 76, 112, 54, 66, 14 },
     { "ABYSSAL SEA", "BENEATH BLACK TIDES   ", 502817u, 1,  9, 44, THEME_GHOSTMIST, {0,3,1,5}, { 88, 106, 104, 60}, {38,52, 74,44}, 46, 62, 120, 64, 78, 16 },
-    { "FAIRY FOUNT", "SHIMMERING SPRING     ", 664120u, 6,  7, 78, THEME_MOSSRUIN,  {0,1,1,1}, { 60, 104, 118, 42}, {52,76,104,54}, 68, 80, 116, 78, 72, 10 },
+    { "SPRING MIST", "SHIMMERING WATERS     ", 664120u, 6,  7, 78, THEME_MOSSRUIN,  {0,1,1,1}, { 60, 104, 118, 42}, {52,76,104,54}, 68, 80, 116, 78, 72, 10 },
     { "AUTUMN MILL", "GOLDEN MEADOW BREEZE  ", 227905u, 4,  2, 76, THEME_LANTERN,   {5,4,3,0}, { 66, 106, 116, 42}, {52,72, 96,52}, 64, 74, 104, 48, 62, 16 },
     { "HOLLOW WIND", "CURSED MOUNTAIN PASS  ", 774312u, 5,  0, 56, THEME_LANTERN,   {4,0,1,0}, { 74, 108, 112, 64}, {46,60, 84,56}, 50, 54, 116, 58, 74, 18 },
     { "OLD CARNVAL", "RUSTED CAROUSEL TUNE  ",  93518u, 0,  7, 84, THEME_BLOODMOON, {2,2,2,4}, { 66, 104, 118, 46}, {50,68, 96,52}, 68, 76, 106, 50, 66, 18 },
     { "LANTERN INN", "WARM HEARTH AT DUSK   ", 881203u, 3,  2, 66, THEME_LANTERN,   {0,4,5,3}, { 68, 108, 116, 48}, {48,68, 90,50}, 60, 74, 108, 46, 64, 16 },
-    { "DEKU GROVE ", "SUNLIT MOSSY HOLLOW   ", 440911u, 4,  5, 86, THEME_MOSSRUIN,  {5,0,3,1}, { 64, 102, 118, 46}, {54,74, 98,54}, 70, 72, 102, 52, 62, 16 },
+    { "MOSSY GROVE", "SUNLIT WOODLAND HOLLOW", 440911u, 4,  5, 86, THEME_MOSSRUIN,  {5,0,3,1}, { 64, 102, 118, 46}, {54,74, 98,54}, 70, 72, 102, 52, 62, 16 },
     { "MISTY SHORE", "DISTANT OCEAN CHIMES  ", 159607u, 7,  4, 62, THEME_GHOSTMIST, {0,3,0,1}, { 68, 108, 114, 52}, {46,66, 92,52}, 56, 70, 116, 66, 72, 14 },
-    { "FINAL HOURS", "ONE LAST GENTLE CHIME ", 992041u, 1,  2, 54, THEME_BLOODMOON, {2,0,2,0}, { 70, 112, 116, 48}, {44,62, 86,46}, 52, 82, 120, 62, 74, 14 },
+    { "LAST BELLS ", "ONE LAST GENTLE CHIME ", 992041u, 1,  2, 54, THEME_BLOODMOON, {2,0,2,0}, { 70, 112, 116, 48}, {44,62, 86,46}, 52, 82, 120, 62, 74, 14 },
 };
 
 /* ---- Generative Engine State ---- */
@@ -114,7 +113,7 @@ typedef struct {
     int8_t   octave_shift;           /* -2..+2 keyboard octave */
     uint8_t  scale_lock;             /* 0 = free play, 1 = snap keys to scale */
     uint8_t  chord_assist;           /* 1 = 1-finger voicings on SHADE/BELLS */
-    uint8_t  hold_latch;             /* 1 = Ambient-0 style note/drone latch */
+    uint8_t  hold_latch;             /* 1 = note/drone hold latch */
 
     /* Customizable Generative Controls (0..100) */
     uint8_t  density;                /* event trigger probability */
@@ -125,7 +124,7 @@ typedef struct {
     /* 6-Phase Escalating 3-Day Dawn/Dusk Cycle (0=Dawn1, 1=Dusk1 .. 5=Dusk3) */
     uint8_t  cycle_phase;
 
-    /* 4 Unequal Brian-Eno Tape Loops (coprime lengths 3..16) */
+    /* 4 Unequal Coprime Polyrhythmic Loops (lengths 3..16) */
     uint8_t  loop_len[LAY_COUNT];
     uint8_t  loop_step[LAY_COUNT];
     uint16_t gate_mask[LAY_COUNT];   /* 16-bit editable step gates per layer! */
@@ -260,7 +259,7 @@ static void gen_rebuild_from_seed(gen_engine_t *g, uint32_t new_seed)
     g->seed = new_seed % 1000000u;
     g->rng  = gen_hash(g->seed, 0x11u) | 1u;
 
-    /* 4 Coprime / Unequal Brian-Eno Tape Loop Lengths so layers phase organically */
+    /* 4 Coprime / Unequal Polyrhythmic Loop Lengths so layers phase organically */
     static const uint8_t L_DRONE[4] = { 12, 14, 15, 16 };
     static const uint8_t L_SHADE[4] = {  9, 11, 13, 15 };
     static const uint8_t L_BELLS[4] = {  7, 10, 11, 13 };
@@ -548,7 +547,7 @@ static void gen_tick_audio(gen_engine_t *g, synth_t *s, uint32_t frames)
         }
     }
 
-    /* 3. BELLS Loop: Turing-Machine / Marbles Deja Vu melodies (sparkles on Day 1 -> solemn on Final Dusk!) */
+    /* 3. BELLS Loop: Shift-register Deja Vu melodies (sparkles on Day 1 -> solemn on Final Dusk!) */
     {
         uint8_t st = g->loop_step[LAY_BELLS];
         if ((g->gate_mask[LAY_BELLS] & (1u << st)) && !s->lay[LAY_BELLS].mute) {

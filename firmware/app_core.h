@@ -327,7 +327,7 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
     }
 
     if (btn_pressed & (1u << BTN_LFO)) {
-        /* LFO: Toggle Ambient-0 style Drone / Note Hold Latch! */
+        /* LFO: Toggle Drone / Note Hold Latch! */
         g_gen.hold_latch ^= 1u;
         if (!g_gen.hold_latch) app_release_all_live_keys();
         ui_toast(g_gen.hold_latch ? "NOTE HOLD LATCH: ON" : "NOTE HOLD LATCH: OFF",

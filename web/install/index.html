@@ -8,6 +8,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dusk &amp; Dawn · M-VAVE FM-1 Web Installer</title>
+<link rel="icon" type="image/png" href="card.png">
 <style>
   :root {
     --bg: #090612;
@@ -167,9 +168,9 @@
     <img src="card.png" alt="Dusk &amp; Dawn 240x240 screen" onerror="this.style.display='none'">
     <div>
       <h1>Dusk &amp; Dawn Flasher</h1>
-      <p class="sub">Bittersweet melancholy-yet-cheery seed-based ambient synthesizer (Majora-inspired 6-phase Dawn/Dusk looming moon, 12 Realms keeping Abyssal Sea &amp; Hollow Wind, 24 DSP engines &amp; cathedral shimmer freeze) for the M-VAVE FM-1, by <strong>Xuneza</strong>.</p>
+      <p class="sub">Original bittersweet seed-based ambient synthesizer — 12 realms, 24 procedural engines synthesized from scratch in code, cathedral shimmer freeze &amp; 6-phase dawn-to-dusk looming moon for the M-VAVE FM-1, by <strong>Xuneza</strong>. <a href="./" style="color:var(--cyan);font-weight:700">▶ Play in Browser</a> · <a href="cheatsheet.html" style="color:var(--amber);font-weight:700">Cheat Sheet</a></p>
       <div class="badges">
-        <span class="badge">v2.0.3 · ID: FM-1_7390203</span>
+        <span class="badge">v2.0.4 · ID: FM-1_7390204</span>
         <span class="badge">Puya P25Q80 (0x856014)</span>
         <span class="badge">UC25HQ80 (0xB36014)</span>
         <span class="badge">Web-MIDI OTA</span>
@@ -198,7 +199,7 @@
   <div class="card">
     <h2>2. Select Package (.fwsc)</h2>
     <div class="row">
-      <button id="btnLoadDefault" class="btn-ghost">Use Bundled Dusk &amp; Dawn v2.0.3</button>
+      <button id="btnLoadDefault" class="btn-ghost">Use Bundled Dusk &amp; Dawn v2.0.4</button>
       <input id="fileInput" type="file" accept=".fwsc">
       <label class="chk"><input id="chkClassic" type="checkbox"> Force Classic 512 B Mode</label>
     </div>
@@ -680,13 +681,13 @@
 
   async function fetchBundledPackage() {
     try {
-      const res = await fetch("dusk-and-dawn-2.0.3.fwsc");
+      const res = await fetch("dusk-and-dawn-2.0.4.fwsc");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      loadPackageBytes("dusk-and-dawn-2.0.3.fwsc", await res.arrayBuffer());
+      loadPackageBytes("dusk-and-dawn-2.0.4.fwsc", await res.arrayBuffer());
     } catch (e) {
       $("pkgName").textContent = "Drop or choose .fwsc file";
-      $("pkgInfo").textContent = "Bundled file not served — pick dusk-and-dawn-2.0.3.fwsc";
-      log(`Note: bundled dusk-and-dawn-2.0.3.fwsc not auto-loaded (${e.message}). Choose the file manually.`);
+      $("pkgInfo").textContent = "Bundled file not served — pick dusk-and-dawn-2.0.4.fwsc";
+      log(`Note: bundled dusk-and-dawn-2.0.4.fwsc not auto-loaded (${e.message}). Choose the file manually.`);
     }
   }
 
