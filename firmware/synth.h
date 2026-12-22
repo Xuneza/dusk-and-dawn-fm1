@@ -117,9 +117,10 @@ typedef struct {
     uint8_t        master_vol;   /* 0..127 */
     int32_t        master_smooth;
 
-    /* Live global macro offsets driven by HOME screen & Director Evolve (-48..+48) */
+    /* Live global macro offsets driven by 3-Day Cycle & Director Evolve (-48..+48) */
     int8_t         evolve_dark;  /* modulates darkness slowly */
     int8_t         evolve_space; /* modulates reverb/shimmer slowly */
+    uint8_t        moon_wow;     /* subtle escalating nostalgic tape wow (0..32) */
 
     drone_voice_t  drone;
     poly_voice_t   shade[3];
@@ -398,8 +399,9 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     int32_t a_qd   = clamp_i32(24000 - (int32_t)pa->timbre * 105, 8500, 27000);
 
     /* Precompute Delay & 4-Line Cathedral Shimmer Reverb constants */
-    s->wow_ph += (12000u + (uint32_t)s->fx.tape_wow * 260u) * frames;
-    int32_t wow_off = mul_q15(dsp_sin(s->wow_ph), (int32_t)s->fx.tape_wow * 4); /* subtle pitch wobble */
+    int32_t eff_wow = clamp_i32((int32_t)s->fx.tape_wow + (int32_t)s->moon_wow, 0, 127);
+    s->wow_ph += (12000u + (uint32_t)eff_wow * 260u) * frames;
+    int32_t wow_off = mul_q15(dsp_sin(s->wow_ph), eff_wow * 4); /* subtle pitch wobble */
     uint32_t dly_len_l = 4200u + (uint32_t)s->fx.dly_time * 92u;
     if (dly_len_l > DLY_BUF_LEN - 256u) dly_len_l = DLY_BUF_LEN - 256u;
     uint32_t dly_len_r = (dly_len_l * 3u) >> 2;

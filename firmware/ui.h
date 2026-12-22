@@ -314,7 +314,8 @@ typedef struct {
     uint32_t flash_jedec;
     uint8_t  usb_connected;
     uint32_t splash_start_ms;
-    uint32_t moon_epoch_ms;    /* 3-day looming moon cycle origin (180 s = 3 days) */
+    uint32_t moon_epoch_ms;    /* 3-day 6-phase Dawn/Dusk cycle origin (270 s = 6 phases) */
+    uint8_t  prev_cycle_phase; /* tracks last announced phase (0..5) */
     uint32_t scale_flash_until;
     uint32_t seed_flash_ms;    /* golden flare when rolling a new seed */
     uint32_t mode_anim_ms;
@@ -651,46 +652,76 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
     uint32_t i, y, x;
     int32_t horizon_y = 132;
 
-    /* 3-Day Looming Moon Cycle (180 s = 3 Days: Day 1 -> Day 2 -> Final Day!) */
-    uint32_t moon_elapsed = (now_ms - us->moon_epoch_ms) % 180000u;
-    uint32_t moon_day     = (moon_elapsed / 60000u) + 1u;          /* 1, 2, or 3 */
-    uint32_t moon_prog    = (moon_elapsed * 1000u) / 180000u;      /* 0..999 */
-    uint32_t dread16      = (moon_prog * 10u) / 1000u;             /* 0..10 sky dread warmth */
+    /* 6-Phase Escalating 3-Day Dawn/Dusk Cycle:
+     * 0: DAWN 1 -> 1: DUSK 1 -> 2: DAWN 2 -> 3: DUSK 2 -> 4: DAWN 3 -> 5: DUSK 3
+     * Moon position & size change ONLY with these 6 phases — NEVER when switching presets! */
+    uint32_t elapsed = (now_ms - us->moon_epoch_ms) % CYCLE_TOTAL_MS;
+    uint32_t phase   = elapsed / CYCLE_PHASE_MS;
+    if (phase >= CYCLE_PHASE_COUNT) phase = CYCLE_PHASE_COUNT - 1u;
+    uint8_t  is_dawn = ((phase & 1u) == 0u) ? 1u : 0u;
+    uint32_t moon_prog = (phase * 1000u) / (CYCLE_PHASE_COUNT - 1u); /* 0, 200, 400, 600, 800, 1000 */
+    uint32_t dread16   = phase * 2u;                                 /* 0..10 escalating sky dread */
 
-    /* 1. Atmospheric Twilight Sky Gradient (subtle dread tint deepens on Day 2 & Final Day!) */
-    uint16_t sky_lo = ui_blend565(th->sky_bot, COL_ROSE, dread16 >> 1);
+    /* Distinct Dawn vs Dusk Atmospheric Sky Gradient (warm golden Dawn 1 -> crimson Final Dusk 3!) */
+    static const uint16_t DAWN_TOP[3] = {
+        RGB565(28, 34, 68),   /* Dawn 1: crisp nostalgic morning indigo */
+        RGB565(24, 22, 50),   /* Dawn 2: cooler muted morning slate */
+        RGB565(26, 12, 26)    /* Dawn 3: bruised blood-dawn sky */
+    };
+    static const uint16_t DAWN_BOT[3] = {
+        RGB565(132, 74, 62),  /* Dawn 1: warm rose-gold sunrise glow */
+        RGB565(104, 52, 64),  /* Dawn 2: wistful dusty peach-plum */
+        RGB565(126, 36, 36)   /* Dawn 3: ominous burning orange-crimson */
+    };
+    uint32_t day_idx = phase >> 1; /* 0, 1, or 2 */
+    uint16_t sky_hi, sky_lo;
+    if (is_dawn) {
+        /* Blend theme sky into unmistakable Dawn sunrise warmth */
+        sky_hi = ui_blend565(th->sky_top, DAWN_TOP[day_idx], 10u);
+        sky_lo = ui_blend565(th->sky_bot, DAWN_BOT[day_idx], 11u);
+    } else {
+        /* Deep twilight/night Dusk escalating toward smoldering Final Dusk crimson */
+        sky_hi = ui_blend565(th->sky_top, COL_BG, (day_idx == 2u) ? 6u : 2u);
+        sky_lo = ui_blend565(th->sky_bot, COL_ROSE, (day_idx == 0u) ? 1u : ((day_idx == 1u) ? 4u : 7u));
+    }
     for (y = 27u; y < (uint32_t)horizon_y; y++) {
         uint32_t t = ((y - 27u) * 16u) / 105u;
-        ui_rect(0, (int32_t)y, 240, 1, ui_blend565(th->sky_top, sky_lo, t));
+        ui_rect(0, (int32_t)y, 240, 1, ui_blend565(sky_hi, sky_lo, t));
     }
 
-    /* 2. Seeded Twinkling Constellation Stars */
-    for (i = 0; i < 14u; i++) {
+    /* 2. Seeded Twinkling Constellation Stars (softer during Dawn 1 morning, vivid at Dusk!) */
+    uint32_t star_cnt = is_dawn ? (day_idx == 0u ? 6u : 10u) : 14u;
+    for (i = 0; i < star_cnt; i++) {
         uint32_t hs = gen_hash(g->seed, 500u + i);
         int32_t sx = (int32_t)(hs % 232u) + 4 + ox;
         int32_t sy_p = 30 + (int32_t)((hs >> 8) % 58u);
         ui_star(sx, sy_p, now_ms + i * 211u, (i & 3u) == 0u ? th->lantern : th->moon);
     }
 
-    /* 3. 3-Day Looming Ominous Smiling Moon (grows r: 12->32 px, descends y: 44->74!) */
-    int32_t base_mx = (int32_t)g->moon_x;
-    if (base_mx < 104) base_mx = 104;
-    if (base_mx > 176) base_mx = 176;
-    /* Gently drifts toward looming center-right (134) as it descends over the Hero */
-    int32_t mx = base_mx + (((134 - base_mx) * (int32_t)moon_prog) / 1000) + ox;
-    int32_t my = 44 + (int32_t)((moon_prog * 30u) / 1000u);
-    int32_t mr = 12 + (int32_t)((moon_prog * 20u) / 1000u);
-    /* Ominous subtle tremor on the Final Day! */
-    if (moon_prog > 800u && ((now_ms >> 5) & 1u)) {
+    /* 3. 6-Phase Looming Smiling Moon — FIXED X/Y/R per Phase (NEVER jumps when changing presets!) */
+    static const int16_t PHASE_MY[CYCLE_PHASE_COUNT] = { 41, 47, 53, 60, 66, 71 };
+    static const int16_t PHASE_MR[CYCLE_PHASE_COUNT] = { 11, 15, 19, 23, 28, 32 };
+    int32_t mx = 134 + ox;
+    int32_t my = PHASE_MY[phase];
+    int32_t mr = PHASE_MR[phase];
+    /* Apocalyptic subtle tremor during Final Dusk (Phase 5)! */
+    if (phase == 5u && ((now_ms >> 5) & 1u)) {
         mx += ((now_ms >> 6) & 1u) ? 1 : -1;
     }
     ui_draw_ominous_moon(mx, my, mr, moon_prog, th, now_ms, (int32_t)sy->peak_l + (int32_t)sy->peak_r);
 
-    /* Subtle Majora-inspired Day countdown badge in top-right sky */
+    /* Crisp Majora-inspired Dawn/Dusk phase badge in top-right sky */
+    static const char *const PHASE_BADGE[CYCLE_PHASE_COUNT] = {
+        "DAWN 1", "DUSK 1", "DAWN 2", "DUSK 2", "DAWN 3", "DUSK 3"
+    };
     uint32_t dpulse = ui_pulse16(now_ms, 4u);
-    uint16_t dcol = (moon_day == 1u) ? COL_DIM :
-                    ((moon_day == 2u) ? COL_AMBER : ui_blend565(COL_ROSE, COL_AMBER, dpulse >> 1));
-    ui_text(204 + ox, 31, moon_day == 1u ? "DAY 1" : (moon_day == 2u ? "DAY 2" : "DAY 3"), dcol, 1);
+    uint16_t dcol = (phase == 0u) ? COL_PEACH :
+                    (phase == 1u) ? COL_CYAN :
+                    (phase == 2u) ? COL_AMBER :
+                    (phase == 3u) ? COL_VIOLET :
+                    (phase == 4u) ? COL_PEACH :
+                                    ui_blend565(COL_ROSE, COL_AMBER, dpulse >> 1);
+    ui_text(198 + ox, 31, PHASE_BADGE[phase], dcol, 1);
 
     /* 4. Far Parallax Mountain Silhouette (interpolated from g->mtn_far[32]) */
     for (x = 0; x < 240u; x++) {
@@ -856,7 +887,8 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
     /* Top info line: Realm Name + 6-Digit Seed + Director Phase */
     ui_text(6 + ox, 160, DARK_REALMS[g->realm % REALM_COUNT].name, COL_TEXT, 1);
     ui_seed6(82 + ox, 160, g->seed, sflash > 0 ? COL_TEXT : th->lantern, 1);
-    ui_text(132 + ox, 160, DIRECTOR_PHASES[g->director_phase & 3u], th->accent2, 1);
+    uint32_t mood_idx = (phase < 2u) ? 0u : ((phase < 4u) ? 1u : ((phase == 4u) ? 2u : 3u));
+    ui_text(132 + ox, 160, DIRECTOR_PHASES[mood_idx], mood_idx == 3u ? COL_ROSE : th->accent2, 1);
     if (us->last_note[0]) ui_text(184 + ox, 160, us->last_note, th->accent, 1);
 
     /* 4 Miniature Layer Activity Meters (DRON / SHAD / BELL / ATMO) */

@@ -171,6 +171,45 @@ static void app_cycle_scale(int32_t delta, uint32_t now_ms)
     ui_toast(msg, COL_CYAN, now_ms, 1400);
 }
 
+static const char *const CYCLE_TOASTS[CYCLE_PHASE_COUNT] = {
+    "DAWN OF THE FIRST DAY",
+    "DUSK OF THE FIRST DAY",
+    "DAWN OF THE SECOND DAY",
+    "DUSK OF THE SECOND DAY",
+    "DAWN OF THE FINAL DAY",
+    "DUSK OF THE FINAL DAY"
+};
+
+static const uint16_t CYCLE_TOAST_COLS[CYCLE_PHASE_COUNT] = {
+    COL_AMBER,   /* Dawn 1 */
+    COL_CYAN,    /* Dusk 1 */
+    COL_PEACH,   /* Dawn 2 */
+    COL_VIOLET,  /* Dusk 2 */
+    COL_PEACH,   /* Dawn 3 */
+    COL_ROSE     /* Dusk 3 */
+};
+
+static void app_sync_cycle_phase(uint32_t now_ms, uint8_t force_toast)
+{
+    uint32_t elapsed = (now_ms - g_ui.moon_epoch_ms) % CYCLE_TOTAL_MS;
+    uint8_t  ph      = (uint8_t)(elapsed / CYCLE_PHASE_MS);
+    if (ph >= CYCLE_PHASE_COUNT) ph = CYCLE_PHASE_COUNT - 1u;
+
+    if (ph != g_gen.cycle_phase) {
+        plat_audio_lock();
+        g_gen.cycle_phase    = ph;
+        g_gen.director_phase = (uint8_t)(ph < 2u ? 0u : (ph < 4u ? 1u : (ph == 4u ? 2u : 3u)));
+        gen_update_tempo(&g_gen);
+        plat_audio_unlock();
+    }
+    if (force_toast || (ph != g_ui.prev_cycle_phase && g_ui.mode == MODE_WORLD)) {
+        g_ui.prev_cycle_phase = ph;
+        ui_toast(CYCLE_TOASTS[ph], CYCLE_TOAST_COLS[ph], now_ms, 1700);
+    } else {
+        g_ui.prev_cycle_phase = ph;
+    }
+}
+
 static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
                              uint32_t keys_now, const int32_t enc_delta[ENC_COUNT],
                              int32_t master_adc, uint32_t now_ms)
@@ -189,12 +228,20 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
     /* ---- MODE_SPLASH: 1.5 s Lantern Ignition Intro (any button/key enters WORLD) ---- */
     if (g_ui.mode == MODE_SPLASH) {
         if ((now_ms - g_ui.splash_start_ms) >= 1500u || btn_pressed || keys_now) {
+            g_ui.moon_epoch_ms    = now_ms;
+            g_ui.prev_cycle_phase = 0u;
+            g_gen.cycle_phase     = 0u;
+            gen_update_tempo(&g_gen);
             ui_set_mode(MODE_WORLD, now_ms);
+            ui_toast(CYCLE_TOASTS[0], CYCLE_TOAST_COLS[0], now_ms, 1700);
         }
         app_prev_keys   = keys_now;
         g_gen.held_keys = keys_now;
         return;
     }
+
+    /* Keep 6-phase Day/Dusk cycle & melancholy escalation synced continuously (never reset by presets!) */
+    app_sync_cycle_phase(now_ms, 0u);
 
     /* ---- 2. Printed Panel Buttons ---- */
     if (btn_pressed & (1u << BTN_HOME)) {
@@ -252,7 +299,7 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
         if (btn_held & (1u << BTN_SEL)) {
             /* SEL + ARP: toggle 1-Finger Dark Chords */
             g_gen.chord_assist ^= 1u;
-            ui_toast(g_gen.chord_assist ? "1-FINGER DARK CHORDS ON" : "1-FINGER CHORDS OFF",
+            ui_toast(g_gen.chord_assist ? "1-FINGER CHORDS ON" : "1-FINGER CHORDS OFF",
                      COL_AMBER, now_ms, 1200);
         } else {
             /* ARP: Roll a brand-new deterministic 6-digit World Seed! */
@@ -301,14 +348,12 @@ static void app_handle_input(uint32_t btn_pressed, uint32_t btn_held,
             g_gen.scale_lock ^= 1u;
             ui_toast(g_gen.scale_lock ? "SCALE LOCK: ON" : "SCALE LOCK: FREE PLAY", COL_VIOLET, now_ms, 1000);
         } else if (g_ui.mode == MODE_WORLD && (btn_held & (1u << BTN_SEL))) {
-            /* SEL + EDIT in WORLD: jump to next Day of the 3-day looming moon cycle! */
-            g_ui.moon_epoch_ms -= 60000u;
-            uint32_t day = (((now_ms - g_ui.moon_epoch_ms) % 180000u) / 60000u) + 1u;
-            ui_toast(day == 1u ? "DAWN OF THE FIRST DAY" :
-                     (day == 2u ? "DAWN OF THE SECOND DAY" : "DAWN OF THE FINAL DAY"),
-                     day == 3u ? COL_ROSE : (day == 2u ? COL_AMBER : COL_CYAN), now_ms, 1500);
+            /* SEL + EDIT in WORLD: step forward 1 Dawn/Dusk phase cleanly! */
+            uint8_t next_ph = (uint8_t)((g_gen.cycle_phase + 1u) % CYCLE_PHASE_COUNT);
+            g_ui.moon_epoch_ms = now_ms - (uint32_t)next_ph * CYCLE_PHASE_MS;
+            app_sync_cycle_phase(now_ms, 1u);
         } else {
-            /* In WORLD & SEED: EDIT swaps the 9 foreboding dark scales & flashes scale keys! */
+            /* In WORLD & SEED: EDIT swaps the 9 bittersweet & dark scales & flashes scale keys! */
             app_cycle_scale(1, now_ms);
         }
     }
