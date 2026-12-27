@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.6.1 — Purely Generative Melancholic Seed Synth for the M-VAVE FM-1
+ * Dusk & Dawn v1.0.0 — Purely Generative Melancholic Seed Synth for the M-VAVE FM-1
  * By Xuneza — built on hugelton/felucca-bsp (MPL-2.0).
  *
  * Hardware contracts fulfilled:
  *   - Supports BOTH 1 MiB NOR flash chips: Puya P25Q80 (0x856014) and UC25HQ80 (0xB36014)
  *   - Reports detected flash JEDEC ID in USB OTA handshake (cmd 0x11, bytes 24..26)
- *   - Unique Firmware Hub identity: FM-1_7390061 (USB port name: "FM-1 Dusk & Dawn")
+ *   - Unique Firmware Hub identity: FM-1_7390100 (USB port name: "FM-1 Dusk & Dawn")
  *   - Full OTA update entry (ota.c) so players can always switch to another firmware or V15/V16
  *   - Boot-loop rescue guard (.noinit) + OCT- held at power-on safe rescue + OCT-&OCT+ 3s UBOOT
  *   - Checked stereo Q23 ALNK0 audio DMA (fm1_audio_init_checked) @ 24 MHz / 544 (~44117.647 Hz)
@@ -130,11 +130,17 @@ static int plat_flash_read(uint32_t off, void *dst, uint32_t n) { return fl_read
 static int plat_flash_erase4k(uint32_t off)
 {
     uint32_t took;
-    return fl_erase4k(off, &took);
+    fm1_wdt_feed();
+    int rc = fl_erase4k(off, &took);
+    fm1_wdt_feed();
+    return rc;
 }
 static int plat_flash_write(uint32_t off, const void *src, uint32_t n)
 {
-    return fl_write(off, src, n);
+    fm1_wdt_feed();
+    int rc = fl_write(off, src, n);
+    fm1_wdt_feed();
+    return rc;
 }
 
 static void plat_midi_send(uint8_t status, uint8_t d1, uint8_t d2)
@@ -152,13 +158,19 @@ static void plat_audio_pause(int pause)
     fm1_irq_off();
     if (pause) {
         if (audio_running) {
+            uint32_t i;
             fm1_audio_stop();
+            for (i = 0; i < 2u * NOCT_AUDIO_HALF_WORDS; i++) audio_dma[i] = 0;
             audio_running = 0;
         }
     } else {
         if (!audio_running) {
+            /* Unlock top RAM guard briefly because fm1_audio_init_checked calls fm1_irq_attach()
+             * which writes to the vector table at 0x01C7FD50..0x01C7FFFF! */
+            fm1_guard_unlock_top();
             int rc = fm1_audio_init_checked(audio_dma, 2u * NOCT_AUDIO_HALF_WORDS,
                                             NOCT_AUDIO_HALF_WORDS, FM1_AUDIO_RATE, isr_alnk0, 3);
+            fm1_guard_lock_top();
             audio_running = (rc == FM1_AUDIO_OK) ? 1u : 0u;
         }
     }
@@ -373,9 +385,19 @@ static void app_main(void)
         }
 
         if (now - last_adc >= 25u) {
+            static uint32_t batt_div = 0;
+            static int32_t  batt_ema = 0;
             last_adc = now;
             int32_t v = fm1_adc_read(FM1_ADC_MASTER);
             if (v >= 0) master_adc = v;
+            if ((batt_div++ & 31u) == 0u) {
+                int32_t bv = fm1_adc_read(FM1_ADC_BATT);
+                if (bv > 100) {
+                    if (batt_ema == 0) batt_ema = bv << 4;
+                    else batt_ema = batt_ema - (batt_ema >> 3) + (bv << 1);
+                    app_set_battery(batt_ema >> 4);
+                }
+            }
         }
 
         uint32_t released = 0;

@@ -77,9 +77,14 @@ static void enter_world_mode(uint32_t *t)
 {
     int32_t enc0[ENC_COUNT] = {0};
     assert(g_ui.mode == MODE_SPLASH);
-    *t += 1600;
+    *t += 1500;
     app_handle_input(0, 0, 0, enc0, 900, *t);
+    if (g_ui.mode == MODE_INTRO) {
+        *t += INTRO_DURATION_MS + 100u;
+        app_handle_input(0, 0, 0, enc0, 900, *t);
+    }
     assert(g_ui.mode == MODE_WORLD);
+    assert(g_gen.intro_hold == 0u);
 }
 
 static void assert_no_live_or_midi_gated(void)
@@ -112,11 +117,12 @@ static void test_flash_both_chips(void)
     g_gen.lay_freq[LAY_BELLS] = 42;
     g_gen.lay_freq[LAY_ATMOS] = 30;
     g_gen.motif_lock = 1;
-    assert(store_save(&g_synth, &g_gen, g_ui.theme, g_ui.led_mode, g_ui.auto_play) == 0);
+    g_ui.intro_disabled = 1;
+    assert(store_save(&g_synth, &g_gen, g_ui.theme, g_ui.led_mode, g_ui.auto_play, g_ui.intro_disabled, g_ui.time_speed) == 0);
 
     /* Second save toggles to alternate bank */
     g_gen.bpm = 47;
-    assert(store_save(&g_synth, &g_gen, g_ui.theme, g_ui.led_mode, g_ui.auto_play) == 0);
+    assert(store_save(&g_synth, &g_gen, g_ui.theme, g_ui.led_mode, g_ui.auto_play, g_ui.intro_disabled, g_ui.time_speed) == 0);
 
     /* Corrupt latest bank -> verify power-loss CRC32 fallback to previous bank! */
     uint32_t bad_off = g_store_bank ? STORE_BANK1_OFF : STORE_BANK0_OFF;
@@ -126,6 +132,7 @@ static void test_flash_both_chips(void)
     assert(g_gen.seed == 666123u);
     assert(g_ui.theme == THEME_BLOODMOON);
     assert(g_ui.led_mode == LED_THEORY);
+    assert(g_ui.intro_disabled == 1u);
     assert(g_synth.fx.verb_shimmer == 99);
     assert(g_synth.lay[LAY_DRONE].engine == 4);
     assert(g_gen.lay_freq[LAY_DRONE] == 64 && g_gen.lay_freq[LAY_SHADE] == 88);
@@ -137,14 +144,14 @@ static void test_flash_both_chips(void)
     sim_jedec = FL_JEDEC_PUYA_P25Q80;
     app_init(sim_jedec, 1);
     gen_rebuild_from_seed(&g_gen, 77742u);
-    assert(store_save(&g_synth, &g_gen, THEME_GHOSTMIST, LED_NIGHT, 1) == 0);
+    assert(store_save(&g_synth, &g_gen, THEME_GHOSTMIST, LED_NIGHT, 1, 0, 2) == 0);
     app_init(sim_jedec, 1);
     assert(g_gen.seed == 77742u && g_ui.theme == THEME_GHOSTMIST && g_ui.led_mode == LED_NIGHT);
 
     /* Unknown chip must refuse flash writes gracefully */
     sim_jedec = 0xDEADBEEFu;
     app_init(sim_jedec, 0);
-    assert(store_save(&g_synth, &g_gen, 0, 0, 1) < 0);
+    assert(store_save(&g_synth, &g_gen, 0, 0, 1, 0, 2) < 0);
     printf("       PASS: Both flash chips + dual-bank CRC32 power-loss fallback verified!\n");
 }
 
@@ -154,6 +161,7 @@ static void test_seed_determinism_and_realms(void)
     memset(sim_flash, 0xFF, sizeof(sim_flash));
     sim_jedec = FL_JEDEC_UC25HQ80;
     app_init(sim_jedec, 1);
+    g_gen.intro_hold = 0u;
 
     /* Seed determinism check */
     gen_rebuild_from_seed(&g_gen, 41729u);
@@ -283,8 +291,9 @@ static void test_seed_input_and_glo_freq(void)
     app_handle_input(1u << BTN_LFO, 0, 0, enc0, 900, t += 30);
     assert(g_gen.motif_lock == 0);
 
-    /* 4. GLO opens directly on Page 0: KNOB 1..4 adjust Global Instrument Frequency (DRON/SHAD/BELL/ATMO)! */
-    app_handle_input(1u << BTN_GLO, 0, 0, enc0, 900, t += 30);
+    /* 4. GLO tap opens directly on Page 0: KNOB 1..4 adjust Global Instrument Frequency (DRON/SHAD/BELL/ATMO)! */
+    app_handle_input(1u << BTN_GLO, 1u << BTN_GLO, 0, enc0, 900, t += 30);
+    app_handle_input(0, 0, 0, enc0, 900, t += 30);
     assert(g_ui.mode == MODE_CUSTOM && g_ui.custom_page == 0u);
     int32_t enc_freq[ENC_COUNT] = { 0, 0, -25, -25, -25, -25, 0 }; /* dial all 4 frequencies to 0% */
     app_handle_input(0, 0, 0, enc_freq, 900, t += 30);
@@ -304,8 +313,9 @@ static void test_seed_input_and_glo_freq(void)
     assert(g_gen.lay_freq[LAY_DRONE] == 80u && g_gen.lay_freq[LAY_ATMOS] == 60u);
     assert(g_synth.atmos_activity == 60u);
 
-    /* Pressing GLO again switches to Page 1 (LEVEL / THEME / LEDS / ROOT) */
-    app_handle_input(1u << BTN_GLO, 0, 0, enc0, 900, t += 30);
+    /* Tapping GLO again switches to Page 1 (LEVEL / THEME / LEDS / ROOT) */
+    app_handle_input(1u << BTN_GLO, 1u << BTN_GLO, 0, enc0, 900, t += 30);
+    app_handle_input(0, 0, 0, enc0, 900, t += 30);
     assert(g_ui.mode == MODE_CUSTOM && g_ui.custom_page == 1u);
 
     /* 5. HOME panic resets voices & freeze cleanly */
@@ -324,6 +334,7 @@ static void test_render_audio_and_screens(void)
     memset(sim_flash, 0xFF, sizeof(sim_flash));
     sim_jedec = FL_JEDEC_UC25HQ80;
     app_init(sim_jedec, 1);
+    g_gen.intro_hold = 0u;
     g_ui.usb_connected = 1;
     g_synth.master_vol = 115;
 
@@ -498,10 +509,9 @@ static void test_render_audio_and_screens(void)
                 ui_render_frame(&g_synth, &g_gen, &g_ui, 972400u);
                 dump_rgb565("build/screen_world.rgb565");
 
-                /* SEED LAB screen */
-                ui_set_mode(MODE_SEED, 972420u);
-                g_ui.step_flash_ms = 972440u;
-                g_ui.step_flash_idx = 3;
+                /* AMBIENT GEN screen (replaces old sequencer) */
+                ui_set_mode(MODE_GEN, 972420u);
+                g_ui.gen_page = 0u;
                 for (uint32_t ft = 972420u; ft <= 972660u; ft += 33u) {
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
@@ -530,6 +540,45 @@ static void test_render_audio_and_screens(void)
                     ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
                 }
                 dump_rgb565("build/screen_custom.rgb565");
+
+                /* SAVE & ARCHIVE screen */
+                store_archive_push(&g_synth, &g_gen);
+                ui_set_mode(MODE_SAVE, 973400u);
+                for (uint32_t ft = 973400u; ft <= 973620u; ft += 33u) {
+                    ui_render_frame(&g_synth, &g_gen, &g_ui, ft);
+                }
+                dump_rgb565("build/screen_save.rgb565");
+
+                /* GIF frame captures: Final Hour (16 frames), Intro (16 frames), Noon Walk (12 frames) */
+                g_ui.toast_until = 0u;
+                g_ui.mode = MODE_WORLD;
+                g_gen.cycle_phase = 9u;
+                g_ui.moon_time_ms = 9u * CYCLE_PHASE_MS + 30000u;
+                g_ui.culmination  = 0u;
+                for (uint32_t gf = 0; gf < 16u; gf++) {
+                    char fn[64];
+                    ui_render_frame(&g_synth, &g_gen, &g_ui, 1000000u + gf * 110u);
+                    snprintf(fn, sizeof(fn), "build/gif_final_%02u.rgb565", gf);
+                    dump_rgb565(fn);
+                }
+                g_ui.mode = MODE_INTRO;
+                g_ui.intro_start_ms = 0u;
+                for (uint32_t gf = 0; gf < 16u; gf++) {
+                    char fn[64];
+                    ui_render_frame(&g_synth, &g_gen, &g_ui, gf * 360u);
+                    snprintf(fn, sizeof(fn), "build/gif_intro_%02u.rgb565", gf);
+                    dump_rgb565(fn);
+                }
+                g_ui.mode = MODE_WORLD;
+                g_gen.cycle_phase = 1u;
+                g_ui.moon_time_ms = 1u * CYCLE_PHASE_MS + 10000u;
+                for (uint32_t gf = 0; gf < 12u; gf++) {
+                    char fn[64];
+                    ui_render_frame(&g_synth, &g_gen, &g_ui, 200000u + gf * 140u);
+                    snprintf(fn, sizeof(fn), "build/gif_noon_%02u.rgb565", gf);
+                    dump_rgb565(fn);
+                }
+
                 g_gen.cycle_phase = 0u;
                 g_ui.moon_time_ms = 0u;
                 g_ui.culmination  = 0u;
@@ -551,6 +600,7 @@ static void test_living_evolution_and_ambience(void)
     printf("[TEST] Living 4-Act Evolution, 10-Phase Story Arc & Dynamic ATMOS Weather Sweeps...\n");
     memset(sim_flash, 0xFF, sizeof(sim_flash));
     app_init(FL_JEDEC_UC25HQ80, 1);
+    g_gen.intro_hold = 0u;
     gen_apply_realm(&g_gen, &g_synth, 0u, &g_ui.theme);
     g_gen.playing = 1;
 
@@ -633,6 +683,7 @@ static void test_harmonic_conductor_and_anti_jumble(void)
     printf("[TEST] Harmonic Conductor consonance, bell_cooldown spacing & BPM sweet-spot bounds...\n");
     memset(sim_flash, 0xFF, sizeof(sim_flash));
     app_init(FL_JEDEC_UC25HQ80, 1);
+    g_gen.intro_hold = 0u;
 
     /* 1. Strong beats in all 7-note scales MUST resolve to chord tones {0, 2, 4, 6} rel to chord_deg */
     for (uint8_t sc = 0u; sc < SCALE_COUNT; sc++) {
@@ -690,6 +741,83 @@ static void test_harmonic_conductor_and_anti_jumble(void)
     printf("       PASS: Harmonic Conductor, bell breath-spacing, BPM 32..84 & new Layer 2 voices verified!\n");
 }
 
+static void test_v10_features(void)
+{
+    printf("[TEST] v1.0.0 QA: Boot Intro, Battery, SEL Time Speed, GLO Hold Reset, Dawn Archive & Save Menu...\n");
+    memset(sim_flash, 0xFF, sizeof(sim_flash));
+    sim_jedec = FL_JEDEC_UC25HQ80;
+    app_init(sim_jedec, 1);
+
+    uint32_t t = 0;
+    int32_t enc0[ENC_COUNT] = {0};
+
+    /* 1. Splash -> Dark Forest Intro: generative drone held silent while preset intro notes play */
+    assert(g_ui.mode == MODE_SPLASH && g_gen.intro_hold == 1u);
+    t = 1500;
+    app_handle_input(0, 0, 0, enc0, 900, t);
+    assert(g_ui.mode == MODE_INTRO && g_gen.intro_hold == 1u);
+    app_handle_input(0, 0, 0, enc0, 900, t + 1200u);
+    assert(g_ui.intro_note_stage >= 2u); /* preset notes fired */
+    app_handle_input(0, 0, 0, enc0, 900, t + INTRO_DURATION_MS + 50u);
+    assert(g_ui.mode == MODE_WORLD && g_gen.intro_hold == 0u && g_ui.intro_played == 1u);
+    t += INTRO_DURATION_MS + 100u;
+
+    /* 2. Battery ADC scaling */
+    app_set_battery(578);
+    assert(g_ui.batt_valid == 1u && g_ui.batt_pct >= 45u && g_ui.batt_pct <= 55u);
+
+    /* 3. Tapping SEL cycles time speed WITHOUT pausing or changing current phase */
+    uint8_t sp0 = g_ui.time_speed;
+    uint8_t ph0 = g_gen.cycle_phase;
+    assert(g_gen.playing == 1u);
+    app_handle_input(1u << BTN_SEL, 1u << BTN_SEL, 0, enc0, 900, t += 30);
+    app_handle_input(0, 0, 0, enc0, 900, t += 30);
+    assert(g_ui.time_speed == (uint8_t)((sp0 + 1u) % TIME_SPEED_COUNT));
+    assert(g_gen.playing == 1u && g_gen.cycle_phase == ph0);
+
+    /* 4. Natural Final Hour -> Dawn 1 rebirth archives previous seed & forces a brand-new seed swap */
+    uint32_t old_seed = g_gen.seed;
+    uint8_t  old_arch = store_archive_count();
+    g_gen.cycle_phase = CYCLE_PHASE_COUNT - 1u;
+    g_ui.moon_time_ms = CYCLE_TOTAL_MS - 100u;
+    g_ui.time_speed   = 2u; /* NORMAL */
+    g_ui.last_tick_ms = t;
+    app_handle_input(0, 0, 0, enc0, 900, t += 500u);
+    assert(g_gen.cycle_phase == 0u);
+    assert(g_gen.seed != old_seed);
+    assert(store_archive_count() == (uint8_t)(old_arch + 1u));
+    assert(g_ui.mode == MODE_WORLD); /* NEVER replays intro on Final Hour rebirth! */
+
+    /* 5. Holding GLO >= 650 ms resets to Day 1 with a new random seed */
+    g_gen.cycle_phase = 5u;
+    g_ui.moon_time_ms = 5u * CYCLE_PHASE_MS + 5000u;
+    uint32_t pre_glo_seed = g_gen.seed;
+    app_handle_input(1u << BTN_GLO, 1u << BTN_GLO, 0, enc0, 900, t += 30);
+    app_handle_input(0, 1u << BTN_GLO, 0, enc0, 900, t += 700);
+    app_handle_input(0, 0, 0, enc0, 900, t += 30);
+    assert(g_gen.cycle_phase == 0u && g_ui.moon_time_ms < 100u && g_gen.seed != pre_glo_seed);
+
+    /* 6. SAVE opens MODE_SAVE on 1st press, commits to flash on 2nd press, and loads archived seed */
+    app_handle_input(1u << BTN_SAVE, 0, 0, enc0, 900, t += 30);
+    assert(g_ui.mode == MODE_SAVE);
+    app_handle_input(1u << BTN_SAVE, 0, 0, enc0, 900, t += 30);
+    assert(strstr(g_ui.toast, "SAVED") != NULL);
+    /* Recall slot 0 (most recently archived seed = pre_glo_seed) via EDIT */
+    g_ui.save_sel = 0u;
+    app_handle_input(1u << BTN_EDIT, 0, 0, enc0, 900, t += 30);
+    assert(g_gen.seed == pre_glo_seed);
+
+    /* 7. Permanent Boot Intro disable persisted in flash skips MODE_INTRO on next boot */
+    g_ui.intro_disabled = 1u;
+    assert(store_save(&g_synth, &g_gen, g_ui.theme, g_ui.led_mode, g_ui.auto_play, 1u, g_ui.time_speed) == 0);
+    app_init(sim_jedec, 1);
+    assert(g_ui.intro_disabled == 1u);
+    app_handle_input(0, 0, 0, enc0, 900, 1600u);
+    assert(g_ui.mode == MODE_WORLD); /* skipped MODE_INTRO! */
+
+    printf("       PASS: Boot Intro, Battery, SEL Time Speed, GLO Hold Reset, Dawn Archive & Save Menu verified!\n");
+}
+
 int main(void)
 {
     test_flash_both_chips();
@@ -697,7 +825,8 @@ int main(void)
     test_seed_input_and_glo_freq();
     test_living_evolution_and_ambience();
     test_harmonic_conductor_and_anti_jumble();
+    test_v10_features();
     test_render_audio_and_screens();
-    printf("[ALL DUSK & DAWN v0.6.1 HOST TESTS PASSED]\n");
+    printf("[ALL DUSK & DAWN v1.0.0 HOST TESTS PASSED]\n");
     return 0;
 }

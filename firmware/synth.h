@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.6.1 — 4-Layer Bittersweet Elegy & Cathedral Shimmer DSP Engine
+ * Dusk & Dawn v1.0.0 — 4-Layer Bittersweet Elegy & Cathedral Shimmer DSP Engine
  *
  * 100% procedural real-time fixed-point DSP @ 44,117.647 Hz (zero samples, zero float):
  *   Layer 0 (DRONE): 6 mourning bass/organ/bowed/choir/pedal/brass engines w/ pitch sigh & glide
@@ -73,6 +73,9 @@ typedef struct {
     uint8_t tape_wow;     /* 0..127 tape pitch wow/flutter */
     uint8_t tape_drive;   /* 0..127 warm analog saturation */
     uint8_t master_filt;  /* 0..127 (<64 dark LP, 64 open, >64 cold HP) */
+    uint8_t stereo_width; /* 0..127 (0=mono, 64=natural, 127=wide cathedral) */
+    uint8_t tape_dust;    /* 0..127 subtle analog tape dust & warm air */
+    uint8_t tail_duck;    /* 0..127 wet tail clarity ducking under dry notes */
     uint8_t freeze;       /* 0 or 1: latched cathedral freeze */
     uint8_t perf_flags;   /* PFX_* live performance FX bitmask */
 } fx_params_t;
@@ -128,6 +131,8 @@ typedef struct {
     uint8_t        atmos_intensity;      /* 0..127 storm/weather intensity across 7 phases & Director arc */
     uint8_t        atmos_root;           /* 0..11 tunes VOID PULSE & wind resonance to active key */
     uint8_t        evolve_gain[LAY_COUNT]; /* 32..127 dynamic arrangement spotlight swells (100 = unity) */
+    uint8_t        gen_sustain_hold;     /* 0..100 ambient tail stretch from MODE_GEN */
+    uint8_t        gen_ghost;            /* 0..100 ethereal shimmer/overtone swell from MODE_GEN */
 
     /* Deterministic Seed DNA timbral offsets (gives every seed a genuinely distinct voice!) */
     int8_t         seed_cut_off[LAY_COUNT];
@@ -158,6 +163,7 @@ typedef struct {
     uint32_t       verb_mod_ph;          /* quadrature chorus LFO for silky non-metallic hall */
     int32_t        verb_lp[4];
     int32_t        shim_lp;              /* velvet LP filter for ghostly non-harsh shimmer */
+    int32_t        duck_env;             /* smooth dry envelope follower for wet tail ducking */
     dsp_svf_t      master_svf_l, master_svf_r;
     int32_t        dc_l, dc_r;           /* gentle ~35 Hz sub-sonic blocker (protects tiny FM-1 speaker!) */
 
@@ -211,8 +217,13 @@ static void synth_init(synth_t *s)
     s->fx.tape_wow     = 34;
     s->fx.tape_drive   = 18;
     s->fx.master_filt  = 64;
+    s->fx.stereo_width = 88;
+    s->fx.tape_dust    = 22;
+    s->fx.tail_duck    = 28;
     s->fx.freeze       = 0;
     s->fx.perf_flags   = 0;
+    s->gen_sustain_hold = 48u;
+    s->gen_ghost        = 38u;
     s->dly_len_smooth  = 4200u + (uint32_t)s->fx.dly_time * 92u;
 
     s->drone.cur_inc   = dsp_midi_inc(45); /* A2 warm foundation */
@@ -421,30 +432,33 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
     int32_t s_f    = DSP_SVF_F[s_cut_idx];
     int32_t s_qd   = clamp_i32(30000 - s_timb * 64, 20000, 31000);
     int32_t s_atk  = synth_atk_step(ps->attack);
-    /* Cap SHADE release decay at 112 (~1.4s velvet fade) so new chords never clash with old chord tails! */
-    int32_t s_rel  = synth_rel_mul(ps->decay > 112u ? 112u : ps->decay);
+    /* Cap SHADE release decay smoothly; gen_sustain_hold gently stretches ambient tails */
+    int32_t hold_off = ((int32_t)s->gen_sustain_hold - 48) >> 2; /* -12..+13 */
+    uint8_t s_dec_eff = (uint8_t)clamp_i32((int32_t)ps->decay + hold_off, 24, 118);
+    int32_t s_rel  = synth_rel_mul(s_dec_eff);
     int32_t s_eg   = (int32_t)(s->evolve_gain[LAY_SHADE] ? s->evolve_gain[LAY_SHADE] : 100u);
     int32_t s_lvl  = ps->mute ? 0 : (((int32_t)ps->level * 265 * s_eg) / 100);
     int32_t s_snd  = (int32_t)ps->fx_send * 240;
     int32_t s_vib  = mul_q15(lfo_val[LAY_SHADE], (int32_t)ps->lfo_depth * 32) + (grief_warble >> 2);
 
-    /* Precompute Layer 2 (Lullaby & Elegy Leads) block constants (always clear & velvety!) */
-    int32_t b_cut_idx = clamp_i32(32 + (((int32_t)pb->cutoff * 80) >> 7) + (int32_t)s->seed_cut_off[LAY_BELLS] +
-                                  (int32_t)(s->evolve_dark >> 1), 28, 114);
+    /* Precompute Layer 2 (Lullaby & Elegy Leads) block constants (warm, zero harshness!) */
+    int32_t b_cut_idx = clamp_i32(28 + (((int32_t)pb->cutoff * 74) >> 7) + (int32_t)s->seed_cut_off[LAY_BELLS] +
+                                  (int32_t)(s->evolve_dark >> 1), 24, 106);
     int32_t b_f    = DSP_SVF_F[b_cut_idx];
     int32_t b_atk  = synth_atk_step(pb->attack);
-    int32_t b_rel  = synth_rel_mul(pb->decay);
+    uint8_t b_dec_eff = (uint8_t)clamp_i32((int32_t)pb->decay + hold_off, 20, 124);
+    int32_t b_rel  = synth_rel_mul(b_dec_eff);
     int32_t b_eg   = (int32_t)(s->evolve_gain[LAY_BELLS] ? s->evolve_gain[LAY_BELLS] : 100u);
     int32_t b_lvl  = pb->mute ? 0 : (((int32_t)pb->level * 285 * b_eg) / 100);
     int32_t b_snd  = (int32_t)pb->fx_send * 245;
     int32_t b_vib  = mul_q15(lfo_val[LAY_BELLS], (int32_t)pb->lfo_depth * 24) + (grief_warble >> 2);
 
-    /* Precompute Living Evolving ATMOS constants (dual non-repeating weather squall LFOs + 7-Phase intensity!) */
+    /* Precompute Living Evolving ATMOS constants (dual non-repeating weather squall LFOs + 10-Phase intensity!) */
     s->weather_ph1 += 5350u * frames; /* ~18.2 s squall/recede cycle */
     s->weather_ph2 += 8850u * frames; /* ~11.0 s stereo wind/gust cycle */
     int32_t w1 = dsp_sin(s->weather_ph1); /* -32767..32767 */
     int32_t w2 = dsp_sin(s->weather_ph2); /* -32767..32767 */
-    /* Organic storm/squall wave 0..127 combining slow weather LFOs with 7-Phase atmos_intensity */
+    /* Organic storm/squall wave 0..127 combining slow weather LFOs with 10-Phase atmos_intensity */
     int32_t weather_wave = clamp_i32((int32_t)s->atmos_intensity + (w1 >> 10) + (w2 >> 11), 8, 127);
     int32_t a_act  = (int32_t)(s->atmos_activity > 100u ? 100u : s->atmos_activity);
     int32_t a_eg   = (int32_t)(s->evolve_gain[LAY_ATMOS] ? s->evolve_gain[LAY_ATMOS] : 100u);
@@ -486,17 +500,21 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
         int32_t vsz = clamp_i32((int32_t)s->fx.verb_size + (int32_t)s->evolve_space, 12, 118);
         verb_fb_q15 = 16000 + vsz * 116; /* silky ethereal tail capped at ~29700 -> zero mud! */
     }
-    int32_t eff_vdamp = clamp_i32((int32_t)s->fx.verb_damp - ((int32_t)s->evolve_dark >> 1), 48, 116);
-    int32_t verb_damp_q15 = 11500 + eff_vdamp * 155; /* open wistful shimmer damping */
-    int32_t shim_amt_q15  = (pfx & PFX_SHIMMER) ? 12500 :
-                            clamp_i32((int32_t)s->fx.verb_shimmer * 92 + (int32_t)s->culmination_shimmer * 56, 0, 14000);
+    int32_t eff_vdamp = clamp_i32((int32_t)s->fx.verb_damp - ((int32_t)s->evolve_dark >> 1) + 6, 54, 118);
+    int32_t verb_damp_q15 = 12200 + eff_vdamp * 150; /* velvety warm shimmer damping */
+    int32_t ghost_shim = ((int32_t)s->gen_ghost - 38) * 52;
+    int32_t shim_amt_q15  = (pfx & PFX_SHIMMER) ? 12000 :
+                            clamp_i32((int32_t)s->fx.verb_shimmer * 82 + (int32_t)s->culmination_shimmer * 52 + ghost_shim, 0, 13200);
     int32_t verb_mix_q15  = clamp_i32(((int32_t)s->fx.verb_mix + (int32_t)s->evolve_space) * 224, 0, 29500);
 
-    /* Master tilt filter & gentle warm tape glue (never crushes pads/bells under bass!) */
+    /* Master tilt filter, stereo width, tape dust & wet tail ducking */
     uint8_t mf = (pfx & PFX_DEEPLP) ? 20u : s->fx.master_filt;
     int32_t m_is_lp = (mf < 60u) ? 1 : 0;
     int32_t m_is_hp = (mf > 68u) ? 1 : 0;
     int32_t m_f = m_is_lp ? DSP_SVF_F[14u + mf * 2u] : (m_is_hp ? DSP_SVF_F[(mf - 68u) * 2u] : 28000);
+    int32_t width_q15 = 1024 + (int32_t)s->fx.stereo_width * 384; /* 0..127 -> 0.03x..1.52x side */
+    int32_t dust_amt  = (int32_t)s->fx.tape_dust;
+    int32_t duck_amt  = (int32_t)s->fx.tail_duck * 180;
     int32_t drv_gain = 26500 + (int32_t)s->fx.tape_drive * 96;
     int32_t master_tgt = (int32_t)s->master_vol * 256;
 
@@ -694,62 +712,66 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
                     if (inc > sag + 100u) inc -= sag;
                 }
                 v->ph1 += inc;
-                /* Short attack transient impulse (decays in ~30 ms -> organic hammer/comb/pluck!) */
+                /* Short attack transient impulse (softened on higher notes to eliminate sharpness!) */
+                int32_t hi_ex = (v->note > 64u) ? (int32_t)(v->note - 64u) : 0;
+                int32_t b_f_v = clamp_i32(b_f - hi_ex * 160, 1100, 16500);
                 int32_t atk_tr = (v->fenv > 20000) ? ((v->fenv - 20000) << 1) : 0;
+                if (hi_ex > 6) atk_tr = (atk_tr * clamp_i32(28 - hi_ex, 8, 28)) >> 5;
                 int32_t sig = 0;
                 if (eng == 0u) {
-                    /* LULL BOX: acoustic plucked-comb antique music box (comb click + twin detuned steel tines + wooden box) */
+                    /* LULL BOX: acoustic plucked-comb antique music box (warm softened tines + wooden box) */
                     v->ph2    += inc + (inc >> 9) + ((inc >> 12) * (uint32_t)(b_det_e >> 3));
                     v->mod_ph += (inc << 1) + (inc >> 1) + (inc >> 2); /* 2.75x steel comb overtone (vanishes quickly!) */
-                    int32_t click = mul_q15(dsp_noise_q15() >> 3, atk_tr);
+                    int32_t click = mul_q15(dsp_noise_q15() >> 4, atk_tr);
                     int32_t tine  = (dsp_sin(v->ph1) >> 1) + (dsp_sin(v->ph2) >> 2) +
-                                    mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, v->fenv) >> 2);
-                    sig = dsp_svf_lp(&v->svf, clamp_q15(tine + click), clamp_i32(b_f + 2200, 1200, 22000), 23500);
+                                    mul_q15(dsp_sin(v->mod_ph), mul_q15(v->fenv, v->fenv) >> 3);
+                    sig = dsp_svf_lp(&v->svf, clamp_q15(tine + click), clamp_i32(b_f_v + 900, 900, 14500), 25500);
                 } else if (eng == 1u) {
                     /* CLAY FLUTE: warm breathy ceramic vessel flute (gentle scoop-in + airy breath + hollow warmth!) */
                     v->mod_ph += inc << 1;
-                    int32_t breath = mul_q15(dsp_noise_q15() >> 3, (v->fenv >> 2) + 3600);
+                    int32_t breath = mul_q15(dsp_noise_q15() >> 4, (v->fenv >> 2) + 3200);
                     int32_t body   = (dsp_sin(v->ph1) >> 1) + (dsp_tri(v->ph1) >> 3) + (dsp_sin(v->mod_ph) >> 4);
-                    sig = dsp_svf_lp(&v->svf, clamp_q15(body + breath), clamp_i32(b_f + 1400, 900, 20000), 25500);
+                    sig = dsp_svf_lp(&v->svf, clamp_q15(body + breath), clamp_i32(b_f_v + 600, 800, 14000), 26500);
                 } else if (eng == 2u) {
                     /* FELT PIANO: intimate muted felt-hammer piano (soft hammer thud + warm wooden harmonics) */
                     v->ph2    += inc + (inc >> 10);
                     v->mod_ph += inc * 3u;
-                    int32_t thump = mul_q15(dsp_noise_q15() >> 3, atk_tr);
+                    int32_t thump = mul_q15(dsp_noise_q15() >> 4, atk_tr);
                     int32_t wood  = (dsp_sin(v->ph1) >> 1) + (dsp_tri(v->ph2) >> 2) +
-                                    mul_q15(dsp_sin(v->ph1 << 1), (v->fenv >> 2) + 3200) +
+                                    mul_q15(dsp_sin(v->ph1 << 1), (v->fenv >> 2) + 2800) +
                                     mul_q15(dsp_sin(v->mod_ph), (v->fenv >> 4));
-                    int32_t pf = clamp_i32((b_f >> 2) + mul_q15(v->fenv, (b_f * 3) >> 2), 450, 16500);
-                    sig = dsp_svf_lp(&v->svf, clamp_q15(wood + thump), pf, 25500);
+                    int32_t pf = clamp_i32((b_f_v >> 2) + mul_q15(v->fenv, (b_f_v * 3) >> 2), 450, 13000);
+                    sig = dsp_svf_lp(&v->svf, clamp_q15(wood + thump), pf, 26500);
                 } else if (eng == 3u) {
                     /* BOWED GLAS: ethereal water-rimmed glass armonica (pure singing crystal + trembling halo) */
                     v->ph2    += inc + (inc >> 10);
                     v->mod_ph += inc + (inc >> 1); /* warm singing fifth partial */
                     int32_t rim = (dsp_sin(v->ph1) >> 1) + (dsp_sin(v->ph2) >> 2) +
-                                  mul_q15(dsp_sin(v->mod_ph), 3200 + b_timb * 40);
-                    sig = dsp_svf_lp(&v->svf, clamp_q15(rim), clamp_i32(b_f + 1800, 1000, 21000), 26500);
+                                  mul_q15(dsp_sin(v->mod_ph), 2600 + b_timb * 32);
+                    sig = dsp_svf_lp(&v->svf, clamp_q15(rim), clamp_i32(b_f_v + 1200, 1400, 15500), 27000);
                 } else if (eng == 4u) {
                     /* CATH TOLL: authentic multi-partial modal tower chime (0.5x hum + 1x + 1.2x minor 3rd + 1.5x fifth!) */
                     v->ph2    += inc >> 1;                         /* deep sub-octave hum */
                     v->mod_ph += inc + (inc >> 2) - (inc >> 4);    /* 1.1875x exact minor-third bell partial (zero div!) */
-                    int32_t mallet = mul_q15(dsp_noise_q15() >> 3, atk_tr);
-                    int32_t modal  = (dsp_sin(v->ph1) >> 2) +
+                    int32_t mallet = mul_q15(dsp_noise_q15() >> 4, atk_tr);
+                    int32_t modal  = (dsp_sin(v->ph1) >> 2) + (dsp_sin(v->ph1) >> 3) +
                                      (dsp_sin(v->ph2) >> 2) +
-                                     mul_q15(dsp_sin(v->mod_ph), (v->fenv >> 2) + 5200) +
-                                     mul_q15(dsp_sin(v->ph1 + v->ph2), (v->fenv >> 3) + 2800); /* 1.5x fifth */
-                    sig = dsp_svf_lp(&v->svf, clamp_q15(modal + mallet), clamp_i32(b_f, 700, 18000), 25000);
+                                     mul_q15(dsp_sin(v->mod_ph), (v->fenv >> 2) + 4600) +
+                                     mul_q15(dsp_sin(v->ph1 + v->ph2), (v->fenv >> 3) + 2400); /* 1.5x fifth */
+                    sig = dsp_svf_lp(&v->svf, clamp_q15(modal + mallet), clamp_i32(b_f_v + 400, 900, 14500), 26000);
                 } else {
                     /* WEEP LUTE: fragile plucked antique nylon lute / harp (warm woody pluck + tender sigh) */
                     v->ph2    += inc + (inc >> 10);
                     v->mod_ph += inc << 1;
-                    int32_t pluck = mul_q15(dsp_noise_q15() >> 2, atk_tr);
+                    int32_t pluck = mul_q15(dsp_noise_q15() >> 3, atk_tr);
                     int32_t body  = (dsp_tri(v->ph1) >> 1) + (dsp_sin(v->ph2) >> 2) +
                                     mul_q15(dsp_sin(v->mod_ph), v->fenv >> 2);
-                    int32_t pf = clamp_i32((b_f >> 2) + mul_q15(v->fenv, b_f), 380, 19000);
-                    sig = dsp_svf_lp(&v->svf, clamp_q15(body + pluck), pf, 22500);
+                    int32_t pf = clamp_i32((b_f_v >> 2) + mul_q15(v->fenv, b_f_v), 380, 14000);
+                    sig = dsp_svf_lp(&v->svf, clamp_q15(body + pluck), pf, 24500);
                 }
-
-                int32_t out = mul_q15(mul_q15(sig, v->env), b_lvl) >> 2;
+                /* Subtle high-register level taming above Bb4 so high notes sit tenderly without harshness */
+                int32_t hi_atten = (hi_ex > 10) ? clamp_i32(32767 - (hi_ex - 10) * 420, 24000, 32767) : 32767;
+                int32_t out = mul_q15(mul_q15(mul_q15(sig, v->env), b_lvl), hi_atten) >> 2;
                 int32_t abs_o = out < 0 ? -out : out;
                 if (abs_o > m_b) m_b = abs_o;
                 int32_t ol = (i == 0u) ? out : ((i == 1u) ? (out >> 1) : ((out * 3) >> 2));
@@ -932,9 +954,34 @@ static void synth_render(synth_t *s, int32_t *out_q23, uint32_t frames)
         int32_t verb_l = (vt[0] + vt[2] - (vt[1] >> 3)) >> 1;
         int32_t verb_r = (vt[1] + vt[3] - (vt[0] >> 3)) >> 1;
 
-        /* ==================== STAGE 3: MASTER MIX, SUB-SONIC PROTECTION & TAPE GLUE ==================== */
-        int32_t mix_l = dry_l + ((tap_l * 5) >> 4) + mul_q15(verb_l, verb_mix_q15);
-        int32_t mix_r = dry_r + ((tap_r * 5) >> 4) + mul_q15(verb_r, verb_mix_q15);
+        /* ==================== STAGE 3: MASTER MIX, DUCKING, WIDTH, DUST & TAPE GLUE ==================== */
+        /* Wet tail clarity ducking: softly tucks reverb/echo when dry notes strike */
+        int32_t dry_abs = (dry_l < 0 ? -dry_l : dry_l) + (dry_r < 0 ? -dry_r : dry_r);
+        if (dry_abs > s->duck_env) s->duck_env += (dry_abs - s->duck_env) >> 6;
+        else                       s->duck_env += (dry_abs - s->duck_env) >> 10;
+        int32_t duck_gain = clamp_i32(32767 - mul_q15(s->duck_env, duck_amt), 14000, 32767);
+
+        int32_t wet_l = ((tap_l * 5) >> 4) + mul_q15(verb_l, verb_mix_q15);
+        int32_t wet_r = ((tap_r * 5) >> 4) + mul_q15(verb_r, verb_mix_q15);
+        int32_t mix_l = dry_l + mul_q15(wet_l, duck_gain);
+        int32_t mix_r = dry_r + mul_q15(wet_r, duck_gain);
+
+        /* Subtle organic analog tape dust / warm air texture */
+        if (dust_amt > 2) {
+            int32_t dn = dsp_noise_q15();
+            int32_t crack = ((dn & 4095) == 0) ? (dn >> 4) : (dn >> 9);
+            int32_t dl = mul_q15(crack, dust_amt * 26);
+            mix_l += dl;
+            mix_r -= (dl >> 1);
+        }
+
+        /* M/S Stereo Width (0=mono, 64=natural, 127=wide cathedral) */
+        {
+            int32_t mid  = (mix_l + mix_r) >> 1;
+            int32_t side = mul_q15((mix_l - mix_r) >> 1, width_q15);
+            mix_l = mid + side;
+            mix_r = mid - side;
+        }
 
         /* Gentle ~35 Hz 1-pole sub-sonic blocker removes DC & speaker-rattling infrasonics cleanly */
         s->dc_l += (mix_l - s->dc_l) >> 8;

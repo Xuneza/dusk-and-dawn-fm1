@@ -1,22 +1,22 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: MPL-2.0
-     Dusk & Dawn v0.6.1 — Interactive Browser Instrument for the M-VAVE FM-1 (by Xuneza) -->
+     Dusk & Dawn v1.0.0 — Interactive Browser Instrument for the M-VAVE FM-1 (by Xuneza) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dusk &amp; Dawn · Play in Browser (M-VAVE FM-1)</title>
-<link rel="icon" type="image/png" href="card.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Dusk &amp; Dawn v1.0 · Play in Browser (M-VAVE FM-1)</title>
+<link rel="icon" type="image/png" href="card.png?v=1.0.0">
 <style>
   :root {
-    --bg: #080510;
-    --chassis: #151024;
-    --chassis2: #1e1633;
-    --bezel: #0b0816;
-    --border: #36285e;
-    --border-hi: #553f91;
-    --text: #f3efff;
-    --dim: #9b8ec2;
+    --bg: #07070c;
+    --chassis: #13131a;
+    --chassis2: #1c1c26;
+    --bezel: #09090e;
+    --border: #2c2c3d;
+    --border-hi: #484664;
+    --text: #f3f1fa;
+    --dim: #9794b0;
     --amber: #fbbf24;
     --magenta: #d946ef;
     --cyan: #22d3ee;
@@ -24,52 +24,54 @@
     --green: #34d399;
     --violet: #a855f7;
   }
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0;
     min-height: 100vh;
     font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     background:
-      radial-gradient(ellipse at 50% -10%, rgba(217, 70, 239, 0.16), transparent 55%),
-      radial-gradient(ellipse at 85% 95%, rgba(251, 191, 36, 0.10), transparent 50%),
+      radial-gradient(ellipse at 50% -10%, rgba(251, 191, 36, 0.08), transparent 55%),
+      radial-gradient(ellipse at 85% 95%, rgba(244, 63, 94, 0.07), transparent 50%),
       var(--bg);
     color: var(--text);
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 18px 14px 36px;
+    padding: 16px 12px 32px;
   }
   a { color: var(--cyan); text-decoration: none; }
   a:hover { text-decoration: underline; }
 
   .topbar {
     width: 100%;
-    max-width: 980px;
+    max-width: 1020px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 10px;
+    margin-bottom: 12px;
   }
   .brand { display: flex; align-items: center; gap: 12px; }
   .brand h1 {
     margin: 0;
-    font-size: 1.35rem;
-    letter-spacing: 0.05em;
-    background: linear-gradient(90deg, var(--amber), var(--magenta));
+    font-size: 1.32rem;
+    letter-spacing: 0.06em;
+    background: linear-gradient(90deg, var(--amber), #f472b6);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
-  .brand .meta { font-size: 0.8rem; color: var(--dim); }
-  .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .brand .meta { font-size: 0.78rem; color: var(--dim); }
+  .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .pill {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    padding: 8px 13px;
-    border-radius: 10px;
-    font-size: 0.84rem;
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 9px;
+    font-size: 0.8rem;
     font-weight: 700;
     border: 1px solid var(--border);
     background: var(--chassis2);
@@ -80,7 +82,7 @@
   .pill:hover { border-color: var(--border-hi); text-decoration: none; }
   .pill:active { transform: translateY(1px); }
   .pill-audio {
-    background: linear-gradient(135deg, var(--amber), #f59e0b);
+    background: linear-gradient(135deg, var(--amber), #d97706);
     color: #0b0816;
     border-color: #fcd34d;
   }
@@ -95,43 +97,65 @@
     border-color: #f43f5e;
   }
   .pill-flash {
-    background: rgba(34, 211, 238, 0.14);
-    border-color: rgba(34, 211, 238, 0.5);
+    background: rgba(34, 211, 238, 0.12);
+    border-color: rgba(34, 211, 238, 0.45);
     color: var(--cyan);
   }
   select.midi-sel {
+    min-height: 36px;
     background: var(--chassis);
     color: var(--text);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 7px 10px;
-    font-size: 0.8rem;
+    border-radius: 9px;
+    padding: 6px 9px;
+    font-size: 0.78rem;
   }
 
-  /* ---- Hardware FM-1 Faceplate ---- */
+  /* ---- Hardware M-VAVE FM-1 Matte-Black Faceplate ---- */
   .unit {
     width: 100%;
-    max-width: 980px;
-    background: linear-gradient(180deg, #1b142d 0%, var(--chassis) 100%);
-    border: 1px solid var(--border-hi);
-    border-radius: 22px;
-    padding: 20px;
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    max-width: 1020px;
+    background: linear-gradient(180deg, #1a1a22 0%, #111117 100%);
+    border: 1px solid #353548;
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 26px 72px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .fm1-badge {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #6c6a84;
+    margin-bottom: 12px;
+    padding: 0 4px;
   }
   .deck {
     display: grid;
-    grid-template-columns: minmax(260px, 340px) 1fr;
-    gap: 20px;
+    grid-template-columns: minmax(256px, 310px) 1fr;
+    gap: 18px;
     align-items: start;
   }
-  @media (max-width: 780px) {
-    .deck { grid-template-columns: 1fr; }
+  @media (max-width: 820px) {
+    body { padding: 10px 8px 24px; }
+    .unit { padding: 12px; border-radius: 14px; }
+    .deck { grid-template-columns: 1fr; gap: 12px; }
+    .lcd-wrap { max-width: 260px !important; }
+    .knob-card { touch-action: none; padding: 8px 4px; }
+    .btn-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 6px !important; }
+    .hw-btn { min-height: 44px; }
+    .kbd-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .piano { min-width: 560px; }
+    .topbar { justify-content: center; text-align: center; }
+    .nav { justify-content: center; }
   }
 
-  /* Left: Crisp 240x240 LCD Screen */
+  /* Left: Recessed 240x240 OLED Screen */
   .lcd-frame {
     background: var(--bezel);
-    border: 2px solid #2b2149;
+    border: 2px solid #262636;
     border-radius: 16px;
     padding: 12px;
     display: flex;
@@ -441,13 +465,13 @@
   <div class="brand">
     <div>
       <h1>Dusk &amp; Dawn</h1>
-      <div class="meta">M-VAVE FM-1 Firmware <strong>v0.6.1</strong> (<code>FM-1_7390061</code>) · Melancholic Lullaby Instrument by <strong>Xuneza</strong></div>
+      <div class="meta">M-VAVE FM-1 Firmware <strong>v1.0.0</strong> (<code>FM-1_7390100</code>) · Generative Melancholic Instrument by <strong>Xuneza</strong></div>
     </div>
   </div>
   <div class="nav">
-    <button id="btnAudio" class="pill pill-audio">▶ Start Audio</button>
-    <button id="btnPhase" class="pill pill-phase" title="Steps Dawn 1 → Dusk 3 → The Final Hour → Dawn Rebirth (SEL + EDIT)">☾ Next Phase</button>
-    <select id="timeSpeed" class="midi-sel" title="Control how fast time moves (SEL + OCT−/OCT+)">
+    <button id="btnAudio" class="pill pill-audio">▶ Power On &amp; Listen</button>
+    <button id="btnPhase" class="pill pill-phase" title="Steps Dawn 1 → Noon → Dusk → The Final Hour → Dawn Rebirth">☾ Next Phase</button>
+    <select id="timeSpeed" class="midi-sel" title="Control how fast time moves (or tap SEL)">
       <option value="0">⏱ Time: Frozen</option>
       <option value="1">⏱ Time: Slow (4m)</option>
       <option value="2" selected>⏱ Time: Normal (2m)</option>
@@ -462,13 +486,17 @@
 </div>
 
 <div class="unit">
+  <div class="fm1-badge">
+    <span>M-VAVE FM-1 · DUSK &amp; DAWN v1.0</span>
+    <span>24 ORIGINAL VOICES · 12 WORLDS</span>
+  </div>
   <div class="deck">
     <div class="lcd-frame">
       <div class="lcd-wrap">
         <canvas id="lcd" width="240" height="240"></canvas>
         <div id="lcdOverlay" class="lcd-overlay">
           <div class="play-big">▶ Click to Power On &amp; Listen</div>
-          <div class="hint">12 bittersweet lullaby worlds · 24 original voices<br>Weeping moon, distant clock tower &amp; wandering tunic-clad hero</div>
+          <div class="hint">12 bittersweet worlds · 24 original voices<br>Dark forest intro · weeping moon · wandering hero in a tunic</div>
         </div>
       </div>
       <div class="lcd-caption">
@@ -479,15 +507,15 @@
 
     <div class="controls">
       <div>
-        <div class="section-lbl">Printed Rotary Knobs (Drag Up/Down, Scroll Wheel, or Tap − / +)</div>
+        <div class="section-lbl">Printed Rotary Encoders (Drag Up/Down, Scroll Wheel, or Tap − / +)</div>
         <div class="knobs-row" id="knobsTop"></div>
       </div>
       <div>
-        <div class="section-lbl">Context Sculpting Knobs 1–4 (Press GLO for Global Instrument Frequency: DRON / SHAD / BELL / ATMO)</div>
+        <div class="section-lbl">Context Knobs 1–4 (Tap GLO for Global Frequencies &amp; Settings · Hold GLO to Reset Day 1)</div>
         <div class="knobs-row" id="knobsBot"></div>
       </div>
       <div>
-        <div class="section-lbl">Printed FM-1 Panel Buttons (Hold Shift + Click to Latch Combos like SEL+EDIT / SEL+OCT−/+)</div>
+        <div class="section-lbl">M-VAVE FM-1 Panel Buttons (Tap SEL: Time Speed · Tap SAVE: Archive &amp; Flash · Hold GLO: New Day 1)</div>
         <div class="btn-grid" id="btnGrid"></div>
       </div>
     </div>
@@ -495,16 +523,16 @@
 
   <div class="kbd-wrap">
     <div class="kbd-head">
-      <span><strong>27-Key Seed Input (F3–G5)</strong> — Keys sculpt the live World Seed &amp; lullaby memory (no dry notes over the world); white keys edit steps, FX &amp; mutes in SEQ/FX/GLO</span>
-      <span>Keys: <code>Z–M</code> &amp; <code>Q–I</code> · <code>Space</code> Play/Pause · <code>[</code> / <code>]</code> Seed Oct · <code>1–5</code> Modes</span>
+      <span><strong>27-Key Seed Input (F3–G5)</strong> — Keys gently morph the World Seed &amp; motif memory; white keys control toggles, FX pads, mutes &amp; past-dawn archive slots</span>
+      <span>Keys: <code>Z–M</code> &amp; <code>Q–I</code> · <code>Space</code> Play/Pause · <code>1–6</code> Modes</span>
     </div>
     <div class="piano" id="piano"></div>
   </div>
 </div>
 
 <div class="footer">
-  <span>All 24 original voices, 12 bittersweet worlds &amp; evolving atmospheric textures are crafted from scratch by Xuneza.</span>
-  <span><code>SAVE</code> persists to browser storage · <a href="flash.html">Flash v0.6.1 onto a real M-VAVE FM-1</a></span>
+  <span>All 24 original voices, 12 worlds &amp; evolving atmospheric textures are crafted from scratch by Xuneza.</span>
+  <span><code>SAVE</code> persists to browser storage · <a href="flash.html">Flash v1.0.0 onto a real M-VAVE FM-1</a></span>
 </div>
 
 <script>
@@ -514,17 +542,17 @@
    * ========================================================================= */
   const BUTTONS = [
     { id: 8,  label: "HOME", sub: "WORLD",    key: "1" },
-    { id: 11, label: "SEQ",  sub: "SEED",     key: "2" },
+    { id: 11, label: "SEQ",  sub: "AMBIENT",  key: "2" },
     { id: 4,  label: "ENV",  sub: "SOUND",    key: "3" },
-    { id: 2,  label: "FX",   sub: "RACK",     key: "4" },
-    { id: 7,  label: "GLO",  sub: "FREQ/MIX", key: "5" },
+    { id: 2,  label: "FX",   sub: "3-PG FX",  key: "4" },
+    { id: 7,  label: "GLO",  sub: "SET/HOLD", key: "5" },
+    { id: 9,  label: "SAVE", sub: "ARCHIVE",  key: "6" },
     { id: 12, label: "PLAY", sub: "RUN",      key: " " },
     { id: 10, label: "ARP",  sub: "NEW SEED", key: ""  },
     { id: 13, label: "REC",  sub: "MUTATE",   key: ""  },
     { id: 5,  label: "LFO",  sub: "LOCK",     key: ""  },
-    { id: 3,  label: "SEL",  sub: "LAYER",    key: ""  },
-    { id: 6,  label: "EDIT", sub: "SCALE/PG", key: ""  },
-    { id: 9,  label: "SAVE", sub: "FLASH",    key: ""  },
+    { id: 3,  label: "SEL",  sub: "TIME SPD", key: ""  },
+    { id: 6,  label: "EDIT", sub: "PAGE/LD",  key: ""  },
     { id: 0,  label: "OCT-", sub: "DOWN",     key: "[" },
     { id: 1,  label: "OCT+", sub: "UP",       key: "]" }
   ];
@@ -922,7 +950,7 @@
     audioRunning = true;
     btn.classList.add("on");
     btn.textContent = "🔊 Audio On";
-    document.getElementById("statusLeft").textContent = "Playing · FM-1_7390061";
+    document.getElementById("statusLeft").textContent = "Playing · FM-1_7390100";
   }
 
   function ensureAudio() {
@@ -993,7 +1021,7 @@
   /* ---- Boot WebAssembly Firmware ---- */
   async function boot() {
     try {
-      const res = await fetch("dusk_and_dawn.wasm?v=0.6.1", { cache: "no-cache" });
+      const res = await fetch("dusk_and_dawn.wasm?v=1.0.0", { cache: "no-cache" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const bytes = await res.arrayBuffer();
       const { instance } = await WebAssembly.instantiate(bytes, {});

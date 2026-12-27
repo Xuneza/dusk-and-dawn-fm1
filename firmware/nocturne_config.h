@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Dusk & Dawn v0.6.1 — "The Hero Is Lost"
+ * Dusk & Dawn v1.0.0 — "The Hero Is Lost"
  * Seed-Based Melancholic Generative Synthesizer for the M-VAVE FM-1
  * By Xuneza — built on hugelton/felucca-bsp.
  *
@@ -10,10 +10,10 @@
 
 /* ---- Firmware Identity (The Firmware Hub unique FM-1_ ID) ---- */
 #ifndef DUSKDAWN_ID
-#define DUSKDAWN_ID "FM-1_7390061"
+#define DUSKDAWN_ID "FM-1_7390100"
 #endif
 #ifndef DUSKDAWN_VER
-#define DUSKDAWN_VER "0.6.1"
+#define DUSKDAWN_VER "1.0.0"
 #endif
 #define DUSKDAWN_NAME "Dusk & Dawn"
 
@@ -22,6 +22,8 @@
 #define CYCLE_PHASE_MS    120000u
 #define CYCLE_TOTAL_MS    (CYCLE_PHASE_COUNT * CYCLE_PHASE_MS)
 #define TIME_SPEED_COUNT  5u  /* 0=FROZEN, 1=SLOW, 2=NORMAL, 3=SWIFT, 4=HASTE */
+#define SAVE_ARCHIVE_COUNT 6u /* Auto-archived past-dawn worlds stored in Save menu */
+#define INTRO_DURATION_MS 5600u
 
 /* ---- Flash Chip Compatibility (Old Puya P25Q80 + Autumn 2026+ UC25HQ80) ----
  * Both chips are 1 MiB (0x100000 bytes) with identical SPI NOR command sets.
@@ -111,13 +113,15 @@ enum {
 
 /* ---- Customizable UI Screens ---- */
 enum {
-    MODE_SPLASH = 0, /* Animated Dusk & Dawn lantern-in-the-mist opening */
-    MODE_WORLD  = 1, /* HOME: Living procedural landscape + 7-Phase Cycle + Seed Input + Macro Sculpting */
-    MODE_SEED   = 2, /* SEQ:  Seed Lab, Pattern Memory Lock, Scale, Coprime Loop Lengths, Step Gates */
-    MODE_SOUND  = 3, /* ENV:  Deep 2-page per-layer Voice Designer (24 DSP engines + Env/LFO) */
-    MODE_FX     = 4, /* FX:   2-page Abyssal FX Rack (Cathedral Shimmer Reverb + Tape Echo + Freeze) */
-    MODE_CUSTOM = 5, /* GLO:  2-page Global Instrument Frequency, 4-Stem Mixer, Themes, LEDs & Time */
-    MODE_COUNT  = 6
+    MODE_SPLASH = 0, /* Atmospheric Dusk & Dawn boot loading screen */
+    MODE_INTRO  = 1, /* First-boot dark forest intro animation (skippable / disableable in GLO) */
+    MODE_WORLD  = 2, /* HOME: Living procedural landscape + 10-Phase Cycle + Macro Sculpting */
+    MODE_GEN    = 3, /* SEQ:  2-page Tight Ambient Generation Control (Arctic-inspired) */
+    MODE_SOUND  = 4, /* ENV:  2-page per-layer Voice Designer (24 DSP engines + Env/LFO) */
+    MODE_FX     = 5, /* FX:   3-page Abyssal FX Rack (Cathedral + Tape/Warmth + Master/Space) */
+    MODE_CUSTOM = 6, /* GLO:  3-page Global Instrument Freq, Mix/Vibe, and Settings (Intro toggle) */
+    MODE_SAVE   = 7, /* SAVE: Save to Flash + Browse/Load Auto-Archived Past-Dawn Worlds */
+    MODE_COUNT  = 8
 };
 
 /* ---- 4 Selectable Visual Atmosphere Themes ---- */

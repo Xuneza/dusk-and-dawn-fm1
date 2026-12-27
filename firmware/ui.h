@@ -308,12 +308,22 @@ static void ui_seed6(int32_t x, int32_t y, uint32_t seed, uint16_t col, uint32_t
 /* ---- Shared UI & Customization State ---- */
 typedef struct {
     uint8_t  mode;
+    uint8_t  gen_page;         /* 0 = GENERATION, 1 = FREEZE & TEXTURE */
     uint8_t  sound_page;       /* 0 = TONE, 1 = ENV/LFO */
-    uint8_t  fx_page;          /* 0 = CATHEDRAL, 1 = TAPE/MSTR */
-    uint8_t  custom_page;      /* 0 = INSTRUMENT FREQ (KNOB 1-4), 1 = MIX/THEME/LEDS/ROOT */
+    uint8_t  fx_page;          /* 0 = CATHEDRAL, 1 = TAPE/WARMTH, 2 = MASTER/SPACE */
+    uint8_t  custom_page;      /* 0 = INSTRUMENT FREQ, 1 = MIX/VIBE, 2 = SETTINGS */
     uint8_t  theme;            /* 0..3 THEME_* */
     uint8_t  led_mode;         /* 0..3 LED_* */
     uint8_t  auto_play;        /* 1 = auto-play on boot */
+    uint8_t  intro_disabled;   /* 1 = permanently skip dark-forest boot intro (persisted) */
+    uint8_t  intro_played;     /* 1 = boot intro already ran this power cycle */
+    uint8_t  intro_note_stage; /* 0..6 preset intro notes fired */
+    uint32_t intro_start_ms;
+    uint8_t  save_sel;         /* 0..SAVE_ARCHIVE_COUNT-1 selected archive slot in MODE_SAVE */
+    uint8_t  batt_pct;         /* 0..100 estimated battery percentage */
+    uint8_t  batt_valid;       /* 1 once hardware battery ADC has reported */
+    uint32_t glo_hold_ms;      /* timestamp when GLO was pressed (hold -> Day 1 random reset) */
+    uint8_t  glo_hold_fired;   /* 1 if hold action already fired on current press */
     uint8_t  pfx_latch_mode;   /* 0 = momentary perf FX, 1 = toggle latch */
     uint8_t  flash_ok;
     uint32_t flash_jedec;
@@ -322,7 +332,7 @@ typedef struct {
     uint32_t moon_time_ms;     /* virtual cycle clock (0..CYCLE_TOTAL_MS-1), scaled by time_speed */
     uint32_t last_tick_ms;     /* last wall-clock timestamp for smooth delta accumulation */
     uint8_t  time_speed;       /* 0=FROZEN, 1=SLOW, 2=NORMAL, 3=SWIFT, 4=HASTE */
-    uint8_t  prev_cycle_phase; /* tracks last announced phase (0..6) */
+    uint8_t  prev_cycle_phase; /* tracks last announced phase (0..9) */
     uint8_t  culmination;      /* 0..127 final-moment bloom before Dawn 1 rebirth */
     uint32_t rebirth_flash_ms; /* white-gold seamless sunrise dissolve timestamp */
     uint32_t scale_flash_until;
@@ -377,149 +387,291 @@ static void ui_toast(const char *msg, uint16_t col, uint32_t now_ms, uint32_t du
     g_ui.toast_until    = now_ms + dur_ms;
 }
 
-/* ---- Mode 0: Animated "Lost Hero" Lantern Ignition Boot Splash ---- */
+/* ---- Mode 0: Atmospheric Dark-Forest Boot Loading Screen ---- */
 static void ui_draw_splash(const ui_state_t *us, uint32_t now_ms)
 {
-    const ui_theme_t *th = &UI_THEMES[us->theme % THEME_COUNT];
     uint32_t elapsed = now_ms - us->splash_start_ms;
-    uint32_t prog = elapsed > 1500u ? 1500u : elapsed;
+    uint32_t prog = elapsed > 1400u ? 1400u : elapsed;
     uint32_t y, i;
 
-    /* Deep twilight sky gradient */
-    for (y = 0; y < 164u; y++) {
-        uint32_t t = (y * 16u) / 164u;
-        ui_rect(0, (int32_t)y, 240, 1, ui_blend565(th->sky_top, th->sky_bot, t));
+    /* Moody obsidian-indigo mist sky (no moon, no clock tower — quiet prelude) */
+    for (y = 0; y < 174u; y++) {
+        uint32_t t = (y * 16u) / 174u;
+        ui_rect(0, (int32_t)y, 240, 1, ui_blend565(RGB565(8, 8, 16), RGB565(22, 18, 30), t));
     }
-    ui_rect(0, 164, 240, 76, th->mtn_mid);
+    ui_rect(0, 174, 240, 66, RGB565(10, 10, 16));
 
-    /* Twinkling stars */
-    static const uint8_t ST[10][2] = {
-        {22,18},{62,32},{118,14},{176,24},{218,36},
-        {36,68},{92,58},{154,62},{204,74},{14,98}
-    };
-    for (i = 0; i < 10u; i++) ui_star(ST[i][0], ST[i][1], now_ms + i * 173u, th->moon);
+    /* Distant dark forest pine silhouettes along the horizon */
+    static const uint8_t TR[9] = { 12, 36, 58, 84, 152, 178, 198, 218, 232 };
+    for (i = 0; i < 9u; i++) {
+        int32_t tx = (int32_t)TR[i];
+        int32_t th_h = 34 + (int32_t)((i * 13u) % 24u);
+        ui_rect(tx - 1, 174 - th_h, 3, th_h, RGB565(14, 14, 22));
+        ui_rect(tx - 6, 174 - th_h + 10, 13, 6, RGB565(14, 14, 22));
+        ui_rect(tx - 4, 174 - th_h + 4, 9, 6, RGB565(14, 14, 22));
+    }
 
-    /* Igniting Hero Lantern in the center of the mist (radius blooms from 6 -> 44 px!) */
-    int32_t halo_r = 8 + (int32_t)((prog * 38u) / 1500u);
-    ui_halo(120, 134, halo_r, th->lantern, 10u);
-    ui_halo(120, 134, halo_r >> 1, COL_TEXT, 7u);
-    /* Silhouetted lantern cage & tunic-clad hero silhouette beside it */
-    ui_rect(118, 129, 5, 9, th->lantern);
-    ui_box(117, 128, 7, 11, th->lantern, COL_TEXT);
-    /* Hero silhouette left of lantern (tunic, belt, boots, bare head) */
-    ui_rect(103, 128, 7, 12, RGB565(34, 64, 98));
-    ui_rect(103, 134, 7, 2, RGB565(98, 58, 34));
-    ui_rect(104, 140, 2, 10, th->mtn_mid);
-    ui_rect(107, 140, 2, 10, th->mtn_mid);
-    ui_circle_fill(106, 123, 3, RGB565(204, 168, 144));
-    ui_rect(103, 120, 6, 2, RGB565(74, 46, 30));
-    ui_rect(109, 131, 8, 2, RGB565(34, 64, 98)); /* arm holding lantern */
-    /* Gentle mist sweeping over base */
+    /* Warm flickering ember glow & rising golden sparks in the clearing */
+    int32_t halo_r = 10 + (int32_t)((prog * 28u) / 1400u);
+    ui_halo(120, 144, halo_r, COL_AMBER, 8u);
+    ui_halo(120, 144, halo_r >> 1, COL_PEACH, 7u);
+    ui_box(117, 138, 7, 11, COL_AMBER, COL_TEXT);
+    for (i = 0; i < 8u; i++) {
+        int32_t ex = 102 + (int32_t)((i * 19u + (elapsed >> 5)) % 36u);
+        int32_t ey = 148 - (int32_t)((elapsed / (26u + i * 5u) + i * 11u) % 44u);
+        ui_pblend(ex, ey, (i & 1u) ? COL_AMBER : COL_PEACH, 10u);
+    }
+
+    /* Low rolling mist band */
     int32_t mx = (int32_t)((elapsed >> 4) % 240u);
-    ui_blend_rect(0, 152, 240, 14, th->mist, 4u);
-    ui_blend_rect(mx - 80, 156, 120, 6, th->mist, 5u);
+    ui_blend_rect(0, 162, 240, 14, RGB565(34, 30, 48), 5u);
+    ui_blend_rect(mx - 80, 166, 110, 6, RGB565(46, 42, 64), 5u);
 
-    int32_t dy = ui_ease_out(elapsed, 1u, 360u, -12);
-    ui_text(30, 32 + dy, "DUSK & DAWN", COL_TEXT, 3);
-    ui_text(64, 64 + dy, "THE HERO IS LOST", th->lantern, 1);
-    ui_text(50, 82, "DARK AMBIENT SEED SYNTH", th->accent2, 1);
+    /* Crisp centered title + subtle subtitle */
+    int32_t dy = ui_ease_out(elapsed, 1u, 380u, -10);
+    ui_text(30, 34 + dy, "DUSK & DAWN", COL_TEXT, 3);
+    ui_rect(54, 62 + dy, 132, 1, ui_blend565(COL_BORDER, COL_AMBER, 8u));
+    ui_text(60, 70 + dy, "A GENERATIVE ELEGY", COL_AMBER, 1);
+    ui_text(82, 86, "BY XUNEZA  v" DUSKDAWN_VER, COL_DIM, 1);
 
-    ui_text(86, 180, "BY XUNEZA", COL_DIM, 1);
-
-    int32_t bw = (int32_t)((prog * 180u) / 1500u);
-    ui_box(30, 198, 180, 8, COL_BG, COL_BORDER);
+    /* Minimal thin loading progress rail */
+    int32_t bw = (int32_t)((prog * 164u) / 1400u);
+    ui_box(38, 196, 164, 6, RGB565(8, 8, 14), COL_BORDER);
     if (bw > 0) {
-        ui_rect(31, 199, bw, 6, th->accent);
-        if (bw > 4) ui_rect(31 + bw - 4, 199, 4, 6, th->lantern);
+        ui_rect(39, 197, bw, 4, COL_AMBER);
+        if (bw > 3) ui_rect(39 + bw - 3, 197, 3, 4, COL_TEXT);
     }
-    const char *fl = (us->flash_jedec == FL_JEDEC_UC25HQ80) ? "FLASH: UC25HQ80 OK" :
-                     (us->flash_jedec == FL_JEDEC_PUYA_P25Q80) ? "FLASH: P25Q80 OK" : "FLASH: RAM MODE";
-    ui_text(64, 218, fl, us->flash_ok ? COL_GREEN : COL_AMBER, 1);
+    const char *fl = (us->flash_jedec == FL_JEDEC_UC25HQ80) ? "UC25HQ80 READY" :
+                     (us->flash_jedec == FL_JEDEC_PUYA_P25Q80) ? "P25Q80 READY" : "RAM MODE";
+    ui_text(74, 214, fl, us->flash_ok ? COL_DIM : COL_AMBER, 1);
 }
 
-/* ---- Shared Atmospheric Top Header (y = 0..26) ---- */
+static inline int32_t ui_wrap_span(int32_t base, uint32_t off, int32_t span, int32_t pad);
+
+/* ---- Mode 1: First-Boot Dark Forest Intro Animation (No Moon, No Clock Tower) ----
+ * Hero limps through a dark misty forest using his sword as a cane, stumbles, falls dead
+ * to the forest floor, fades to black, then a warm Dawn 1 campfire blooms into view! */
+static void ui_draw_intro(const ui_state_t *us, uint32_t now_ms)
+{
+    uint32_t el = now_ms - us->intro_start_ms;
+    if (el > INTRO_DURATION_MS) el = INTRO_DURATION_MS;
+    uint32_t y, i;
+    int32_t ground_y = 166;
+
+    /* Pitch-dark misty woodland sky — NO moon, NO clock tower */
+    for (y = 0; y < (uint32_t)ground_y; y++) {
+        uint32_t t = (y * 16u) / (uint32_t)ground_y;
+        ui_rect(0, (int32_t)y, 240, 1, ui_blend565(RGB565(4, 6, 10), RGB565(14, 18, 22), t));
+    }
+    ui_rect(0, ground_y, 240, 240 - ground_y, RGB565(12, 16, 14));
+    ui_rect(0, ground_y, 240, 2, RGB565(22, 28, 24));
+
+    /* Slow scrolling forest trunks while hero limps (stops when hero stumbles at 3200 ms) */
+    uint32_t walk_ms = (el < 3200u) ? el : 3200u;
+    int32_t scroll = (int32_t)(walk_ms / 48u);
+
+    /* Far forest trunks */
+    for (i = 0; i < 9u; i++) {
+        int32_t tx = ui_wrap_span((int32_t)i * 30 + 10, scroll >> 1, 270, -15);
+        ui_rect(tx, 34, 5, ground_y - 34, RGB565(9, 12, 15));
+        ui_rect(tx - 6, 48 + (int32_t)(i & 1u) * 12, 17, 7, RGB565(9, 12, 15));
+    }
+    /* Mid twisted dead pines */
+    for (i = 0; i < 6u; i++) {
+        int32_t tx = ui_wrap_span((int32_t)i * 46 + 18, scroll, 276, -18);
+        ui_rect(tx, 18, 7, ground_y - 18, RGB565(6, 9, 11));
+        ui_rect(tx - 9, 44 + (int32_t)(i % 3u) * 14, 10, 3, RGB565(6, 9, 11));
+        ui_rect(tx + 6, 60 + (int32_t)(i & 1u) * 16, 11, 3, RGB565(6, 9, 11));
+    }
+
+    /* Drifting cold forest fog & ash motes */
+    ui_blend_rect(0, ground_y - 16, 240, 16, RGB565(30, 38, 42), 5u);
+    for (i = 0; i < 10u; i++) {
+        int32_t mx = ui_wrap_span((int32_t)i * 27 + 5, (int32_t)(el / 24u), 240, 0);
+        int32_t my = 60 + (int32_t)((i * 29u + (el >> 5)) % 98u);
+        ui_pblend(mx, my, RGB565(74, 88, 94), 6u);
+    }
+
+    /* Hero in tattered dark cerulean tunic limping with sword as cane -> stumbling -> collapsing dead */
+    uint16_t tunic = RGB565(26, 48, 74);
+    uint16_t tunic_sh = RGB565(16, 30, 50);
+    uint16_t skin  = RGB565(188, 154, 134);
+    uint16_t hair  = RGB565(66, 42, 26);
+    uint16_t belt  = RGB565(90, 54, 30);
+    uint16_t boot  = RGB565(28, 22, 20);
+    uint16_t blade = RGB565(176, 188, 202);
+    uint16_t hilt  = RGB565(130, 96, 44);
+
+    int32_t hx = 34 + (int32_t)((walk_ms * 86u) / 3200u); /* 34 -> 120 */
+    if (el < 3200u) {
+        /* 6-frame heavy exhausted limp with sword planted ahead as cane */
+        uint32_t f = (el / 210u) % 6u;
+        static const int8_t BOB[6]  = { 0, 1, 2, 1, 0, 1 };
+        static const int8_t LL[6]   = { -2, -1, 0, 1, 2, 0 };
+        static const int8_t RL[6]   = { 2, 1, 0, -1, -2, 0 };
+        int32_t by = ground_y + BOB[f];
+        /* Legs & boots */
+        ui_rect(hx - 2 + LL[f], by - 10, 3, 10, boot);
+        ui_rect(hx + 2 + RL[f], by - 10, 3, 10, boot);
+        /* Hunched torso + pack */
+        ui_rect(hx - 5, by - 20, 4, 8, RGB565(68, 46, 28));
+        ui_rect(hx - 1, by - 22, 8, 13, tunic);
+        ui_rect(hx - 1, by - 22, 2, 13, tunic_sh);
+        ui_rect(hx - 1, by - 14, 8, 2, belt);
+        /* Bowed head */
+        ui_circle_fill(hx + 5, by - 26, 3, skin);
+        ui_rect(hx + 2, by - 29, 6, 3, hair);
+        /* Arm leaning heavily on sword cane planted in dirt */
+        ui_rect(hx + 6, by - 19, 6, 2, tunic);
+        ui_rect(hx + 12, by - 21, 2, 21, blade);
+        ui_rect(hx + 10, by - 19, 6, 2, hilt);
+    } else if (el < 3950u) {
+        /* Stumble & drop to one knee */
+        int32_t drop = (int32_t)(((el - 3200u) * 7u) / 750u);
+        int32_t by = ground_y + drop;
+        ui_rect(hx - 3, by - 8, 6, 4, boot);
+        ui_rect(hx + 3, by - 9, 3, 9 - (drop >> 1), boot);
+        ui_rect(hx - 2, by - 20, 9, 12, tunic);
+        ui_rect(hx - 2, by - 13, 9, 2, belt);
+        ui_circle_fill(hx + 6, by - 23, 3, skin);
+        ui_rect(hx + 3, by - 26, 6, 3, hair);
+        /* Sword slipping sideways */
+        ui_rect(hx + 12, ground_y - 18 + drop, 2, 18 - drop, blade);
+        ui_rect(hx + 10, ground_y - 16 + drop, 6, 2, hilt);
+    } else {
+        /* Fallen lifeless on the dark forest floor, sword dropped beside him */
+        ui_rect(hx - 14, ground_y - 4, 9, 4, boot);
+        ui_rect(hx - 5,  ground_y - 7, 14, 7, tunic);
+        ui_rect(hx - 5,  ground_y - 3, 14, 3, tunic_sh);
+        ui_rect(hx + 1,  ground_y - 7, 2, 7, belt);
+        ui_rect(hx + 9,  ground_y - 5, 2, 3, skin);
+        ui_circle_fill(hx + 13, ground_y - 4, 3, skin);
+        ui_rect(hx + 11, ground_y - 7, 5, 3, hair);
+        /* Fallen sword lying flat in the dirt */
+        ui_rect(hx + 20, ground_y - 2, 16, 2, blade);
+        ui_rect(hx + 22, ground_y - 4, 2, 6, hilt);
+    }
+
+    /* Foreground dark silhouetted grass tufts */
+    for (i = 0; i < 16u; i++) {
+        int32_t gx = ui_wrap_span((int32_t)i * 17, scroll + (scroll >> 1), 256, -8);
+        ui_rect(gx, ground_y - 3, 2, 4, RGB565(6, 9, 8));
+    }
+
+    /* Cinematic fade to pitch black (4650..5200 ms), then warm Dawn 1 campfire ember bloom (5200..5600 ms) */
+    if (el >= 4650u && el < 5250u) {
+        uint32_t fa = ((el - 4650u) * 16u) / 600u;
+        if (fa > 16u) fa = 16u;
+        ui_blend_rect(0, 0, 240, 240, RGB565(0, 0, 0), fa);
+    } else if (el >= 5250u) {
+        ui_clear(RGB565(0, 0, 0));
+        uint32_t wb = ((el - 5250u) * 16u) / 350u;
+        if (wb > 16u) wb = 16u;
+        ui_halo(96, 142, 8 + (int32_t)(wb * 3u), COL_AMBER, wb > 10u ? 10u : wb);
+        ui_blend_rect(0, 0, 240, 240, COL_AMBER, wb >> 2);
+    }
+}
+
+/* ---- Reworked Atmospheric Top Header (y = 0..24) with Clear Battery Gauge ---- */
 static void ui_draw_header(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us, uint32_t now_ms)
 {
-    static const char *const MLBL[MODE_COUNT] = { "BOOT", "WRLD", "SEED", "SND ", "FX  ", "CUST" };
+    static const char *const MLBL[MODE_COUNT] = { "BOOT", "INTR", "WRLD", "GEN ", "SND ", "FX  ", "GLO ", "SAVE" };
+    static const char *const SPDLBL[TIME_SPEED_COUNT] = { "0x", ".5", "1x", "3x", "12" };
     const ui_theme_t *th = &UI_THEMES[us->theme % THEME_COUNT];
     uint32_t pulse = ui_pulse16(now_ms, 5u);
 
-    ui_rect(0, 0, 240, 26, COL_PANEL);
-    ui_rect(0, 26, 240, 1, COL_BORDER);
+    /* Sleek dark slate top bar */
+    ui_rect(0, 0, 240, 24, RGB565(12, 12, 20));
+    ui_rect(0, 24, 240, 1, COL_BORDER);
 
     /* Animated transition sweep or quiet lantern runner along divider */
     int32_t tr = ui_ease_out(now_ms, us->mode_anim_ms, 170u, 240);
     if (tr > 0) {
         int32_t sx = (us->mode_anim_dir >= 0) ? (240 - tr) : tr - 42;
-        ui_rect(sx, 25, 44, 2, th->lantern);
+        ui_rect(sx, 23, 44, 2, th->lantern);
     } else if (g->playing) {
         int32_t rx = (int32_t)((now_ms >> 4) % 240u);
-        ui_rect(rx, 26, 22, 1, ui_blend565(COL_BORDER, th->lantern, 9u));
+        ui_rect(rx, 24, 22, 1, ui_blend565(COL_BORDER, th->lantern, 9u));
     }
 
     /* Mode pill */
-    ui_rect(4, 4, 34, 18, th->accent);
-    ui_text(7, 9, MLBL[us->mode % MODE_COUNT], COL_BG, 1);
+    ui_rect(4, 3, 32, 18, th->accent);
+    ui_text(7, 8, MLBL[us->mode % MODE_COUNT], COL_BG, 1);
 
     /* Active Layer pill */
     uint8_t lay = g->active_layer % LAY_COUNT;
-    ui_box(42, 4, 34, 18, COL_PANEL2, LAYER_COLS[lay]);
-    ui_text(46, 9, LAYER_NAMES[lay], LAYER_COLS[lay], 1);
+    ui_box(39, 3, 32, 18, COL_PANEL2, LAYER_COLS[lay]);
+    ui_text(42, 8, LAYER_NAMES[lay], LAYER_COLS[lay], 1);
 
-    /* Key + Scale badge (pulses on scale swap) */
+    /* Key + Scale badge */
     uint8_t sc_fl = ((int32_t)(us->scale_flash_until - now_ms) > 0) ? 1u : 0u;
     uint16_t sc_col = sc_fl ? ui_blend565(th->lantern, COL_TEXT, pulse >> 1) : th->accent2;
-    ui_text(80, 9, NOTE_NAMES[g->root % 12u], sc_col, 1);
-    ui_text(94, 9, AMBIENT_SCALES[g->scale % SCALE_COUNT].short_name, sc_col, 1);
+    ui_text(75, 8, NOTE_NAMES[g->root % 12u], sc_col, 1);
+    ui_text(89, 8, AMBIENT_SCALES[g->scale % SCALE_COUNT].short_name, sc_col, 1);
 
-    /* FREEZE / HOLD / PLAY badge */
+    /* Status badge (FRZ / LOCK / LIVE / PAUS) */
     if (sy->fx.freeze || (sy->fx.perf_flags & PFX_FREEZE)) {
-        ui_rect(130, 5, 34, 16, ui_blend565(COL_CYAN, COL_TEXT, pulse >> 2));
-        ui_text(133, 9, "FRZ!", COL_BG, 1);
+        ui_rect(126, 4, 32, 16, ui_blend565(COL_CYAN, COL_TEXT, pulse >> 2));
+        ui_text(129, 8, "FRZ!", COL_BG, 1);
     } else if (g->motif_lock) {
-        ui_rect(130, 5, 34, 16, COL_AMBER);
-        ui_text(133, 9, "LOCK", COL_BG, 1);
+        ui_rect(126, 4, 32, 16, COL_AMBER);
+        ui_text(129, 8, "LOCK", COL_BG, 1);
     } else if (g->playing) {
-        ui_box(130, 5, 34, 16, COL_BG, ui_blend565(th->lantern, COL_GREEN, pulse >> 1));
-        ui_text(134, 9, "LIVE", COL_GREEN, 1);
+        ui_box(126, 4, 32, 16, COL_BG, ui_blend565(th->lantern, COL_GREEN, pulse >> 1));
+        ui_text(129, 8, "LIVE", COL_GREEN, 1);
     } else {
-        ui_box(130, 5, 34, 16, COL_BG, COL_BORDER);
-        ui_text(134, 9, "PAUS", COL_DIM, 1);
+        ui_box(126, 4, 32, 16, COL_BG, COL_BORDER);
+        ui_text(129, 8, "PAUS", COL_DIM, 1);
     }
 
-    /* BPM */
-    ui_num(169, 9, g->bpm, COL_DIM, 1);
+    /* Compact Time Pacing & BPM indicator */
+    ui_text(162, 8, SPDLBL[us->time_speed % TIME_SPEED_COUNT],
+            us->time_speed == 0u ? COL_CYAN : COL_AMBER, 1);
+    ui_num(178, 8, g->bpm, COL_DIM, 1);
 
-    /* Flash chip + USB status */
-    const char *fl = (us->flash_jedec == FL_JEDEC_UC25HQ80) ? "UC25" :
-                     (us->flash_jedec == FL_JEDEC_PUYA_P25Q80) ? "P25Q" : "RAM!";
-    ui_text(196, 9, fl, us->flash_ok ? COL_GREEN : COL_ROSE, 1);
-    ui_rect(228, 9, 8, 8, us->usb_connected ? COL_CYAN : COL_BORDER);
+    /* Easily Visible Battery Gauge Icon (x = 204..234, y = 6..18) */
+    uint8_t bp = us->batt_valid ? us->batt_pct : 100u;
+    uint16_t bcol = us->usb_connected ? COL_GREEN :
+                    (bp > 50u ? COL_GREEN : (bp > 20u ? COL_AMBER :
+                    ui_blend565(COL_ROSE, COL_TEXT, pulse >> 2)));
+    ui_box(205, 6, 26, 12, COL_BG, COL_TEXT);
+    ui_rect(231, 9, 3, 6, COL_TEXT); /* positive battery terminal */
+    int32_t fill_w = ((int32_t)bp * 22 + 50) / 100;
+    if (fill_w < 2 && bp > 0u) fill_w = 2;
+    if (fill_w > 22) fill_w = 22;
+    if (fill_w > 0) ui_rect(207, 8, fill_w, 8, bcol);
+    /* Tiny lightning bolt / USB indicator inside gauge when USB-powered */
+    if (us->usb_connected) {
+        ui_rect(217, 8, 2, 3, COL_TEXT);
+        ui_rect(215, 11, 5, 2, COL_TEXT);
+        ui_rect(217, 13, 2, 3, COL_TEXT);
+    }
 }
 
-/* ---- Shared Bottom 4-Knob Tactile Bar (y = 193..239) ---- */
+/* ---- Reworked Cohesive Bottom 4-Knob Bar (y = 193..239) ---- */
 static void ui_draw_knob_bar(const char *const lbl[4], const int32_t val[4],
                              const int32_t maxv[4], const uint16_t cols[4],
                              const ui_state_t *us, uint32_t now_ms)
 {
+    const ui_theme_t *th = &UI_THEMES[us->theme % THEME_COUNT];
     uint32_t i;
-    ui_rect(0, 193, 240, 1, COL_BORDER);
-    ui_rect(0, 194, 240, 46, COL_PANEL);
+    ui_rect(0, 193, 240, 1, ui_blend565(COL_BORDER, th->lantern, 4u));
+    ui_rect(0, 194, 240, 46, RGB565(11, 11, 18));
     for (i = 0; i < 4u; i++) {
         int32_t x = 4 + (int32_t)i * 59;
-        int32_t glow = ui_ease_out(now_ms, us->knob_anim_ms[i], 240u, 16);
+        int32_t glow = ui_ease_out(now_ms, us->knob_anim_ms[i], 260u, 16);
         uint16_t acc = (glow > 0) ? ui_blend565(cols[i], COL_TEXT, (uint32_t)glow >> 1) : cols[i];
-        uint16_t brd = (glow > 0) ? ui_blend565(COL_BORDER, cols[i], (uint32_t)glow) : COL_BORDER;
-        ui_box(x, 198, 55, 38, (glow > 6) ? COL_PANEL2 : COL_BG, brd);
-        ui_text(x + 4, 202, lbl[i], (glow > 4) ? acc : COL_DIM, 1);
+        uint16_t brd = (glow > 0) ? ui_blend565(COL_BORDER, th->lantern, (uint32_t)glow) : RGB565(32, 30, 46);
+        ui_box(x, 197, 55, 39, (glow > 6) ? COL_PANEL2 : RGB565(16, 16, 26), brd);
+        ui_text(x + 4, 201, lbl[i], (glow > 4) ? COL_TEXT : COL_DIM, 1);
         int32_t v = val[i] < 0 ? 0 : (val[i] > maxv[i] ? maxv[i] : val[i]);
         int32_t bw = maxv[i] > 0 ? (v * 47) / maxv[i] : 0;
-        ui_rect(x + 4, 213, 47, 8, COL_PANEL2);
+        ui_rect(x + 4, 213, 47, 6, RGB565(24, 24, 36));
         if (bw > 0) {
-            ui_rect(x + 4, 213, bw, 8, acc);
-            if (bw >= 3) ui_rect(x + 4 + bw - 2, 213, 2, 8, COL_TEXT);
+            ui_rect(x + 4, 213, bw, 6, acc);
+            if (bw >= 2) ui_rect(x + 4 + bw - 2, 213, 2, 6, COL_TEXT);
         }
-        ui_num(x + 4, 224, val[i], COL_TEXT, 1);
+        ui_num(x + 4, 224, val[i], (glow > 4) ? th->lantern : COL_TEXT, 1);
     }
 }
 
@@ -885,7 +1037,8 @@ static void ui_draw_biome_landscape(uint8_t biome, uint32_t phase, uint8_t is_no
         ui_rect(218 + ox, ground_y - 26, 12, 10, town_col);
         ui_pset(184 + ox, ground_y - 20, COL_AMBER);
         ui_pset(223 + ox, ground_y - 21, COL_AMBER);
-        ui_draw_clock_tower(204 + ox, ground_y - 12, 1u, g_ui.moon_time_ms, phase, is_noon, culm, th, now_ms);
+        /* Clock Tower rises to the East behind the hero as he sets out Westward */
+        ui_draw_clock_tower((is_noon ? 24 : 32) + ox, ground_y - 12, is_noon ? 1u : 2u, g_ui.moon_time_ms, phase, is_noon, culm, th, now_ms);
 
         /* Layer 2: Rolling closer meadow slope (exact periodic wave scrolls cleanly at mid_off!) */
         for (x = 0; x < 240u; x++) {
@@ -1049,8 +1202,8 @@ static void ui_draw_biome_landscape(uint8_t biome, uint32_t phase, uint8_t is_no
             if (py > 29) ui_halo(px, py, pr, is_noon ? RGB565(126, 114, 120) : RGB565(78, 56, 66), 6u);
         }
 
-        /* Clock Tower still clearly visible in the far southern valley on right! */
-        ui_draw_clock_tower(210 + ox, ground_y - 8, 0u, g_ui.moon_time_ms, phase, is_noon, culm, th, now_ms);
+        /* Clock Tower in the far southern valley (grows closer as hero limps South on Noon 3) */
+        ui_draw_clock_tower(198 + ox, ground_y - 8, is_noon ? 1u : 0u, g_ui.moon_time_ms, phase, is_noon, culm, th, now_ms);
 
         /* Layer 2: Scrolling craggy basalt spires, boulders & steaming vents on Noon 3! */
         static const int16_t RKX[4] = { 18, 92, 164, 232 };
@@ -1713,14 +1866,28 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
         RGB565(98,  24, 36),   /* 9 Final Hour: crimson-ember vigil horizon */
     };
 
+    /* Smooth arrival transition in final 15% of Noon walking phases (hero arrives at next campsite/grave!) */
+    uint32_t arrive_t = 0u; /* 0..16 */
+    if (is_noon && phase < (CYCLE_PHASE_COUNT - 1u)) {
+        const uint32_t arr_start = (CYCLE_PHASE_MS * 85u) / 100u;
+        if (in_phase_ms >= arr_start) {
+            arrive_t = ((in_phase_ms - arr_start) * 16u) / (CYCLE_PHASE_MS - arr_start);
+            if (arrive_t > 16u) arrive_t = 16u;
+        }
+    }
+
     /* Subtle 20% theme tint keeps Visual Themes expressive without darkening Noon! */
     uint16_t sky_hi = is_noon ? SKY_TOP[phase] : ui_blend565(SKY_TOP[phase], th->sky_top, 3u);
     uint16_t sky_lo = is_noon ? SKY_BOT[phase] : ui_blend565(SKY_BOT[phase], th->sky_bot, 3u);
+    if (arrive_t > 0u && phase + 1u < CYCLE_PHASE_COUNT) {
+        sky_hi = ui_blend565(sky_hi, SKY_TOP[phase + 1u], arrive_t);
+        sky_lo = ui_blend565(sky_lo, SKY_BOT[phase + 1u], arrive_t);
+    }
     if (culm > 0u) {
         sky_lo = ui_blend565(sky_lo, COL_AMBER, (uint32_t)culm >> 4);
     }
-    for (y = 27u; y < 146u; y++) {
-        uint32_t t = ((y - 27u) * 16u) / 119u;
+    for (y = 25u; y < 146u; y++) {
+        uint32_t t = ((y - 25u) * 16u) / 121u;
         ui_rect(0, (int32_t)y, 240, 1, ui_blend565(sky_hi, sky_lo, t));
     }
 
@@ -1730,7 +1897,7 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
         for (i = 0; i < star_cnt; i++) {
             uint32_t hs = gen_hash(g->seed, 500u + i);
             int32_t sx = (int32_t)(hs % 232u) + 4 + ox;
-            int32_t sy_p = 30 + (int32_t)((hs >> 8) % 58u);
+            int32_t sy_p = 28 + (int32_t)((hs >> 8) % 58u);
             ui_star(sx, sy_p, now_ms + i * 211u, (i & 3u) == 0u ? th->lantern : th->moon);
         }
     } else {
@@ -1750,24 +1917,41 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
     ui_draw_ominous_moon(mx, my, mr, moon_prog, phase, is_noon, culm, th, now_ms,
                          (int32_t)sy->peak_l + (int32_t)sy->peak_r);
 
-    /* Crisp Phase & Biome badge in top-right sky (dark backed at Noon for instant readability!) */
+    /* Crisp Phase & Cardinal Biome badge in top-right sky (dark backed at Noon for instant readability!) */
     static const char *const PHASE_BADGE[CYCLE_PHASE_COUNT] = {
         "DAWN 1", "NOON 1", "DUSK 1", "DAWN 2", "NOON 2", "DUSK 2", "DAWN 3", "NOON 3", "DUSK 3", "FINAL!"
     };
-    static const char *const BIOME_BADGE[4] = { "FIELDS", "SWAMP ", "VOLCAN", "GRAVES" };
+    static const char *const BIOME_BADGE[4] = { "FLDS W", "SWMP N", "PEAK S", "GRAVES" };
     uint32_t dpulse = ui_pulse16(now_ms, 4u);
     uint16_t dcol = is_noon ? COL_TEXT :
                     ((phase == 0u || phase == 3u) ? COL_AMBER :
                     ((phase == 2u || phase == 5u) ? COL_PEACH :
                     ((phase == 6u || phase == 8u) ? COL_ROSE :
                                                     ui_blend565(COL_ROSE, COL_TEXT, dpulse >> 1))));
-    if (is_noon) ui_blend_rect(194 + ox, 29, 42, 19, COL_BG, 9u);
-    ui_text(197 + ox, 31, PHASE_BADGE[phase], dcol, 1);
-    ui_text(197 + ox, 40, us->time_speed == 0u ? "HOLD  " : BIOME_BADGE[biome],
+    if (is_noon) ui_blend_rect(194 + ox, 27, 42, 19, COL_BG, 9u);
+    ui_text(197 + ox, 29, PHASE_BADGE[phase], dcol, 1);
+    ui_text(197 + ox, 38, us->time_speed == 0u ? "HOLD  " : BIOME_BADGE[biome],
             us->time_speed == 0u ? COL_CYAN : (is_noon ? COL_AMBER : COL_DIM), 1);
 
     /* 4. 4 Distinct Biomes + Rolling Noon Parallax + Always-Visible Clock Tower (Water-Free!) */
     ui_draw_biome_landscape(biome, phase, is_noon, culm, scroll, g, th, ox, now_ms);
+
+    /* 4b. Approaching Next Campsite / Gravestone gliding in smoothly before Dusk begins! */
+    if (arrive_t > 0u) {
+        int32_t ax = 248 - (int32_t)((arrive_t * 116u) / 16u) + ox;
+        if (phase < 7u) {
+            /* Next biome's waiting campfire glows warmly as the hero walks up to it */
+            ui_draw_campfire(ax, 144, phase == 1u ? 2u : 1u, 0u, now_ms);
+        } else {
+            /* Carved stone gravestone & candle waiting at the graveyard edge at end of Noon 3 */
+            ui_rect(ax - 7, 126, 14, 18, RGB565(96, 102, 114));
+            ui_rect(ax - 5, 124, 10, 2, RGB565(120, 126, 138));
+            ui_rect(ax - 1, 130, 2, 8, RGB565(56, 60, 70));
+            ui_rect(ax - 3, 132, 6, 2, RGB565(56, 60, 70));
+            ui_halo(ax - 11, 142, 8, COL_AMBER, 6u);
+            ui_rect(ax - 12, 140, 2, 4, COL_AMBER);
+        }
+    }
 
     /* 5. Polished Animated Generic Hero in Tunic (Campfires, Noon Rolling Walk, Prayer & Giving Up!) */
     ui_draw_tunic_hero(144, phase, in_phase_ms, is_noon, culm, sy, th, us, ox, now_ms);
@@ -1848,62 +2032,72 @@ static void ui_draw_world(const synth_t *sy, const gen_engine_t *g, const ui_sta
     ui_draw_knob_bar(WLBL, wval, wmax, wcol, us, now_ms);
 }
 
-/* ---- Mode 2 (SEQ): Seed Lab & 4 Unequal Polyrhythmic Loops ---- */
-static void ui_draw_seed(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us,
-                         int32_t ox, uint32_t now_ms)
+/* ---- Mode 3 (SEQ): 2-Page Tight Ambient Generation Control (Arctic-Inspired) ---- */
+static void ui_draw_gen(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us,
+                        int32_t ox, uint32_t now_ms)
 {
     const ui_theme_t *th = &UI_THEMES[us->theme % THEME_COUNT];
-    uint32_t l, s;
+    uint32_t i;
 
     /* Seed & Realm Header Card */
     int32_t sf = ui_ease_out(now_ms, us->seed_flash_ms, 220u, 16);
-    ui_box(6 + ox, 31, 228, 40, COL_PANEL, sf > 0 ? th->lantern : COL_BORDER);
-    ui_text(12 + ox, 36, "SEED", COL_DIM, 1);
-    ui_seed6(42 + ox, 34, g->seed, sf > 0 ? COL_TEXT : th->lantern, 2);
-    ui_text(138 + ox, 36, DARK_REALMS[g->realm % REALM_COUNT].name, th->accent, 1);
-    ui_text(12 + ox, 54, DARK_REALMS[g->realm % REALM_COUNT].lore, th->accent2, 1);
-    ui_text(154 + ox, 54, "ARC:", COL_DIM, 1);
-    ui_text(180 + ox, 54, DIRECTOR_PHASES[g->director_phase & 3u], COL_AMBER, 1);
+    ui_box(6 + ox, 29, 228, 38, COL_PANEL, sf > 0 ? th->lantern : COL_BORDER);
+    ui_text(12 + ox, 34, us->gen_page == 0u ? "GEN 1/2: FLOW & MEMORY" : "GEN 2/2: FREEZE & AIR ", COL_AMBER, 1);
+    ui_seed6(174 + ox, 34, g->seed, sf > 0 ? COL_TEXT : th->lantern, 1);
+    ui_text(12 + ox, 50, DARK_REALMS[g->realm % REALM_COUNT].name, th->accent, 1);
+    ui_text(94 + ox, 50, "ARC:", COL_DIM, 1);
+    ui_text(122 + ox, 50, DIRECTOR_PHASES[g->director_phase & 3u], COL_CYAN, 1);
 
-    /* Gliding Active-Layer Selection Rail */
-    if (!g_ui_anim.init) ui_anim_reset();
-    g_ui_anim.seed_row_y = ui_lerp_step(g_ui_anim.seed_row_y, 76 + (int32_t)g->active_layer * 25);
-    int32_t st_pop = ui_ease_out(now_ms, us->step_flash_ms, 160u, 16);
-
-    /* 4 Unequal Coprime Tape Loops (editable via 16 white keys!) */
-    for (l = 0; l < LAY_COUNT; l++) {
-        int32_t ry = 76 + (int32_t)l * 25;
-        uint8_t is_sel = (g->active_layer == l);
-        uint8_t len = g->loop_len[l];
-        ui_box(6 + ox, ry, 228, 22, is_sel ? COL_PANEL2 : COL_PANEL, is_sel ? LAYER_COLS[l] : COL_BORDER);
-        ui_text(11 + ox, ry + 7, LAYER_NAMES[l], sy->lay[l].mute ? COL_DIM : LAYER_COLS[l], 1);
-        /* Loop length tag (e.g. "13") */
-        ui_num(39 + ox, ry + 7, len, COL_DIM, 1);
-
-        for (s = 0; s < MAX_LOOP_STEPS; s++) {
-            int32_t cx = 56 + ox + (int32_t)s * 11;
-            if (s >= len) {
-                ui_rect(cx, ry + 9, 8, 4, COL_BG); /* outside coprime loop */
-                continue;
-            }
-            uint8_t on = (g->gate_mask[l] & (1u << s)) != 0u;
-            uint8_t cur = (g->playing && g->loop_step[l] == s);
-            uint16_t cc = on ? LAYER_COLS[l] : COL_BG;
-            if (cur) cc = on ? COL_TEXT : COL_CYAN;
-            if (is_sel && st_pop > 0 && us->step_flash_idx == s)
-                cc = ui_blend565(cc, COL_TEXT, (uint32_t)st_pop);
-            ui_rect(cx, ry + 4, 8, 14, cc);
+    /* Live Ambient Organism Visualizer (y = 72..132) */
+    ui_box(6 + ox, 72, 228, 60, COL_BG, COL_BORDER);
+    if (us->gen_page == 0u) {
+        /* 16-slot living motif contour bars + active phrase cursor */
+        uint8_t sc_cnt = AMBIENT_SCALES[g->scale % SCALE_COUNT].count;
+        uint8_t cur_s  = (uint8_t)(g->tick_count & 15u);
+        for (i = 0; i < MAX_LOOP_STEPS; i++) {
+            int32_t bx = 14 + ox + (int32_t)i * 13;
+            int32_t bh = 8 + ((int32_t)(g->turing_deg[i] % sc_cnt) * 34) / (sc_cnt > 1u ? sc_cnt - 1u : 1);
+            uint16_t bc = (i == cur_s && g->playing) ? COL_TEXT :
+                          (g->motif_lock ? COL_AMBER : th->accent2);
+            ui_rect(bx, 126 - bh, 9, bh, bc);
         }
+        ui_text(14 + ox, 76, "MOTIF CONTOUR", COL_DIM, 1);
+        ui_text(136 + ox, 76, g->motif_lock ? "LOCKED" : "DRIFTING", g->motif_lock ? COL_AMBER : COL_CYAN, 1);
+    } else {
+        /* Ambient Freeze & Voicing Spread Envelope Graphic */
+        int32_t sp_w = 18 + ((int32_t)g->spread * 86) / 100;
+        int32_t hl_h = 10 + ((int32_t)g->sustain_hold * 30) / 100;
+        ui_halo(120 + ox, 102, 16 + ((int32_t)g->ghost * 20) / 100,
+                sy->fx.freeze ? COL_CYAN : th->accent, 7u);
+        ui_box(120 - sp_w + ox, 124 - hl_h, sp_w * 2, hl_h, COL_PANEL2, COL_CYAN);
+        ui_text(14 + ox, 76, "SUSTAIN & HARMONIC FIELD", COL_DIM, 1);
+        ui_text(170 + ox, 76, sy->fx.freeze ? "FROZEN" : "OPEN  ", sy->fx.freeze ? COL_CYAN : COL_GREEN, 1);
     }
-    ui_rect(6 + ox, g_ui_anim.seed_row_y, 3, 22, LAYER_COLS[g->active_layer % LAY_COUNT]);
 
-    ui_text(6 + ox, 180, "ARP:SEED REC:MUT W-KEY:GATE OCT:LEN", COL_DIM, 1);
+    /* 4 White-Key Quick Toggle Pads (K1..K4 match keyboard LEDs 1-to-1!) */
+    uint8_t k_on[4] = { g->motif_lock, g->scale_lock, sy->fx.freeze, 0u };
+    static const char *const KLBL[4] = { "1:LOCK", "2:SNAP", "3:FRZ ", "4:SEED" };
+    static const uint16_t KCOL[4]    = { COL_AMBER, COL_VIOLET, COL_CYAN, COL_PEACH };
+    for (i = 0; i < 4u; i++) {
+        int32_t px = 6 + ox + (int32_t)i * 58;
+        ui_box(px, 138, 54, 34, k_on[i] ? KCOL[i] : COL_PANEL, k_on[i] ? COL_TEXT : KCOL[i]);
+        ui_text(px + 6, 151, KLBL[i], k_on[i] ? COL_BG : KCOL[i], 1);
+    }
+    ui_text(6 + ox, 178, "SEQ/EDIT:PAGE  ALGO:SEED  KEYS1-4:TOG", COL_DIM, 1);
 
-    static const char *const SLBL[4] = { "DENS  ", "DEJAVU", "DRIFT ", "EVOLVE" };
-    int32_t sval[4] = { g->density, g->deja_vu, g->drift, g->evolve };
-    int32_t smax[4] = { 100, 100, 100, 100 };
-    uint16_t scol[4] = { COL_AMBER, COL_VIOLET, COL_CYAN, COL_ROSE };
-    ui_draw_knob_bar(SLBL, sval, smax, scol, us, now_ms);
+    if (us->gen_page == 0u) {
+        static const char *const G1[4] = { "DENS  ", "MEMORY", "DRIFT ", "PACE  " };
+        int32_t v1[4] = { g->density, g->deja_vu, g->drift, g->pace };
+        int32_t m1[4] = { 100, 100, 100, 100 };
+        uint16_t c1[4] = { COL_AMBER, COL_VIOLET, COL_CYAN, COL_GREEN };
+        ui_draw_knob_bar(G1, v1, m1, c1, us, now_ms);
+    } else {
+        static const char *const G2[4] = { "HOLD  ", "SPREAD", "GHOST ", "EVOLVE" };
+        int32_t v2[4] = { g->sustain_hold, g->spread, g->ghost, g->evolve };
+        int32_t m2[4] = { 100, 100, 100, 100 };
+        uint16_t c2[4] = { COL_CYAN, COL_MAGENTA, COL_AMBER, COL_ROSE };
+        ui_draw_knob_bar(G2, v2, m2, c2, us, now_ms);
+    }
 }
 
 /* ---- Mode 3 (ENV): Deep 2-Page Voice Designer (24 DSP Engines!) ---- */
@@ -1988,35 +2182,36 @@ static void ui_draw_sound(const synth_t *sy, const gen_engine_t *g, const ui_sta
     }
 }
 
-/* ---- Mode 4 (FX): 2-Page Abyssal FX Rack + 4 Performance FX Pads ---- */
+/* ---- Mode 5 (FX): 3-Page Abyssal FX Rack + 4 Performance FX Pads ---- */
 static void ui_draw_fx(const synth_t *sy, const ui_state_t *us, int32_t ox, uint32_t now_ms)
 {
     const ui_theme_t *th = &UI_THEMES[us->theme % THEME_COUNT];
     uint32_t pulse = ui_pulse16(now_ms, 4u);
     uint32_t i;
 
-    ui_box(6 + ox, 31, 228, 22, COL_PANEL, th->accent);
-    ui_text(12 + ox, 38, us->fx_page == 0u ? "FX 1/2: CATHEDRAL SHIMMER" : "FX 2/2: TAPE ECHO & MASTER", COL_TEXT, 1);
+    static const char *const FX_HDR[3] = {
+        "FX 1/3: CATHEDRAL SHIMMER",
+        "FX 2/3: TAPE ECHO & WARMTH",
+        "FX 3/3: MASTER & SPACE    "
+    };
+    ui_box(6 + ox, 29, 228, 22, COL_PANEL, th->accent);
+    ui_text(12 + ox, 36, FX_HDR[us->fx_page % 3u], COL_TEXT, 1);
 
-    /* Animated Cathedral Cloud / Spinning Tape Reels Visualizer (y = 58..118) */
-    ui_box(6 + ox, 58, 228, 60, COL_BG, COL_BORDER);
+    /* Animated Visualizer per FX page (y = 56..118) */
+    ui_box(6 + ox, 56, 228, 62, COL_BG, COL_BORDER);
     if (us->fx_page == 0u) {
-        /* Concentric breathing cathedral reverb rings + rising shimmer sparks */
         int32_t cr = 10 + ((int32_t)sy->fx.verb_size * 16) / 127;
         uint8_t frz = (sy->fx.freeze || (sy->fx.perf_flags & PFX_FREEZE)) ? 1u : 0u;
-        ui_halo(120 + ox, 88, cr + (int32_t)(pulse >> 2), frz ? COL_CYAN : th->accent, 8u);
-        ui_halo(120 + ox, 88, cr >> 1, th->lantern, 6u);
+        ui_halo(120 + ox, 87, cr + (int32_t)(pulse >> 2), frz ? COL_CYAN : th->accent, 8u);
+        ui_halo(120 + ox, 87, cr >> 1, th->lantern, 6u);
         for (i = 0; i < 8u; i++) {
             int32_t sx = 28 + ox + (int32_t)i * 26;
             int32_t sy_p = 110 - (int32_t)((now_ms / 24u + i * 11u) % 44u);
             if (sy->fx.verb_shimmer > 8u) ui_pblend(sx, sy_p, COL_CYAN, 11u);
         }
-        ui_text(14 + ox, 64, frz ? "CATHEDRAL FROZEN" : "4-LINE HADAMARD", frz ? COL_CYAN : COL_DIM, 1);
-        ui_text(150 + ox, 64, "SHIM:", COL_DIM, 1);
-        ui_num(182 + ox, 64, sy->fx.verb_shimmer, COL_CYAN, 1);
-    } else {
-        /* Dual spinning analog tape reels + echo bounce pips */
-        int32_t r1x = 68 + ox, r2x = 172 + ox, ry = 88;
+        ui_text(14 + ox, 62, frz ? "CATHEDRAL FROZEN" : "SHIMMER HALL", frz ? COL_CYAN : COL_DIM, 1);
+    } else if (us->fx_page == 1u) {
+        int32_t r1x = 68 + ox, r2x = 172 + ox, ry = 87;
         ui_circle_fill(r1x, ry, 18, COL_PANEL2);
         ui_circle_fill(r2x, ry, 18, COL_PANEL2);
         ui_circle_fill(r1x, ry, 5, COL_BG);
@@ -2027,20 +2222,28 @@ static void ui_draw_fx(const synth_t *sy, const ui_state_t *us, int32_t ox, uint
         ui_rect(r1x + SX[ang] - 1, ry + SY[ang] - 1, 3, 3, th->lantern);
         ui_rect(r2x + SX[(ang + 3u) & 7u] - 1, ry + SY[(ang + 3u) & 7u] - 1, 3, 3, th->accent2);
         ui_rect(r1x, ry - 18, r2x - r1x, 1, COL_DIM);
-        ui_text(98 + ox, 104, "TAPE WOW", COL_DIM, 1);
+        ui_text(94 + ox, 104, "ANALOG TAPE", COL_DIM, 1);
+    } else {
+        /* Master stereo field + dust + ducking visualizer */
+        int32_t sw = 12 + ((int32_t)sy->fx.stereo_width * 84) / 127;
+        ui_rect(120 - sw + ox, 84, sw * 2, 6, th->accent2);
+        ui_rect(120 + ox, 70, 1, 34, COL_BORDER);
+        ui_text(14 + ox, 62, "STEREO FIELD & CLARITY", COL_DIM, 1);
+        ui_text(14 + ox, 102, "TILT:", COL_DIM, 1);
+        ui_text(46 + ox, 102, sy->fx.master_filt < 60u ? "DARK LP" : (sy->fx.master_filt > 68u ? "AIRY HP" : "NEUTRAL"), COL_AMBER, 1);
     }
 
     /* 4 Live Performance FX Pads (White Keys 1..4; White Key 5 = Latch Mode!) */
-    static const char *const PLBL[4] = { "FREEZE", "DEEPLP", "SHIM+ ", "DROP  " };
+    static const char *const PLBL[4] = { "FREEZE", "SUBMRG", "SHIM+ ", "DROP  " };
     static const uint16_t PCOL[4]    = { COL_CYAN, COL_VIOLET, COL_AMBER, COL_ROSE };
-    ui_text(8 + ox, 124, us->pfx_latch_mode ? "WHITE KEYS 1-4: LIVE FX (LATCH)" : "WHITE KEYS 1-4: LIVE FX (HOLD) ", COL_DIM, 1);
+    ui_text(8 + ox, 124, us->pfx_latch_mode ? "W-KEYS 1-4: LIVE FX (LATCH)" : "W-KEYS 1-4: LIVE FX (HOLD) ", COL_DIM, 1);
     for (i = 0; i < 4u; i++) {
         int32_t px = 6 + ox + (int32_t)i * 58;
         uint8_t on = ((sy->fx.perf_flags & (1u << i)) != 0u) || (i == 0u && sy->fx.freeze);
         ui_box(px, 136, 54, 34, on ? PCOL[i] : COL_PANEL, on ? COL_TEXT : PCOL[i]);
-        ui_text(px + 8, 149, PLBL[i], on ? COL_BG : PCOL[i], 1);
+        ui_text(px + 6, 149, PLBL[i], on ? COL_BG : PCOL[i], 1);
     }
-    ui_text(6 + ox, 180, "FX/EDIT:PAGE W-KEY5:HOLD/LATCH", COL_DIM, 1);
+    ui_text(6 + ox, 179, "FX/EDIT:PAGE  W-KEY5:HOLD/LATCH", COL_DIM, 1);
 
     if (us->fx_page == 0u) {
         static const char *const F1[4] = { "V-SIZE", "SHIMMR", "DARKNS", "V-MIX " };
@@ -2048,69 +2251,96 @@ static void ui_draw_fx(const synth_t *sy, const ui_state_t *us, int32_t ox, uint
         int32_t m1[4] = { 127, 127, 127, 127 };
         uint16_t c1[4] = { COL_VIOLET, COL_CYAN, COL_ROSE, COL_AMBER };
         ui_draw_knob_bar(F1, v1, m1, c1, us, now_ms);
-    } else {
-        static const char *const F2[4] = { "DLY TM", "DLY FB", "WOW/DR", "M-FILT" };
-        int32_t v2[4] = { sy->fx.dly_time, sy->fx.dly_fb, sy->fx.tape_wow, sy->fx.master_filt };
+    } else if (us->fx_page == 1u) {
+        static const char *const F2[4] = { "DLY TM", "DLY FB", "WOW   ", "WARMTH" };
+        int32_t v2[4] = { sy->fx.dly_time, sy->fx.dly_fb, sy->fx.tape_wow, sy->fx.tape_drive };
         int32_t m2[4] = { 127, 127, 127, 127 };
-        uint16_t c2[4] = { COL_CYAN, COL_MAGENTA, COL_AMBER, COL_GREEN };
+        uint16_t c2[4] = { COL_CYAN, COL_MAGENTA, COL_AMBER, COL_PEACH };
         ui_draw_knob_bar(F2, v2, m2, c2, us, now_ms);
+    } else {
+        static const char *const F3[4] = { "M-TILT", "WIDTH ", "DUST  ", "DUCK  " };
+        int32_t v3[4] = { sy->fx.master_filt, sy->fx.stereo_width, sy->fx.tape_dust, sy->fx.tail_duck };
+        int32_t m3[4] = { 127, 127, 127, 127 };
+        uint16_t c3[4] = { COL_GREEN, COL_CYAN, COL_AMBER, COL_VIOLET };
+        ui_draw_knob_bar(F3, v3, m3, c3, us, now_ms);
     }
 }
 
-/* ---- Mode 5 (GLO): 2-Page Global Instrument Frequency & 4-Stem Customization ---- */
+/* ---- Mode 6 (GLO): 3-Page Global Freq, Mix/Vibe & Settings (Boot Intro Toggle!) ---- */
 static void ui_draw_custom(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us,
                            int32_t ox, uint32_t now_ms)
 {
     const ui_theme_t *th = &UI_THEMES[us->theme % THEME_COUNT];
     uint32_t i;
 
-    if (us->custom_page == 0u) {
-        ui_text(8 + ox, 31, "GLO 1/2: INSTRUMENT FREQ (K1-K4)", COL_AMBER, 1);
-    } else {
-        ui_text(8 + ox, 31, "GLO 2/2: MIX, THEME, LEDS & ROOT", COL_CYAN, 1);
-    }
+    static const char *const GHDR[3] = {
+        "GLO 1/3: INSTRUMENT FREQ",
+        "GLO 2/3: MIX, THEME & LEDS",
+        "GLO 3/3: SYSTEM SETTINGS  "
+    };
+    ui_text(8 + ox, 29, GHDR[us->custom_page % 3u], us->custom_page == 2u ? COL_GREEN : COL_AMBER, 1);
 
-    /* 4-Stem Animated Faders (Page 1: Global Instrument Frequency 0..100%; Page 2: Mix Level 0..127) */
-    for (i = 0; i < LAY_COUNT; i++) {
-        int32_t x = 10 + ox + (int32_t)i * 56;
-        uint8_t sel = (g->active_layer == i);
-        ui_box(x, 44, 50, 86, COL_PANEL, (us->custom_page == 0u || sel) ? LAYER_COLS[i] : COL_BORDER);
-        ui_text(x + 12, 48, LAYER_NAMES[i], LAYER_COLS[i], 1);
+    if (us->custom_page < 2u) {
+        /* 4-Stem Animated Faders (Page 1: Global Instrument Freq; Page 2: Mix Level) */
+        for (i = 0; i < LAY_COUNT; i++) {
+            int32_t x = 10 + ox + (int32_t)i * 56;
+            uint8_t sel = (g->active_layer == i);
+            ui_box(x, 42, 50, 86, COL_PANEL, (us->custom_page == 0u || sel) ? LAYER_COLS[i] : COL_BORDER);
+            ui_text(x + 12, 46, LAYER_NAMES[i], LAYER_COLS[i], 1);
 
-        int32_t val = (us->custom_page == 0u) ? (int32_t)g->lay_freq[i] : (int32_t)sy->lay[i].level;
-        int32_t vmax = (us->custom_page == 0u) ? 100 : 127;
-        int32_t fh = (val * 48) / vmax;
-        ui_rect(x + 16, 60, 18, 48, COL_BG);
-        if (fh > 0) {
-            uint16_t fc = (sy->lay[i].mute || g->lay_freq[i] == 0u) ? COL_DIM : LAYER_COLS[i];
-            ui_rect(x + 16, 60 + 48 - fh, 18, fh, fc);
-            ui_rect(x + 14, 60 + 48 - fh, 22, 3, sy->lay[i].mute ? COL_BORDER : COL_TEXT);
-            if (!sy->lay[i].mute && sy->lay_meter[i] > 4u) {
-                int32_t ah = ((int32_t)sy->lay_meter[i] * fh) / 127;
-                if (ah > 2) ui_rect(x + 22, 60 + 48 - ah, 6, ah, ui_blend565(fc, COL_TEXT, 8u));
+            int32_t val = (us->custom_page == 0u) ? (int32_t)g->lay_freq[i] : (int32_t)sy->lay[i].level;
+            int32_t vmax = (us->custom_page == 0u) ? 100 : 127;
+            int32_t fh = (val * 48) / vmax;
+            ui_rect(x + 16, 58, 18, 48, COL_BG);
+            if (fh > 0) {
+                uint16_t fc = (sy->lay[i].mute || g->lay_freq[i] == 0u) ? COL_DIM : LAYER_COLS[i];
+                ui_rect(x + 16, 58 + 48 - fh, 18, fh, fc);
+                ui_rect(x + 14, 58 + 48 - fh, 22, 3, sy->lay[i].mute ? COL_BORDER : COL_TEXT);
+                if (!sy->lay[i].mute && sy->lay_meter[i] > 4u) {
+                    int32_t ah = ((int32_t)sy->lay_meter[i] * fh) / 127;
+                    if (ah > 2) ui_rect(x + 22, 58 + 48 - ah, 6, ah, ui_blend565(fc, COL_TEXT, 8u));
+                }
             }
+            uint8_t silent = (sy->lay[i].mute || g->lay_freq[i] == 0u) ? 1u : 0u;
+            ui_rect(x + 6, 111, 38, 12, sy->lay[i].mute ? COL_ROSE : (silent ? COL_DIM : COL_GREEN));
+            ui_text(x + 12, 114, sy->lay[i].mute ? "MUTE" : (silent ? " 0% " : " ON "), COL_BG, 1);
         }
-        uint8_t silent = (sy->lay[i].mute || g->lay_freq[i] == 0u) ? 1u : 0u;
-        ui_rect(x + 6, 113, 38, 12, sy->lay[i].mute ? COL_ROSE : (silent ? COL_DIM : COL_GREEN));
-        ui_text(x + 12, 116, sy->lay[i].mute ? "MUTE" : (silent ? " 0% " : " ON "), COL_BG, 1);
+
+        /* Customization Summary + Key Legend */
+        ui_box(8 + ox, 134, 224, 40, COL_PANEL2, th->accent);
+        ui_text(14 + ox, 140, "THEME:", COL_DIM, 1);
+        ui_text(54 + ox, 140, th->name, th->lantern, 1);
+        ui_text(122 + ox, 140, "LEDS:", COL_DIM, 1);
+        ui_text(156 + ox, 140, LED_MODE_NAMES[us->led_mode % LED_COUNT], th->accent2, 1);
+        ui_text(14 + ox, 156, "K1-4:MUTE  K5-8:SOLO  HOLD GLO:RST", COL_DIM, 1);
+    } else {
+        /* Page 3: SYSTEM SETTINGS (Boot Intro ON/OFF, Auto-Play, Scale Snap, Time Speed, Hardware Info) */
+        ui_box(8 + ox, 44, 224, 84, COL_PANEL, COL_BORDER);
+        ui_text(16 + ox, 52, "BOOT INTRO ANIM:", COL_TEXT, 1);
+        ui_text(148 + ox, 52, us->intro_disabled ? "OFF (SKIP)" : "ON (PLAY) ",
+                us->intro_disabled ? COL_ROSE : COL_GREEN, 1);
+        ui_text(16 + ox, 70, "AUTO-PLAY BOOT :", COL_TEXT, 1);
+        ui_text(148 + ox, 70, us->auto_play ? "ON        " : "OFF       ",
+                us->auto_play ? COL_GREEN : COL_DIM, 1);
+        ui_text(16 + ox, 88, "KEY SEED SNAP  :", COL_TEXT, 1);
+        ui_text(148 + ox, 88, g->scale_lock ? "SCALE     " : "FREE      ",
+                g->scale_lock ? COL_VIOLET : COL_CYAN, 1);
+        ui_text(16 + ox, 106, "TIME PACING    :", COL_TEXT, 1);
+        ui_text(148 + ox, 106, TIME_SPEED_NAMES[us->time_speed % TIME_SPEED_COUNT], COL_AMBER, 1);
+
+        /* Hardware Diagnostics Strip */
+        ui_box(8 + ox, 134, 224, 40, COL_PANEL2, th->accent2);
+        const char *fl = (us->flash_jedec == FL_JEDEC_UC25HQ80) ? "UC25HQ80" :
+                         (us->flash_jedec == FL_JEDEC_PUYA_P25Q80) ? "P25Q80  " : "RAM ONLY";
+        ui_text(16 + ox, 141, "DUSK & DAWN v" DUSKDAWN_VER, COL_TEXT, 1);
+        ui_text(146 + ox, 141, fl, us->flash_ok ? COL_GREEN : COL_ROSE, 1);
+        ui_text(16 + ox, 157, "BATTERY:", COL_DIM, 1);
+        ui_num(70 + ox, 157, us->batt_valid ? us->batt_pct : 100, COL_GREEN, 1);
+        ui_text(94 + ox, 157, "%", COL_DIM, 1);
+        ui_text(114 + ox, 157, "HOLD GLO: NEW DAY 1", COL_AMBER, 1);
     }
 
-    /* Customization Panel: Theme, LEDs, Seed Snap, Auto-Play, Time Speed */
-    ui_box(8 + ox, 136, 224, 42, COL_PANEL2, th->accent);
-    ui_text(14 + ox, 142, "THEME:", COL_DIM, 1);
-    ui_text(54 + ox, 142, th->name, th->lantern, 1);
-    ui_text(122 + ox, 142, "LEDS:", COL_DIM, 1);
-    ui_text(156 + ox, 142, LED_MODE_NAMES[us->led_mode % LED_COUNT], th->accent2, 1);
-
-    ui_text(14 + ox, 158, "SEED:", COL_DIM, 1);
-    ui_text(46 + ox, 158, g->scale_lock ? "SNAP" : "FREE", g->scale_lock ? COL_VIOLET : COL_GREEN, 1);
-    ui_text(78 + ox, 158, "AUTO:", COL_DIM, 1);
-    ui_text(110 + ox, 158, us->auto_play ? "ON " : "OFF", us->auto_play ? COL_GREEN : COL_DIM, 1);
-    ui_text(136 + ox, 158, "TIME:", COL_DIM, 1);
-    ui_text(168 + ox, 158, TIME_SPEED_NAMES[us->time_speed % TIME_SPEED_COUNT],
-            us->time_speed == 0u ? COL_CYAN : COL_AMBER, 1);
-
-    ui_text(6 + ox, 181, "GLO/EDIT:PG W1-8:M/S W10:TIME", COL_DIM, 1);
+    ui_text(6 + ox, 180, "GLO/EDIT:PAGE  SAVE:COMMIT SETTINGS", COL_DIM, 1);
 
     if (us->custom_page == 0u) {
         static const char *const FLBL[4] = { "DRON F", "SHAD F", "BELL F", "ATMO F" };
@@ -2118,13 +2348,62 @@ static void ui_draw_custom(const synth_t *sy, const gen_engine_t *g, const ui_st
         int32_t fmax[4] = { 100, 100, 100, 100 };
         uint16_t fcol[4] = { LAYER_COLS[0], LAYER_COLS[1], LAYER_COLS[2], LAYER_COLS[3] };
         ui_draw_knob_bar(FLBL, fval, fmax, fcol, us, now_ms);
-    } else {
+    } else if (us->custom_page == 1u) {
         static const char *const CLBL[4] = { "LEVEL ", "THEME ", "LEDS  ", "ROOT  " };
         int32_t cval[4] = { sy->lay[g->active_layer].level, us->theme, us->led_mode, g->root };
         int32_t cmax[4] = { 127, THEME_COUNT - 1, LED_COUNT - 1, 11 };
         uint16_t ccol[4] = { LAYER_COLS[g->active_layer % LAY_COUNT], th->lantern, th->accent2, COL_MAGENTA };
         ui_draw_knob_bar(CLBL, cval, cmax, ccol, us, now_ms);
+    } else {
+        static const char *const SLBL[4] = { "INTRO ", "AUTO  ", "SNAP  ", "TIME  " };
+        int32_t sval[4] = { us->intro_disabled ? 0 : 1, us->auto_play, g->scale_lock, us->time_speed };
+        int32_t smax[4] = { 1, 1, 1, TIME_SPEED_COUNT - 1 };
+        uint16_t scol[4] = { COL_GREEN, COL_AMBER, COL_VIOLET, COL_CYAN };
+        ui_draw_knob_bar(SLBL, sval, smax, scol, us, now_ms);
     }
+}
+
+/* ---- Mode 7 (SAVE): Flash Commit + Auto-Archived Past-Dawn Worlds Browser ---- */
+static void ui_draw_save(const synth_t *sy, const gen_engine_t *g, const ui_state_t *us,
+                         int32_t ox, uint32_t now_ms)
+{
+    const ui_theme_t *th = &UI_THEMES[us->theme % THEME_COUNT];
+    uint32_t i;
+    (void)sy;
+
+    /* Top Action Banner: Press SAVE again to commit current world & archive to flash */
+    ui_box(6 + ox, 29, 228, 30, COL_PANEL2, COL_GREEN);
+    ui_text(14 + ox, 34, "PRESS [SAVE] AGAIN TO WRITE FLASH", COL_GREEN, 1);
+    ui_text(14 + ox, 46, "NOW:", COL_DIM, 1);
+    ui_text(42 + ox, 46, DARK_REALMS[g->realm % REALM_COUNT].name, COL_TEXT, 1);
+    ui_seed6(116 + ox, 46, g->seed, th->lantern, 1);
+
+    /* Past-Dawn Auto-Archived Worlds (6 slots, newest at top) */
+    ui_text(8 + ox, 63, "PAST DAWNS ARCHIVE (K1-6 / EDIT:LOAD)", COL_AMBER, 1);
+    for (i = 0; i < SAVE_ARCHIVE_COUNT; i++) {
+        int32_t ry = 74 + (int32_t)i * 18;
+        uint8_t idx = store_archive_slot_idx((uint8_t)i);
+        const save_archive_t *a = &g_archive[idx];
+        uint8_t sel = (us->save_sel == i);
+        ui_box(6 + ox, ry, 228, 16, sel ? COL_PANEL2 : COL_PANEL, sel ? th->lantern : COL_BORDER);
+        ui_num(11 + ox, ry + 4, (int32_t)(i + 1u), sel ? th->lantern : COL_DIM, 1);
+        if (a->valid) {
+            ui_seed6(24 + ox, ry + 4, a->seed, sel ? COL_TEXT : COL_AMBER, 1);
+            ui_text(74 + ox, ry + 4, DARK_REALMS[a->realm % REALM_COUNT].name, sel ? COL_TEXT : COL_DIM, 1);
+            ui_text(150 + ox, ry + 4, NOTE_NAMES[a->root % 12u], COL_CYAN, 1);
+            ui_text(166 + ox, ry + 4, AMBIENT_SCALES[a->scale % SCALE_COUNT].short_name, COL_DIM, 1);
+        } else {
+            ui_text(28 + ox, ry + 4, "--- EMPTY PAST DAWN ---", COL_DIM, 1);
+        }
+    }
+
+    ui_text(6 + ox, 184, "SAVE:WRITE  EDIT/K1-6:LOAD  HOME:BACK", COL_DIM, 1);
+
+    static const char *const SVL[4] = { "SLOT  ", "ARCHIV", "FLASH ", "HOME  " };
+    int32_t svv[4] = { (int32_t)us->save_sel + 1, (int32_t)store_archive_count(), us->flash_ok ? 1 : 0, 0 };
+    int32_t svm[4] = { SAVE_ARCHIVE_COUNT, SAVE_ARCHIVE_COUNT, 1, 1 };
+    uint16_t svc[4] = { th->lantern, COL_CYAN, COL_GREEN, COL_DIM };
+    ui_draw_knob_bar(SVL, svv, svm, svc, us, now_ms);
 }
 
 /* ---- Master Frame Renderer ---- */
@@ -2135,15 +2414,20 @@ static void ui_render_frame(const synth_t *sy, const gen_engine_t *g,
         ui_draw_splash(us, now_ms);
         return;
     }
+    if (us->mode == MODE_INTRO) {
+        ui_draw_intro(us, now_ms);
+        return;
+    }
 
     int32_t ox = ui_ease_out(now_ms, us->mode_anim_ms, 150u, us->mode_anim_dir >= 0 ? 22 : -22);
 
     ui_clear(COL_BG);
 
     if (us->mode == MODE_WORLD)       ui_draw_world(sy, g, us, ox, now_ms);
-    else if (us->mode == MODE_SEED)   ui_draw_seed(sy, g, us, ox, now_ms);
+    else if (us->mode == MODE_GEN)    ui_draw_gen(sy, g, us, ox, now_ms);
     else if (us->mode == MODE_SOUND)  ui_draw_sound(sy, g, us, ox, now_ms);
     else if (us->mode == MODE_FX)     ui_draw_fx(sy, us, ox, now_ms);
+    else if (us->mode == MODE_SAVE)   ui_draw_save(sy, g, us, ox, now_ms);
     else                              ui_draw_custom(sy, g, us, ox, now_ms);
 
     ui_draw_header(sy, g, us, now_ms);

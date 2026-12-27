@@ -1,82 +1,102 @@
-# Dusk & Dawn (`v0.6.1`)
+# Dusk & Dawn (`v1.0.0`)
 
-**A purely generative melancholic lullaby instrument for the M-VAVE FM-1** (by **Xuneza**) — *fragile hope woven through quiet sorrow, sculpted by 6-digit World Seeds and key-seeded input as a weary young hero in a traveler's tunic journeys from sunlit fields through western swamps and northern volcanic peaks to a quiet graveyard beneath a sad, blood-weeping moon and an always-visible clock tower.*
+*A purely generative melancholic lullaby instrument for the M-VAVE FM-1 — by **Xuneza**.*
 
-![The three-day journey of Dusk & Dawn — Dawn, Noon and Dusk across the fields, swamp and volcano, ending at the graveyard in the Final Hour](docs/screens/journey.png)
+<p align="center">
+  <img src="docs/screens/final_hour.gif" alt="Dusk &amp; Dawn — The Final Hour" width="380">
+</p>
 
-### The Journey
+<p align="center">
+  <strong>▶ <a href="https://xuneza.github.io/dusk-and-dawn-fm1/">Play in Your Browser</a></strong> ·
+  <strong>⚡ <a href="https://xuneza.github.io/dusk-and-dawn-fm1/flash.html">Web-MIDI Flasher</a></strong> ·
+  <strong>📖 <a href="https://xuneza.github.io/dusk-and-dawn-fm1/cheatsheet.html">Printable Cheat Sheet</a></strong>
+</p>
 
-| Fields outside the Clock Tower | | |
-| :---: | :---: | :---: |
-| ![Dawn of the First Day](docs/screens/00_dawn1.png) | ![Noon of the First Day](docs/screens/01_noon1.png) | ![Dusk of the First Day](docs/screens/02_dusk1.png) |
-| **DAWN 1**: the hero wakes by the campfire | **NOON 1**: walking upright, the fields roll past | **DUSK 1**: camping at the edge of the swamp |
-| **The Western Swamp** | | |
-| ![Dawn of the Second Day](docs/screens/03_dawn2.png) | ![Noon of the Second Day](docs/screens/04_noon2.png) | ![Dusk of the Second Day](docs/screens/05_dusk2.png) |
-| **DAWN 2**: tired, the fire burning low | **NOON 2**: hunched over, the lantern lowered | **DUSK 2**: beneath the smoking volcano |
-| **The Northern Mountains & Volcano** | | |
-| ![Dawn of the Final Day](docs/screens/06_dawn3.png) | ![Noon of the Final Day](docs/screens/07_noon3.png) | ![Dusk of the Final Day](docs/screens/08_dusk3.png) |
-| **DAWN 3**: the blood rain begins | **NOON 3**: limping on with the sword as a cane | **DUSK 3**: kneeling in prayer at the grave |
-| **The Graveyard outside the Clock Tower** | | |
-| ![The Final Hour](docs/screens/09_final_hour.png) | ![Boot screen](docs/screens/splash.png) | ![Sound page](docs/screens/sound.png) |
-| **THE FINAL HOUR**: lying on the grave, giving up | Boot screen | The `SOUND` page |
-
-> **▶ [Play Dusk & Dawn in Your Browser](https://xuneza.github.io/dusk-and-dawn-fm1/)** · **[Web-MIDI Flasher](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html)** · **[Printable Cheat Sheet](https://xuneza.github.io/dusk-and-dawn-fm1/cheatsheet.html)**
+> **The Firmware Hub:** Submission pending review — in the meantime, you can install **v1.0.0** directly from the [Web-MIDI Flasher](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html) or download `dusk-and-dawn-1.0.0.fwsc` from [Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases/latest).
 >
-> Unofficial community firmware for the M-VAVE FM-1. Not affiliated with or endorsed by M-VAVE. **Back up your projects and presets before switching firmwares** — Dusk & Dawn saves its own customized worlds to onboard memory and does not read projects created by other firmwares.
+> *Unofficial community firmware for the M-VAVE FM-1. Not affiliated with or endorsed by M-VAVE. **Back up your projects and presets before switching firmwares** — Dusk & Dawn stores its own worlds and past-dawn archives in onboard memory and does not read projects from other firmwares.*
 
-## What Dusk & Dawn Is
+---
 
-Every sound in Dusk & Dawn — all **24 original instruments, 12 bittersweet worlds, and living environmental textures** — is an original creation crafted from scratch by **Xuneza**, with no external audio samples or third-party sound banks.
+## The Idea
 
-- **12 Bittersweet Lullaby Worlds**: Each selectable world carries its own melancholic theme, signature lullaby contour, harmonic movement, waltz or vigil rhythm, and acoustic pairing — balancing tender fragile hope with quiet grief: `HEAL LULLBY`, `MASKED GRIF`, `CLOCK VIGIL`, `CLAY ELEGY`, `RAIN REQUIM`, `SNOW LULLBY`, `SUNK CHORUS`, `EMBER VIGIL`, `WALTZ ASHES`, `CANYON HYMN`, `MOSS CRADLE`, and `PALE DAWN`.
-- **Harmonic Unity — Fully Customizable, Always Musical**: Every knob, world, scale, voice, and frequency control stays completely open to sculpt, while an internal harmonic conductor keeps bass foundations, harmony swells, and fragile lead phrases locked together in clean breathing phrases so your world evolves naturally without turning jumbled or muddy.
-- **Key-Seeded Generative Worlds (No Playing Over the Synth)**:
-  - Pressing any of the 27 keys in `WORLD` or `SOUND` (or sending MIDI notes) **never plays live notes over the composition**. Instead, every key and interval reshapes the living 6-digit World Seed (`#000000`–`#999999`) and weaves its note into the lullaby memory (lower keys `F3–E4` gently pull the musical root).
-  - Every 6-digit seed reshapes tempo, chord progression, waltz/vigil meter, voicing, register, rhythm, and tonal character so each seed feels like its own distinct place.
-- **4 Mixable Layers — 24 Original Voices**:
-  - **`DRON` (Mourning Foundations)**: `Mourn Sub`, `Worn Organ`, `Grief Bow`, `Hollow Chr`, `Toll Pedal`, `Fade Brass`.
-  - **`SHAD` (Bittersweet Harmony Swells)**: `Heal Hymn`, `Weep Strng`, `Ash Choir`, `Reed Lamnt`, `Glass Veil`, `Last Breat`.
-  - **`BELL` (Fragile Acoustic & Modal Leads)**: `Lull Box`, `Clay Flute`, `Felt Piano`, `Bowed Glas`, `Cath Toll`, `Weep Lute`.
-  - **`ATMO` (Gentle Evolving Weather & Ambience)**: `Cold Wind`, `Black Rain`, `Deep Rmbl`, `Dying Fire`, `Tape Hiss`, `Void Pulse` — breathing softly beneath the music across high noon, twilight campfires, and crimson storms.
-- **The 10-Phase Journey Across 4 Biomes (Dawn → Noon → Dusk → The Final Hour)**:
-  - **Fields outside the Clock Tower (`DAWN 1` → `NOON 1`)**: Warm sunlit morning by the campfire, then bright high noon as the hero walks upright carrying their glowing lantern westward while the fields, fences, and clouds roll gently past.
-  - **The Western Swamp (`DUSK 1` → `DAWN 2` → `NOON 2`)**: Gnarled mossy swamp trees and glowing fireflies around a twilight campfire; visibly more weary by morning as the hero marches hunched northward through the rolling swamp with a lowered lantern.
-  - **The Northern Mountains & Volcano (`DUSK 2` → `DAWN 3` → `NOON 3`)**: Craggy peaks beneath a smoking volcanic caldera; exhausted at the dying campfire as diagonal crimson blood rain begins, then limping slowly with their sword as a cane as the rocky trail crawls by.
-  - **The Graveyard outside the Clock Tower (`DUSK 3` → `THE FINAL HOUR`)**: Beneath pouring blood rain, the always-visible weeping moon, and the looming clock tower, the hero kneels in prayer at a carved grave during `DUSK 3` and lies down upon it giving up during **`THE FINAL HOUR`** — culminating in midnight chimes and a white-gold sunrise dissolve back into **`DAWN OF THE FIRST DAY`**.
-  - **Control the Flow of Time**: Freeze, slow down, or speed up time across 5 speeds (`FROZEN`, `SLOW 4m`, `NORMAL 2m`, `SWIFT 40s`, `HASTE 10s`), or step directly to the next phase whenever you wish.
-- **Cathedral Space & Analog Tape Atmosphere**:
-  - Luminous modulated cathedral shimmer reverb with **Infinite Freeze**, warm stereo tape echo with analog drift, and a master tilt filter.
-- **Works on All M-VAVE FM-1 Hardware Revisions**:
-  - Compatible with both original and newer FM-1 onboard flash chips, with built-in safe USB rescue and one-click return to stock firmware.
+**Dusk & Dawn** turns the M-VAVE FM-1 into a quiet, self-playing elegy — fragile hope woven through grief. You do not perform notes over it; you tend a living world as a lone traveler in a simple tunic walks three long days beneath a weeping moon and a distant clock tower.
 
-## How to Use Dusk & Dawn (FM-1 Panel Controls)
+On power-on, the wanderer limps through a dark, moonless forest before awakening beside a morning campfire on **Dawn of the First Day**. From the fields outside the Clock Tower, they travel **West** into the marsh, **North** toward the smoking volcanic peaks, and **South** back to the quiet graveyard beside the tower — growing visibly more worn as the days pass, until **The Final Hour** chimes midnight and dissolves in white-gold light into a brand-new Dawn, archiving the fallen world away and rolling a new seed.
 
-| Printed Control | What It Does |
+<p align="center">
+  <img src="docs/screens/intro.gif" alt="First-boot dark forest intro" width="240">
+  &nbsp;&nbsp;
+  <img src="docs/screens/noon_walk.gif" alt="Noon walking with rolling parallax scenery" width="240">
+  &nbsp;&nbsp;
+  <img src="docs/screens/final_hour.gif" alt="The Final Hour beneath crimson rain" width="240">
+</p>
+<p align="center">
+  <em>Cold-boot forest prelude &nbsp;·&nbsp; Noon walk with rolling scenery &nbsp;·&nbsp; The Final Hour in crimson rain</em>
+</p>
+
+---
+
+## The Three-Day Journey
+
+![The ten phases of Dusk & Dawn across four biomes](docs/screens/journey.png)
+
+- **Fields outside the Clock Tower (`DAWN 1` → `NOON 1`)**: Morning warmth by the campfire with the Clock Tower rising to the East behind you; by Noon, clouds drift overhead and the meadows roll past as the hero walks briskly West carrying their lantern.
+- **The Western Swamp (`DUSK 1` → `DAWN 2` → `NOON 2`)**: Arriving smoothly at the marsh campfire as twilight falls. The Clock Tower gleams far to the East on the horizon while fireflies drift through the cypress trees; by Noon, the hero walks hunched Northward with a lowered lantern.
+- **The Northern Mountains & Volcano (`DUSK 2` → `DAWN 3` → `NOON 3`)**: Camping beneath a smoking caldera as crimson rain begins. On the final afternoon, the hero limps slowly Southward leaning on their sword as a cane while the Clock Tower grows closer in the southern valley.
+- **The Graveyard outside the Clock Tower (`DUSK 3` → `THE FINAL HOUR`)**: Beneath pouring crimson rain and the looming tower, the hero kneels in prayer at a carved grave during `DUSK 3`, then lies down upon it during **`THE FINAL HOUR`**. Midnight tolls dissolve the screen into a fresh **`DAWN OF THE FIRST DAY`**, automatically archiving the previous world into the `SAVE` menu and rolling a new seed.
+
+---
+
+## Sound & Sculpting
+
+Every sound in Dusk & Dawn — all **24 original voices, 12 melancholic worlds, and living environmental textures** — is crafted from scratch by **Xuneza**, with no external audio samples or third-party banks.
+
+| Screen | What You Can Shape |
+| :---: | --- |
+| ![Ambient Generation](docs/screens/gen.png) | **Ambient Generation (`SEQ`, 2 Pages)** — Tight control over the living piece: *Density*, *Memory*, *Drift*, *Pace* (Page 1) and *Sustain Hold*, *Voicing Spread*, *Ghost Shimmer*, *Evolution* (Page 2), plus quick key toggles for Motif Lock, Scale Snap, Freeze, and New Seed. |
+| ![FX Rack](docs/screens/fx.png) | **3-Page FX Rack (`FX`)** — *Cathedral Shimmer* (`V-SIZE`, `SHIMMR`, `DARKNS`, `V-MIX`), *Tape Echo & Warmth* (`DLY TM`, `DLY FB`, `WOW`, `WARMTH`), and *Master & Space* (`M-TILT`, `WIDTH`, `DUST`, `DUCK`), plus 4 live performance pads (`FREEZE`, `SUBMRG`, `SHIM+`, `DROP`). |
+| ![Global & Settings](docs/screens/global.png) | **Global Mixer & Settings (`GLO`, 3 Pages)** — Per-layer frequency faders (`DRON`, `SHAD`, `BELL`, `ATMO`), visual themes, LED modes, musical root, and **System Settings** (including a permanent **Boot Intro ON/OFF** toggle, Auto-Play, Scale Snap, Time Pacing, and battery readout). |
+| ![Save & Past-Dawn Archive](docs/screens/save.png) | **Save & Past-Dawn Archive (`SAVE`)** — Commit your current world and settings to onboard flash, or browse and instantly recall up to **6 automatically archived Past-Dawn worlds** from earlier cycles. |
+
+### The 12 Melancholic Worlds
+`ASHEN DAWN` · `HOLLOW ROAD` · `LANTERN LOW` · `MUD & REEDS` · `RAIN REQUIM` · `CINDER PEAK` · `SUNK CHORUS` · `EMBER VIGIL` · `WALTZ ASHES` · `EMPTY GRAVE` · `MOSS CRADLE` · `FINAL VIGIL`
+
+### The 4 Mixable Layers (24 Original Voices)
+- **`DRON`**: `Mourn Sub`, `Worn Organ`, `Grief Bow`, `Hollow Chr`, `Toll Pedal`, `Fade Brass`
+- **`SHAD`**: `Heal Hymn`, `Weep Strng`, `Ash Choir`, `Reed Lamnt`, `Glass Veil`, `Last Breat`
+- **`BELL`**: `Lull Box`, `Clay Flute`, `Felt Piano`, `Bowed Glas`, `Cath Toll`, `Weep Lute`
+- **`ATMO`**: `Cold Wind`, `Black Rain`, `Deep Rmbl`, `Dying Fire`, `Tape Hiss`, `Void Pulse`
+
+---
+
+## M-VAVE FM-1 Panel Controls
+
+| Control | Function |
 | --- | --- |
-| **`27 Keys` / `USB-MIDI`** | **Seed Input** — In `WORLD` and `SOUND`, pressing keys reshapes the 6-digit World Seed and weaves notes into the lullaby memory (lower keys `F3–E4` pull the musical root). Keys never play dry notes over the generative music. |
-| **`HOME`** | **World View** — Watch the weeping moon, always-visible clock tower, 4 biomes, campfires, the tunic-clad hero's journey, live seed, layer meters, and macro sculpting knobs (`DARK`, `TENSN`, `SPACE`, `DRIFT`). Press **`HOME` again** to reset voices and release Freeze. |
-| **`GLO`** | **Global Instrument Frequency & Mix (2 Pages)** — **Page 1/2 (default)**: `KNOB 1–4` directly control how often each layer enters (`DRON F`, `SHAD F`, `BELL F`, `ATMO F`, `0–100%`). Press **`GLO`** or **`EDIT`** for **Page 2/2**: `LEVEL`, `THEME` (4 visual palettes), `LEDS` (4 LED modes), and `ROOT` (12 keys). White keys 1–4 mute layers, 5–8 solo layers, 9 toggles auto-play, 10 cycles Time Speed. |
-| **`SEQ`** | **Seed Lab** — Inspect and sculpt the 6-digit `#SEED` and 4 rhythm loops. White keys 1–16 toggle step triggers; `OCT−`/`OCT+` change loop length (`3–16`); `ALGORITHM` dials the exact Seed; `KNOB 1–4` sculpt `DENS`, `DEJAVU`, `DRIFT`, and `EVOLVE`. |
-| **`ENV`** | **Sound Lab** — Shape every layer's voice across 2 pages (press `ENV` or `EDIT` to flip `TONE` ↔ `ENV/LFO`; turn `PRESETS` to browse all 6 instruments on the active layer; `OCT−`/`OCT+` shifts layer octave). |
-| **`FX`** | **FX Rack** — Shape Cathedral Shimmer Reverb and Tape Echo across 2 pages (`FX`/`EDIT` flips pages; white keys 1–4 trigger `FREEZE`, `DEEPLP`, `SHIM+`, `DROP`; white key 5 switches Hold/Latch). |
-| **`PLAY`** | Start or pause the generative world (begins playing softly on power-up). |
-| **`ARP`** | Roll a brand-new 6-digit **World Seed** (or hold **`SEL + ARP`** to restore the current World's signature seed). |
-| **`REC`** | Gently **Mutate** the current world's rhythm and melody (or hold **`EDIT + REC`** to toggle **Cathedral Freeze**). |
-| **`LFO`** | Toggle **Motif Lock** — holds your favorite lullaby phrase steady so it repeats without drifting away. |
-| **`SEL` / `SELECT` Knob** | Choose the active layer (`DRON` → `SHAD` → `BELL` → `ATMO`). |
-| **`EDIT`** | Cycle through **9 Scales** in `WORLD`/`SEED`, flip sub-pages in `ENV`/`FX`/`GLO`, or hold **`SEL + EDIT`** in `WORLD` to step forward one phase. |
-| **`PRESETS` Knob** | Browse all **12 Bittersweet Worlds** (without resetting the moon's current phase) or browse 6 voices per layer inside `ENV`. |
-| **`ALGORITHM` Knob** | Adjust ambient **BPM** (`32–84`), fine-dial the **Seed** in `SEQ`, or hold `EDIT` to browse scales. |
-| **`SAVE`** | Save your customized World, Seed, instrument frequencies, voices, FX, visual theme, and LED preset to the FM-1's onboard memory. |
-| **`OCT−` / `OCT+`** | Shift Seed Input octave (`−2..+2`), or hold **`SEL + OCT−`/`OCT+`** in `WORLD`/`GLO` to slow, freeze, or speed up Time. **Hold `OCT−` while switching on** for Safe USB Rescue. |
+| **`27 Keys` / `USB-MIDI`** | **Gentle Seed Morph** — In `WORLD` and `SOUND`, keys softly weave their pitch into the living seed and motif without playing dry notes over the music. In `SEQ`, `FX`, `GLO`, and `SAVE`, illuminated white keys control on-screen toggles, FX pads, mutes/solos, and archive slots. |
+| **`HOME`** | Return to the living `WORLD` landscape. Press again in `WORLD` to release Freeze and reset voices. |
+| **`SEQ`** | Open / toggle the 2-page **Ambient Generation** screen. |
+| **`ENV`** | Open / toggle the 2-page **Sound Lab** (turn `PRESETS` to swap the 6 voices per layer). |
+| **`FX`** | Open / cycle the 3-page **FX Rack** (Cathedral, Tape & Warmth, Master & Space). |
+| **`GLO` (Tap)** | Open / cycle **Global** (`1: Freq`, `2: Mix/Theme/LEDs`, `3: Settings` incl. Boot Intro ON/OFF). |
+| **`GLO` (Hold)** | Archive the current world and restart from **Dawn of the First Day** with a new random seed. |
+| **`SAVE`** | Open the **Save & Past-Dawn Archive** menu. Press `SAVE` again to write to Flash; press white keys `1–6` or `EDIT` to recall any archived past dawn. |
+| **`SEL` (Tap)** | Cycle **Time Pacing** (`FROZEN`, `SLOW 4m`, `NORMAL 2m`, `SWIFT 40s`, `HASTE 10s`) smoothly without pausing. |
+| **`SEL` + `EDIT`** | Step cleanly to the next phase (Dawn → Noon → Dusk → Final Hour → Dawn Rebirth). |
+| **`PLAY` / `ARP` / `REC` / `LFO`** | Pause/Resume · Roll New Seed (`SEL+ARP` restores world seed) · Mutate Phrase (`EDIT+REC` latches Freeze) · Toggle Motif Lock. |
+| **`PRESETS` / `ALGORITHM` / `SELECT`** | Browse 12 Worlds (or 6 voices in `ENV`) · Tempo BPM 32–84 (or fine-dial Seed in `SEQ`) · Active Layer (`DRON`/`SHAD`/`BELL`/`ATMO`). |
 
-## Playing, Installing & Returning to Stock
+---
 
-- **Play in Browser (No Device Required)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/`](https://xuneza.github.io/dusk-and-dawn-fm1/)** to listen, turn every knob, feed keys into the World Seed, control Time Speed, step through all 10 phases & 4 biomes, and connect a USB-MIDI controller right in your browser.
-- **Install to Your M-VAVE FM-1 (Chrome / Edge)**: Open **[`https://xuneza.github.io/dusk-and-dawn-fm1/flash.html`](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html)**, connect your FM-1 with a USB data cable, click **Connect FM-1**, then click **Install to FM-1**. Do not unplug USB while writing.
-- **Actively working on getting this on the firmware hub!!
-- **Return to Stock Firmware**: At any time, connect your FM-1 to the Web-MIDI Flasher or The Firmware Hub and install M-VAVE's official `FM-1.fwsc`. If ever needed, hold **`OCT−`** while powering on to enter Safe USB Rescue mode.
+## Installing on Your M-VAVE FM-1
+
+1. **Try it first in your browser** (desktop & mobile friendly): **[Play Dusk & Dawn Online](https://xuneza.github.io/dusk-and-dawn-fm1/)**
+2. **Install over USB-MIDI**: Open the **[Web-MIDI Flasher](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html)** in Chrome or Edge, connect your FM-1 directly via USB data cable, and click **Install to FM-1**.
+3. **Hardware compatibility & safety**: Works on both original and newer M-VAVE FM-1 flash revisions, with built-in safe USB rescue (hold `OCT-` at power-on) and one-click return to stock firmware anytime.
+
+---
 
 ## License
 
-Dusk & Dawn is open source under **MPL-2.0** ([`LICENSE`](LICENSE)). See [`NOTICE`](NOTICE) and [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt) for third-party licensing notices.
+Released under the **Mozilla Public License 2.0 (MPL-2.0)**. Built with [felucca-bsp](https://github.com/hugelton/felucca-bsp).
