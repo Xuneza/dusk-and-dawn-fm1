@@ -1,10 +1,13 @@
-Dusk & Dawn — Third-Party Licenses and Attribution
+Dusk & Dawn (v1.0.0) — Licenses and Attribution
+Repository: https://github.com/Xuneza/dusk-and-dawn-fm1
 
-1. Dusk & Dawn Application Code (firmware/, host/, tools/, tests/)
+1. Dusk & Dawn Application, Web Instrument, Artwork & Tooling
+   (firmware/, web/, docs/, host/, tools/, tests/)
    Copyright (C) 2026 Xuneza.
    Licensed under the Mozilla Public License 2.0 (LICENSE).
-   All sounds are generated via real-time procedural DSP; no external audio
-   samples, ROM dumps, or factory sound banks are included.
+   All 24 voices, 12 worlds, evolving environmental textures, and visual
+   pixel artwork are original creations crafted from scratch by Xuneza;
+   no external audio samples, ROM dumps, or third-party sound banks are included.
 
 2. felucca-bsp (bsp/)
    Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments,
@@ -18,5 +21,6 @@ Dusk & Dawn — Third-Party Licenses and Attribution
    Licensed under the Apache License 2.0 (LICENSES/Apache-2.0.txt).
    Fetched and SHA-256 verified at build time via bsp/tools/get_sdk.sh.
 
-Unofficial community firmware. Not affiliated with or endorsed by M-VAVE or JieLi.
-Product and company names belong to their respective owners.
+Unofficial community firmware for the M-VAVE FM-1. Not affiliated with or
+endorsed by M-VAVE or JieLi. Product and company names belong to their
+respective owners.
