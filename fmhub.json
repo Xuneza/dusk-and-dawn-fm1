@@ -8,5 +8,6 @@
   "cheat": "https://xuneza.github.io/dusk-and-dawn-fm1/cheatsheet.html",
   "image": "docs/card.png",
   "color": "#FBBF24",
-  "sounds": "own: all 24 original voices, 12 worlds, and evolving atmospheric textures crafted from scratch by Xuneza"
+  "sounds": "own: all 24 original voices, 12 worlds, and evolving atmospheric textures crafted from scratch by Xuneza",
+  "verify": "hub-d55bfb64"
 }
