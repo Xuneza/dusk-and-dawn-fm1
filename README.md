@@ -12,7 +12,7 @@
   <strong>📖 <a href="https://xuneza.github.io/dusk-and-dawn-fm1/cheatsheet.html">Printable Cheat Sheet</a></strong>
 </p>
 
-> **The Firmware Hub:** Submission pending review — in the meantime, you can install **v1.0.0** directly from the [Web-MIDI Flasher](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html) or download `dusk-and-dawn-1.0.0.fwsc` from [Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases/latest).
+> **Install via The Firmware Hub:** Live now on **[The Firmware Hub](https://thefirmwarehub.com/firmware/duskanddawn/)**, or install directly from the [Web-MIDI Flasher](https://xuneza.github.io/dusk-and-dawn-fm1/flash.html) or [GitHub Releases](https://github.com/Xuneza/dusk-and-dawn-fm1/releases/latest).
 >
 > *Unofficial community firmware for the M-VAVE FM-1. Not affiliated with or endorsed by M-VAVE. **Back up your projects and presets before switching firmwares** — Dusk & Dawn stores its own worlds and past-dawn archives in onboard memory and does not read projects from other firmwares.*
 
