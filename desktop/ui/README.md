@@ -7,7 +7,7 @@ The interface for the desktop version of Dusk & Dawn: one web page, driving the 
 ```sh
 sh desktop/ui/build.sh          # engine + page -> build/dusk-and-dawn-ui.html, which opens on its own in a browser
 node desktop/ui/dev.mjs         # http://localhost:5178, reloads whenever a file in src/ changes
-node desktop/ui/test.mjs        # every control reaches the engine; save, open and undo are exact
+node desktop/ui/test.mjs        # every control reaches the engine; save, open and undo are exact; panic is silent at once
 ```
 
 | To change | Edit |

@@ -24,4 +24,11 @@ box.x_run = 1; vm.runInContext('x.ui_render(2048); read()', box);
 const a = save(); send({ type: 'act', name: 'preset', arg: 2 }); assert.notEqual(save().seed, a.seed);
 send({ type: 'act', name: 'undo' }); const u = save(); assert.deepEqual([u.seed, u.params, u.motif, u.gates], [a.seed, a.params, a.motif, a.gates], 'undo');
 send({ type: 'act', name: 'preset', arg: 1 }); send({ type: 'act', name: 'open', arg: { snapshot: a } }); const b = save(); assert.deepEqual([b.world, b.seed, b.params, b.motif, b.gates], [a.world, a.seed, a.params, a.motif, a.gates], 'open'); assert(Math.abs(b.journey - a.journey) < .1);
-console.log(`ok: ${params.length} controls, save, open and undo`);
+/* panic: silence at once, the world untouched, and play goes on */
+vm.runInContext(`send = n => { let p = 0; for (; n > 0; n--) { x.ui_render(1024); const l = new Float32Array(x.memory.buffer, x.ui_left(), 1024), r = new Float32Array(x.memory.buffer, x.ui_right(), 1024); for (let i = 0; i < 1024; i++) p = Math.max(p, Math.abs(l[i]), Math.abs(r[i])); } return p; }`, box);
+send({ type: 'set', id: 'journey.play', value: 1 }); send({ type: 'set', id: 'fx.freeze', value: 1 }); send({ type: 'set', id: 'master.sorrow', value: 40 });
+assert(box.send(400) > .02, 'it plays'); const c = save(); send({ type: 'act', name: 'panic' });
+assert(box.send(400) < 1e-6, 'silent from the first sample after panic'); const d = save();
+assert.deepEqual([d.seed, d.motif, d.gates, { ...d.params, 'fx.freeze': 1, 'journey.play': 1 }], [c.seed, c.motif, c.gates, c.params], 'panic keeps the world');
+send({ type: 'set', id: 'journey.play', value: 1 }); assert(box.send(400) > .02, 'play goes on');
+console.log(`ok: ${params.length} controls, save, open, undo and panic`);

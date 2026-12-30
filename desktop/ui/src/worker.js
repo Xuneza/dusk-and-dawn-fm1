@@ -46,6 +46,7 @@ const act = {
   restart: () => { postMessage({ type: 'dawn', snapshot: snapshot() }); remember(true); x.ui_roll(Math.random() * 4294967296 >>> 0); x.ui_travel(0, 0); lastSnap = null; },
   open: o => { remember(true); restore(o.snapshot, true); if (o.fromDawn) x.ui_travel(0, 0); },
   undo: () => { const u = undo.pop(); if (u) restore(u.s, u.journey); },
+  panic: () => { x.ui_panic(); sink?.postMessage({ cut: true }); },      /* cut: drop what was already on its way to the speakers */
   save: tag => postMessage({ type: 'saved', tag, snapshot: snapshot() })
 };
 onmessage = async ({ data: m }) => {

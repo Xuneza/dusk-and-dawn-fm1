@@ -43,13 +43,13 @@ static const param_t PARAMS[] = {
 enum { NPARAM = sizeof PARAMS / sizeof *PARAMS, P_VIRTUAL = NPARAM - 5, P_SUBMERGE = P_VIRTUAL, P_SURGE, P_SORROW, P_SPEED, P_PLAY };
 
 static dd_engine *E;
-static int   speed = DD_NORMAL;
+static int   speed = DD_NORMAL, hush;     /* hush: after a panic nothing sounds, weather included, until the music plays again */
 static float out_l[2048], out_r[2048], peak[2], meter[4];
 static int32_t params[NPARAM], motif[32], gates[4];
 static double tele[24];
 static char text[4096];
 
-EXPORT void ui_init(void) { if (E) dd_destroy(E); E = dd_create(); speed = DD_NORMAL; }
+EXPORT void ui_init(void) { if (E) dd_destroy(E); E = dd_create(); speed = DD_NORMAL; hush = 0; }
 
 EXPORT int32_t ui_get(int i)
 {
@@ -98,6 +98,16 @@ EXPORT void ui_key(int note)           { note = note < 24 ? 24 : (note > 108 ? 1
 EXPORT void ui_mutate(void)            { gen_mutate(&E->gen); }
 EXPORT void ui_travel(int phase, float position) { dd_set_phase(E, phase, position); }
 
+/* Cut everything that sounds: notes, weather, reverb, echo and frozen tails. The world and its settings stay; the music waits for play. */
+EXPORT void ui_panic(void)
+{
+    hd_engine *h = &E->snd.hd; const float sorrow = h->sorrow; const uint32_t hash = h->hash, events = h->events, seed = h->seed;
+    ui_set(P_PLAY, 0); synth_all_notes_off(&E->snd.s);
+    E->snd.s.fx.freeze = 0;
+    hd_init(h, seed); h->sorrow = sorrow; h->hash = hash; h->events = events;
+    memset(E->out, 0, sizeof E->out); memset(meter, 0, sizeof meter); E->pos = DD_BLOCK; hush = 1;
+}
+
 /* motif: 16 scale degrees, 16 octaves. Written back by ui_motif_put when a saved world is opened. */
 EXPORT int32_t *ui_motif(void) { for (int i = 0; i < 16; i++) { motif[i] = E->gen.turing_deg[i]; motif[16 + i] = E->gen.turing_oct[i]; } return motif; }
 EXPORT int32_t *ui_gates(void) { for (int i = 0; i < 4; i++) gates[i] = E->gen.gate_mask[i]; return gates; }
@@ -113,6 +123,8 @@ EXPORT float *ui_right(void) { return out_r; }
 EXPORT void ui_render(int frames)
 {
     if (frames > 2048) frames = 2048;
+    if (E->gen.playing) hush = 0;
+    if (hush) { memset(out_l, 0, sizeof out_l); memset(out_r, 0, sizeof out_r); return; }
     dd_process(E, out_l, out_r, frames);
     for (int i = 0; i < frames; i++) { float a = fabsf(out_l[i]), b = fabsf(out_r[i]); if (a > peak[0]) peak[0] = a; if (b > peak[1]) peak[1] = b; }
     float now[4] = { 0 };

@@ -158,16 +158,16 @@ $('gear').onclick = () => $('settings').showModal();
 document.querySelectorAll('dialog').forEach(d => { d.onclick = e => { if (e.target === d || e.target.matches('[data-close]')) d.close(); }; });
 $('roll').onclick = () => { E.act('roll'); }; $('undo').onclick = () => { wantHome = true; E.act('undo'); };
 $('restart').onclick = () => { E.act('restart'); say('A new journey begins. The last world is in Past worlds'); };
-$('lean').onclick = () => { const on = $('lean').getAttribute('aria-pressed') !== 'true'; $('lean').setAttribute('aria-pressed', on); $('lean').textContent = on ? 'On' : 'Off'; S.set({ parallax: on }); };
+$('panic').onclick = () => { E.act('panic'); say('All sound stopped. Press play to go on'); };
 $('seed').onfocus = () => $('seed').select(); $('seed').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('seed').blur(); if (e.key === 'Escape') { $('seed').value = six(T.seed); $('seed').blur(); } };
 $('seed').onblur = () => { const v = $('seed').value.replace(/\D/g, ''); if (v && +v !== T.seed) E.act('seed', +v); else $('seed').value = six(T.seed); };
 function quiet(on) { document.body.classList.toggle('quiet', on); $('show').hidden = !on; fit(); }
 $('hide').onclick = () => quiet(true); $('show').onclick = () => quiet(false);
-document.addEventListener('pointermove', e => { S.pointer((e.clientX / innerWidth - .5) * 2, (e.clientY / innerHeight - .5) * 2); document.body.classList.add('stir'); clearTimeout(quiet.t); quiet.t = setTimeout(() => document.body.classList.remove('stir'), 1800); });
+document.addEventListener('pointermove', () => { document.body.classList.add('stir'); clearTimeout(quiet.t); quiet.t = setTimeout(() => document.body.classList.remove('stir'), 1800); });
 document.addEventListener('keydown', e => {
   if (!begun || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || e.target.matches('input:not([type=range]), select')) return;
   const n = Object.keys(drawers)[+e.key - 1];
-  if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); $('play').click(); } else if (e.key === 'h' || e.key === 'H') quiet(!document.body.classList.contains('quiet')); else if (e.key === 'Escape') { if (document.body.classList.contains('quiet')) quiet(false); else if (tab) openTab(tab); } else if (n && !document.body.classList.contains('quiet')) openTab(n);
+  if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); $('play').click(); } else if (e.key === 'p' || e.key === 'P') $('panic').click(); else if (e.key === 'h' || e.key === 'H') quiet(!document.body.classList.contains('quiet')); else if (e.key === 'Escape') { if (document.body.classList.contains('quiet')) quiet(false); else if (tab) openTab(tab); } else if (n && !document.body.classList.contains('quiet')) openTab(n);
 });
 
 /* ---- drawing ---- */

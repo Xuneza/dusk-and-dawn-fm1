@@ -40,6 +40,7 @@ h1, #phase { font: 38px/1 var(--title); }
 #dock { flex: none; max-height: 66%; overflow-y: auto; padding: 12px 22px 10px; border-top: 3px solid #08050e; }
 .row { display: flex; align-items: center; gap: 18px; }
 #play { width: 52px; height: 52px; flex: none; background: var(--light); display: grid; place-items: center; box-shadow: 0 4px 0 #00000059; }
+#panic { height: 52px; flex: none; padding: 0 14px; background: #7c1f33; color: #fff; font: 20px 'Jersey 20', sans-serif; box-shadow: 0 4px 0 #00000059; } #panic:hover { background: #a02a44; }
 #play i { width: 20px; height: 20px; background: #1d1220; clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
 #play[aria-pressed=false] i { clip-path: polygon(10% 0, 40% 0, 40% 20%, 70% 20%, 70% 35%, 100% 35%, 100% 65%, 70% 65%, 70% 80%, 40% 80%, 40% 100%, 10% 100%); }
 #journey { flex: 1; position: relative; height: 52px; cursor: pointer; touch-action: none; }

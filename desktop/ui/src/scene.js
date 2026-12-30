@@ -6,6 +6,7 @@
  *   - it shows the engine's true place in the journey instead of keeping its own clock
  *   - the seed shapes the land, so different seeds are different places
  *   - the Final Hour dissolves straight into a new Dawn, as the music does
+ *   - the pointer does not move the view
  *   - the traveler is the FM-1 original: bare-headed, chestnut hair, cerulean tunic, leather pack
  * Use it through window.DDScene at the end of the file.
  */
@@ -17,7 +18,7 @@
   var CYCLE_SEC = PHASE_COUNT * PHASE_SEC, TOTAL_SEC = INTRO_SEC + CYCLE_SEC;
   var TAU = Math.PI * 2;
 
-  var canvas = null, ctx = null, cfg = { theme: 'lantern', parallax: true, level: 0 };
+  var canvas = null, ctx = null, cfg = { theme: 'lantern', level: 0 };
   var imgData = null, bufMain = null, bufA = null, bufB = null, snap = null;
   var px = null, p32 = null, TW = 0, TH = 0;   /* current draw target */
   var LAY = {}, sprites = {}, puddle = null, TERR = 0, STAR = 0;   /* TERR, STAR: how the seed moves the land and the sky */
@@ -1170,7 +1171,7 @@
   /* tSec: place in the journey. T: animation clock. rate: how fast the journey passes. */
   var turn = -1;
   function renderFrame(tSec, T, rate) {
-    var par = cfg.parallax, env = { th: THEMES[cfg.theme] || THEMES.lantern, mx: par ? mouseX * 18 : 0, my: par ? mouseY * 14 : 0, mxN: par ? mouseX : 0, myN: par ? mouseY : 0, audio: clamp(cfg.level, 0, 1) };
+    var env = { th: THEMES[cfg.theme] || THEMES.lantern, mx: 0, my: 0, mxN: 0, myN: 0,   /* the pointer does not move the world */ audio: clamp(cfg.level, 0, 1) };
     var a = sceneAt(tSec), left = a.len - a.inP, xf = 4.5 * clamp(rate, 0.25, 6), b = null, k = 0;
     if (a.phase < 0) { target(bufMain); renderScene(a, T, env); return; }
     if (left >= xf) { turn = -1; target(bufMain); renderScene(a, T, env); }
@@ -1189,14 +1190,12 @@
   function blendIn(buf, k) { var s = buf.u8, d = bufMain.u8, n = d.length, q = Math.round(k * 256), r = 256 - q; for (var i = 0; i < n; i++) d[i] = (d[i] * r + s[i] * q + 128) >> 8; }
 
   /* ---- What the interface uses ---- */
-  var mouseTX = 0, mouseTY = 0, mouseX = 0, mouseY = 0, lastJ = null, snapT = 0;
+  var lastJ = null, snapT = 0;
   function dissolve() { if (imgData && lastJ !== null) { snap = { u8: new Uint8ClampedArray(bufMain.u8) }; snapT = 1; } }
   window.DDScene = {
     attach: function (el) { canvas = el; ctx = el.getContext('2d', { alpha: false }); },
     resize: resizeCanvas,
-    pointer: function (x, y) { mouseTX = clamp(x, -1, 1); mouseTY = clamp(y, -1, 1); },
-    set: function (o) {      /* theme, seed, parallax */
-      if (o.parallax !== undefined) cfg.parallax = o.parallax;
+    set: function (o) {      /* theme, seed */
       if (o.theme !== undefined && o.theme !== cfg.theme) { dissolve(); cfg.theme = o.theme; }
       if (o.seed !== undefined && o.seed !== cfg.seed) { dissolve(); cfg.seed = o.seed; TERR = hash32(o.seed, 11) % 9000; STAR = hash32(o.seed, 12) >>> 8; }
     },
@@ -1204,7 +1203,6 @@
     draw: function (journey, T, dt, rate, level) {
       if (lastJ !== null && Math.abs(journey - lastJ) > 2 + rate * 1.5 && !(lastJ > CYCLE_SEC - 3 - rate && journey < 3 + rate)) dissolve();
       lastJ = journey; cfg.level += (level - cfg.level) * Math.min(1, dt * 6);
-      var e = 1 - Math.exp(-dt * 5); mouseX += (mouseTX - mouseX) * e; mouseY += (mouseTY - mouseY) * e;
       renderFrame(journey, T, rate);
       if (snap) { snapT -= dt / 1.4; if (snapT <= 0 || snap.u8.length !== bufMain.u8.length) snap = null; else blendIn(snap, smoothstep(0, 1, snapT)); }
       ctx.putImageData(imgData, 0, 0);

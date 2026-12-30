@@ -29,6 +29,7 @@
 <section id="dock" aria-label="Controls">
   <div class="row">
     <button id="play" aria-label="Play" aria-pressed="true"><i></i></button>
+    <button id="panic" data-hint="Cut all sound at once, echoes included. Press play to go on">Panic</button>
     <div id="journey" role="slider" tabindex="0" aria-label="Place in the journey" aria-valuemin="0" aria-valuemax="9"><canvas id="sky" width="600" height="13"></canvas><div id="head"></div><div id="days"><span>First day</span><span>Second day</span><span>Final day</span><span>Final Hour</span></div></div>
     <div class="seg" id="speed" role="group" aria-label="How fast time passes"></div>
   </div>
@@ -39,8 +40,7 @@
 <dialog id="worlds" aria-label="Choose a world"><div class="dhead"><h2>Choose a world</h2><button class="small" data-close>Close</button></div><div id="worldlist"></div><h3>Recorded pieces</h3><div id="pieces"></div></dialog>
 <dialog id="settings" aria-label="Settings"><div class="dhead"><h2>Settings</h2><button class="small" data-close>Close</button></div>
   <div class="setting"><span>Colour of the light</span><div class="seg" id="themes"></div></div>
-  <div class="setting"><span>The world leans with the pointer</span><button class="small" id="lean" aria-pressed="true">On</button></div>
-  <p class="none">Space plays and pauses. H hides the controls. 1 to 4 open the drawers. Double-click a slider to put it back to how the world had it. Click a number to type an exact value.</p>
+  <p class="none">Space plays and pauses. P is panic: it cuts all sound at once. H hides the controls. 1 to 4 open the drawers. Double-click a slider to put it back to how the world had it. Click a number to type an exact value.</p>
 </dialog>
 <script type="text/plain" id="worker-src">/*@file:worker.js@*/</script>
 <script type="text/plain" id="wasm-src">/*@wasm@*/</script>
