@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Dusk & Dawn desktop engine: the public interface. Works from C and C++.
+ * Any number of engines can run at once, each on its own thread. dd_process never allocates or locks.
+ * Setters are not thread-safe: call them from the audio thread, between calls to dd_process.
+ */
+#pragma once
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define DD_RATE  44118   /* the engine's own sample rate; the host wrapper converts */
+#define DD_BLOCK 256     /* the composer steps in blocks of this size, whatever the host asks for */
+#define DD_LATENCY 256   /* look-ahead of the limiter, in samples */
+
+typedef struct dd_engine dd_engine;
+enum { DD_FROZEN = 0, DD_SLOW, DD_NORMAL, DD_SWIFT, DD_HASTE };
+
+dd_engine *dd_create(void);                       /* starts in world 0 at Dawn of the First Day */
+void       dd_destroy(dd_engine *e);
+void       dd_set_world(dd_engine *e, int world); /* 0..11, with that world's own seed */
+void       dd_set_seed(dd_engine *e, uint32_t seed);
+void       dd_set_phase(dd_engine *e, int phase, float position); /* 0..9, and 0..1 within the phase */
+void       dd_set_speed(dd_engine *e, int speed); /* DD_FROZEN .. DD_HASTE */
+void       dd_solo(dd_engine *e, int layer);      /* 0..3, or -1 for all */
+void       dd_process(dd_engine *e, float *left, float *right, int frames); /* any number of frames */
+
+int        dd_world(const dd_engine *e);
+uint32_t   dd_seed(const dd_engine *e);
+int        dd_phase(const dd_engine *e);
+double     dd_journey_seconds(const dd_engine *e); /* 0..1200 */
+uint32_t   dd_note_hash(const dd_engine *e);       /* fingerprint of every note played so far */
+uint32_t   dd_note_count(const dd_engine *e);
+#ifdef __cplusplus
+}
+#endif
