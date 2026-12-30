@@ -1,6 +1,6 @@
 # Dusk & Dawn Constitution
 
-**Status:** Draft 1, written 2026-12-30. It takes effect when Zach merges it.
+**Status:** Draft 2, written 2026-12-30. It takes effect when Zach merges it.
 
 This document says what Dusk & Dawn is and what must stay true as it becomes a desktop synth, both standalone and as a VST. It does not say how or when to build it. That belongs in the plan. If the plan, the code, or an imported idea conflicts with this document, this document wins until Zach changes it.
 
@@ -16,13 +16,13 @@ Each rule is marked with where it comes from:
 
 The wording follows the v1.0.0 README. **v1.0.0 is the reference for the original vision [Inferred].** Earlier versions are history: the project began as a groovebox with a step sequencer and became this instrument by leaving that behind.
 
-The desktop version is the same instrument with a proper desktop interface and a modern sound engine. **[Zach]**
+The desktop version is the same concept as the FM-1 version, with more customization, more power, a proper desktop interface and a modern sound engine. **[Zach]**
 
 ## 2. What must never be lost
 
 **2.1 It plays itself.** The music composes itself continuously, and leaving it alone is a complete way to use it. **[v1.0.0]**
 
-**2.2 You tend it, you do not play over it.** Keys and MIDI notes reshape the seed and weave into the melody's memory. They never trigger a dry note on top of the music. **[v1.0.0]** This holds in the VST too, even though DAW users will expect notes to sound. **[Inferred]**
+**2.2 You tend it, you do not play over it.** Keys and MIDI notes reshape the seed and weave into the melody's memory. They never trigger a dry note on top of the music. The desktop app and the VST work the same way as the FM-1. **[Zach]**
 
 **2.3 Hope and grief are always both present.** The music is bittersweet, slow and spacious. It is never horror, never cheerful, and never busy. Silence between phrases is part of the writing. Drum patterns and fast arpeggios do not belong. **[Inferred]**
 
@@ -37,6 +37,8 @@ The desktop version is the same instrument with a proper desktop interface and a
 **2.8 Four layers, twelve worlds, twenty-four voices.** Drone, Shade, Bells and Atmosphere stay the structure. The original worlds and voices stay available and recognizable. New ones may join them but may not replace them. **[Inferred]**
 
 **2.9 Everything is original.** All sound is synthesized: no samples and no third-party sound banks. **[v1.0.0]** Other games and instruments may inspire, but their names, characters, artwork and melodies are never used. **[Inferred]**
+
+**2.10 More to shape, same concept.** The desktop version offers more customization and more power than the FM-1. **[Zach]** Added depth lets you shape the world further: its voices, layers, effects, generation, journey and look. It does not turn the instrument into a general-purpose synth, a sequencer or a keyboard to perform on, and the untouched starting point still sounds like Dusk & Dawn. **[Inferred]**
 
 ## 3. The sound engine
 
@@ -76,7 +78,7 @@ Being newer is not a reason to accept something. If a piece sounds better but ch
 
 **5.2 The living world is the center.** The landscape, moon, clock tower and traveler are the first thing you see and always show the true state of the music. They are not a decorative background. **[Inferred]**
 
-**5.3 Quiet first, deep when asked.** The opening view needs only a few controls. Everything v1.0.0 lets you shape, across world, generation, voices, effects, mix and archive, is reachable without memorizing shortcuts. **[Inferred]**
+**5.3 Quiet first, deep when asked.** The opening view needs only a few controls. Everything v1.0.0 lets you shape, across world, generation, voices, effects, mix and archive, is reachable without memorizing shortcuts, and so is the added desktop depth. **[Inferred]**
 
 **5.4 It uses the desktop well.** The window resizes and stays sharp on high-density displays. Text is readable, controls have plain names and visible values, exact values can be typed, and the mouse and keyboard are enough. **[Inferred]**
 
@@ -111,3 +113,4 @@ Only Zach can change it. Anyone, including an AI assistant, may propose an amend
 | Version | Date | Change |
 | --- | --- | --- |
 | Draft 1 | 2026-12-30 | First draft for Zach's review |
+| Draft 2 | 2026-12-30 | Zach confirmed the same concept as the FM-1, with more customization and more power (sections 1, 2.2, 2.10, 5.3) |
