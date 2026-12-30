@@ -24,7 +24,7 @@ The desktop version is the same concept as the FM-1 version, with more customiza
 
 **2.2 You tend it, you do not play over it.** Keys and MIDI notes reshape the seed and weave into the melody's memory. They never trigger a dry note on top of the music. The desktop app and the VST work the same way as the FM-1. **[Zach]**
 
-**2.3 Hope and grief are always both present.** The music is bittersweet, slow and spacious. It is never horror, never cheerful, and never busy. Silence between phrases is part of the writing. Drum patterns and fast arpeggios do not belong. **[Inferred]**
+**2.3 Hope and grief are always both present, and grief leads.** The mix leans toward sorrow, and the sound you first open to is sad. **[Zach]** The music is bittersweet, slow and spacious. It is never horror, never cheerful, and never busy. Silence between phrases is part of the writing. Drum patterns and fast arpeggios do not belong. **[Inferred]**
 
 **2.4 It is always musical.** Bass, harmony and melody follow one shared chord. No combination of controls, seeds or worlds may produce a clashing or muddy result. **[v1.0.0]**
 
@@ -113,4 +113,4 @@ Only Zach can change it. Anyone, including an AI assistant, may propose an amend
 | Version | Date | Change |
 | --- | --- | --- |
 | Draft 1 | 2026-12-30 | First draft for Zach's review |
-| Draft 2 | 2026-12-30 | Zach confirmed the same concept as the FM-1, with more customization and more power (sections 1, 2.2, 2.10, 5.3) |
+| Draft 2 | 2026-12-30 | Zach confirmed the same concept as the FM-1, with more customization and more power (sections 1, 2.2, 2.10, 5.3), and that the sound leans sad (2.3) |
