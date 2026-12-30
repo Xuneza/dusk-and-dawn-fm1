@@ -22,6 +22,7 @@ void       dd_set_world(dd_engine *e, int world); /* 0..11, with that world's ow
 void       dd_set_seed(dd_engine *e, uint32_t seed);
 void       dd_set_phase(dd_engine *e, int phase, float position); /* 0..9, and 0..1 within the phase */
 void       dd_set_speed(dd_engine *e, int speed); /* DD_FROZEN .. DD_HASTE */
+void       dd_set_sorrow(dd_engine *e, float amount); /* 0 = plain mix .. 1 = heaviest (the default) */
 void       dd_solo(dd_engine *e, int layer);      /* 0..3, or -1 for all */
 void       dd_process(dd_engine *e, float *left, float *right, int frames); /* any number of frames */
 

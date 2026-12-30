@@ -221,6 +221,7 @@ typedef struct {
     uint32_t seed, events, hash; int side;
     float plop, time, trem, gain[4], cal[4];
     hd_svf w[2][6]; float pk[2][3], gust[4], gto[4], thun, ping, pph, sm, spg;
+    float sorrow, sad;                       /* how sorrowful the mix is, 0..1: the setting, and the value right now */
     float grief, storm, dark, space, cut[4], timb[4]; int primed;
     hd_svf ms[4], eq[4][2][2], air[2], dc[2], mf[2]; float duck, pad_duck, width, drive, mfq, vol, dustlp;
     float look[2][HD_LOOK], lim, hold; int lw, hcnt;
@@ -302,18 +303,19 @@ static void hd_voice_block(hd_engine *E, const synth_t *s, hd_voice *v, float *l
 
     /* pitch: glide, slow drift per voice, late vibrato, a tired sag on release */
     v->hz += (v->hz_to - v->hz) * (1.0f - expf(-dt / 0.09f));
-    if (hd_uni() < dt * 1.5f) v->drift_to = hd_noise() * (1.6f + grief * 2.5f);
+    if (hd_uni() < dt * 1.5f) v->drift_to = hd_noise() * (1.6f + grief * 2.5f + E->sad * 1.6f);
     v->drift += (v->drift_to - v->drift) * dt * 1.2f;
-    v->vibph += dt * (4.6f + 0.5f * v->drift * 0.2f); if (v->vibph > 1.0f) v->vibph -= 1.0f;
+    v->vibph += dt * (4.6f - 0.9f * E->sad + 0.5f * v->drift * 0.2f); if (v->vibph > 1.0f) v->vibph -= 1.0f;
     float cents = v->drift + p->vib * hd_clamp((v->age - 0.35f) / 0.9f, 0.0f, 1.0f) * sinf(v->vibph * HD_TAU);
-    if (!v->gate) { v->rel_age += dt; cents -= (2.0f + 9.0f * grief) * hd_clamp(v->rel_age, 0.0f, 2.0f); }
+    if (!v->gate) { v->rel_age += dt; cents -= (2.0f + 9.0f * grief + (v->layer == LAY_DRONE ? 3.0f : 11.0f) * E->sad) * hd_clamp(v->rel_age, 0.0f, 2.0f); }
     float hz = v->hz * powf(2.0f, cents / 1200.0f);
 
     /* amplitude envelope target for the end of this block */
     float a_s = 32767.0f / (float)synth_atk_step(lp->attack) / HD_BASE;
     if (v->layer == LAY_BELLS && !(v->eng == 1 || v->eng == 3)) a_s = 0.004f;                 /* fast, but never a click */
     if (a_s < 0.004f) a_s = 0.004f;
-    float env0 = v->env, r_t = (0.10f + 0.0036f * (float)lp->decay + 0.003f * ((float)s->gen_sustain_hold - 48.0f)) * p->rel;
+    a_s *= 1.0f + (v->layer == LAY_BELLS ? 3.0f : 0.35f) * E->sad;                    /* softer fingers, slower breath */
+    float env0 = v->env, r_t = (0.10f + 0.0036f * (float)lp->decay + 0.003f * ((float)s->gen_sustain_hold - 48.0f)) * p->rel * (1.0f + 0.3f * E->sad);
     if (v->gate) { v->env += dt / a_s; if (v->env > 1.0f) v->env = 1.0f; }
     else v->env *= expf(-dt / (r_t < 0.05f ? 0.05f : r_t));
     float e0, e1 = v->gate ? v->env * v->env * (3.0f - 2.0f * v->env) : v->env;
@@ -349,11 +351,11 @@ static void hd_voice_block(hd_engine *E, const synth_t *s, hd_voice *v, float *l
         sinc[i] = hz * powf(2.0f, v->saw_det[i] * p->spread * det / 1200.0f) / HD_SR;
         sl[i] = sg * (1.0f - 0.6f * v->saw_pan[i]); sr[i] = sg * (1.0f + 0.6f * v->saw_pan[i]);
     }
-    float hit = p->hit > 0.0f ? p->hit * v->vel * 6.0f * expf(-v->age / p->hit_dec) : 0.0f, hitd = p->hit > 0.0f ? expf(-1.0f / (HD_SR * p->hit_dec)) : 0.0f;
+    float hit = p->hit > 0.0f ? p->hit * (1.0f - 0.55f * E->sad) * v->vel * 6.0f * expf(-v->age / p->hit_dec) : 0.0f, hitd = p->hit > 0.0f ? expf(-1.0f / (HD_SR * p->hit_dec)) : 0.0f;
     float airs = p->breath * (0.6f + 0.9f * expf(-v->age / 0.12f));
     float pl = cosf((v->pan + 1.0f) * 0.785398f) * 1.414f, pr = sinf((v->pan + 1.0f) * 0.785398f) * 1.414f, ed = (e1 - e0) / HD_CTRL;
     float kfb = 0.0f, kd = 0.0f;
-    if (p->pluck) { float t60 = (v->gate ? 5.5f : 2.2f) * dscale; kfb = powf(0.001f, 1.0f / (v->hz * t60)); kd = hd_clamp(0.38f - 0.10f * bright, 0.16f, 0.45f); }
+    if (p->pluck) { float t60 = (v->gate ? 5.5f : 2.2f) * dscale; kfb = powf(0.001f, 1.0f / (v->hz * t60)); kd = hd_clamp(0.38f - 0.10f * bright + 0.08f * E->sad, 0.16f, 0.48f); }
 
     for (n = 0; n < HD_CTRL; n++) {
         float sL = 0.0f, sR = 0.0f;
@@ -407,18 +409,18 @@ static void hd_atmos_block(hd_engine *E, const synth_t *s, float *l, float *r)
     const layer_params_t *a = &s->lay[LAY_ATMOS]; const int eng = a->engine % 6u; const float dt = HD_CTRL / HD_SR;
     float storm = E->storm, grief = E->grief; int i, n;
     for (i = 0; i < 4; i++) { if (hd_uni() < dt * (0.22f + 0.1f * i)) E->gto[i] = hd_uni(); E->gust[i] += (E->gto[i] - E->gust[i]) * dt * 0.7f; }
-    float g = E->gust[0], pan = E->gust[1] * 1.2f - 0.6f, base = hd_cut_hz(a->cutoff);
+    float g = E->gust[0], pan = E->gust[1] * 1.2f - 0.6f, base = hd_cut_hz(a->cutoff - (int)(6.0f * E->sad));
     hd_co c0 = {0}, c1 = {0}, c2 = {0}, c3 = {0};
     float rate = 0.0f;
     if (eng == 0) { c0 = hd_coef(base * (0.45f + 0.9f * g), 0.35f, HD_SR); c1 = hd_coef(base * (1.1f + 1.4f * E->gust[2]), 0.12f, HD_SR); c2 = hd_coef(130.0f + 120.0f * g, 1.0f, HD_SR); c3 = hd_coef(3800, 1.2f, HD_SR); }
-    if (eng == 1) { c0 = hd_coef(900, 1.2f, HD_SR); c1 = hd_coef(5200 + 2500 * g, 1.2f, HD_SR); c2 = hd_coef(420, 1.2f, HD_SR); rate = 40.0f + 150.0f * storm * (0.5f + g); }
+    if (eng == 1) { c0 = hd_coef(900, 1.2f, HD_SR); c1 = hd_coef((5200 + 2500 * g) * (1.0f - 0.6f * E->sad), 1.2f, HD_SR); c2 = hd_coef(420, 1.2f, HD_SR); rate = 40.0f + 150.0f * storm * (0.5f + g); }
     if (eng == 2) { c0 = hd_coef(75 + 60 * storm, 1.0f, HD_SR); c1 = hd_coef(210 + 260 * E->thun, 1.2f, HD_SR); if (hd_uni() < dt * (0.018f + 0.05f * storm)) E->ping = 1.0f; E->ping *= expf(-dt / 1.4f); E->thun += (E->ping - E->thun) * dt * 5.0f; }
     if (eng == 3) { c0 = hd_coef(260 + 160 * g, 1.1f, HD_SR); c1 = hd_coef(1500, 1.0f, HD_SR); rate = 7.0f + 26.0f * storm * g; }
-    if (eng == 4) { c0 = hd_coef(2200, 1.2f, HD_SR); c1 = hd_coef(7500, 1.2f, HD_SR); rate = 3.0f + 5.0f * grief; }
+    if (eng == 4) { c0 = hd_coef(2200, 1.2f, HD_SR); c1 = hd_coef(7500 * (1.0f - 0.45f * E->sad), 1.2f, HD_SR); rate = 3.0f + 5.0f * grief; }
     if (eng == 5) { c0 = hd_coef(base, 0.3f, HD_SR); if (hd_uni() < dt * (0.10f + 0.12f * storm)) E->ping = 1.0f; E->ping *= expf(-dt / 0.9f); }
     if (E->plop > 0.0f) { E->plop = 0.0f; if (eng == 1) hd_spawn(E, 700 + 500 * hd_uni(), 0.05f, 0.05f, 5.0f); if (eng == 5) E->ping = 1.0f; E->gto[0] = 1.0f; }
     if (rate > 0.0f && hd_uni() < rate * dt) {
-        if (eng == 1) { if (hd_uni() < 0.10f) hd_spawn(E, 500 + 900 * hd_uni(), 0.022f, 0.035f * hd_uni(), 9.0f); else hd_spawn(E, 1800 + 5200 * hd_uni(), 0.0025f + 0.006f * hd_uni(), 0.05f * hd_uni() * hd_uni() + 0.004f, 0.0f); }
+        if (eng == 1) { if (hd_uni() < 0.10f) hd_spawn(E, 500 + 900 * hd_uni(), 0.022f, 0.035f * hd_uni(), 9.0f); else hd_spawn(E, (1800 + 5200 * hd_uni()) * (1.0f - 0.5f * E->sad), 0.0025f + 0.006f * hd_uni(), 0.05f * hd_uni() * hd_uni() + 0.004f, 0.0f); }
         else if (eng == 3) { int k = 1 + (int)(hd_uni() * 3.0f); while (k--) hd_spawn(E, 900 + 5200 * hd_uni(), 0.0008f + 0.004f * hd_uni(), 0.11f * hd_uni() * hd_uni() + 0.01f, 0.0f); }
         else hd_spawn(E, 2500 + 3000 * hd_uni(), 0.0009f, 0.05f * hd_uni(), 0.0f);
     }
@@ -458,7 +460,7 @@ static const float HD_CAL[4][6] = {
 };
 static void hd_init(hd_engine *E, uint32_t seed)
 {
-    memset(E, 0, sizeof *E); E->seed = seed ? seed : 1u; E->hash = 2166136261u; E->lim = E->hold = 1.0f;
+    memset(E, 0, sizeof *E); E->seed = seed ? seed : 1u; E->hash = 2166136261u; E->lim = E->hold = 1.0f; E->sorrow = 1.0f;
     for (int i = 0; i < 4; i++) { hd_dec_init(&E->dn[i]); E->gain[i] = 0.5f; }
 }
 
@@ -467,12 +469,16 @@ static void hd_controls(hd_engine *E, synth_t *s, float sec)
     float q = E->primed ? 1.0f - expf(-sec / 0.25f) : 1.0f;
     E->grief += (s->grief_level / 127.0f - E->grief) * q; E->storm += (s->atmos_intensity / 127.0f - E->storm) * q;
     E->dark += ((float)s->evolve_dark - E->dark) * q; E->space += (s->evolve_space / 127.0f - E->space) * q;
+    /* Sorrow deepens as the days pass and lifts again only while the Final Hour dissolves into dawn */
+    const float bloom = s->culmination_shimmer / 127.0f, sad = E->sorrow * (0.75f + 0.25f * hd_clamp(E->grief * 1.6f, 0.0f, 1.0f)) * (1.0f - 0.6f * bloom * bloom);
+    E->sad += (sad - E->sad) * q;
+    static const float DIM[4] = { 3.0f, 11.0f, 13.0f, 6.0f }, DULL[4] = { 0.0f, 12.0f, 16.0f, 0.0f }, WEIGHT[4] = { 2.5f, 1.5f, -3.0f, 2.0f };
     for (int l = 0; l < 4; l++) {
         const layer_params_t *p = &s->lay[l];
-        float idx = hd_clamp(24.0f + p->cutoff * 76.0f / 128.0f + s->seed_cut_off[l] + E->dark, 0.0f, 126.0f); int a = (int)idx;
+        float idx = hd_clamp(24.0f + p->cutoff * 76.0f / 128.0f + s->seed_cut_off[l] + E->dark - DIM[l] * E->sad, 0.0f, 126.0f); int a = (int)idx;
         float hz = hd_mix(hd_cut_hz(a), hd_cut_hz(a + 1), idx - a);
-        E->cut[l] += (hz - E->cut[l]) * q; E->timb[l] += ((float)p->timbre + s->seed_timb_off[l] - E->timb[l]) * q;
-        E->cal[l] += (powf(10.0f, HD_CAL[l][p->engine % 6u] / 20.0f) - E->cal[l]) * q;
+        E->cut[l] += (hz - E->cut[l]) * q; E->timb[l] += ((float)p->timbre + s->seed_timb_off[l] - DULL[l] * E->sad - E->timb[l]) * q;
+        E->cal[l] += (powf(10.0f, (HD_CAL[l][p->engine % 6u] + WEIGHT[l] * E->sad) / 20.0f) - E->cal[l]) * q;
     }
     E->primed = 1;
 }
@@ -487,12 +493,12 @@ static void hd_layer(hd_engine *E, synth_t *s, int lay, float *l1, float *r1, fl
     static const float SW[4] = { 0.20f, 0.26f, 0.12f, 0.10f }, SP[4] = { 41.0f, 29.0f, 53.0f, 37.0f };
     f->to.t60     = frz ? 400.0f : 1.7f + 3.9f * hd_clamp(s->fx.verb_size / 127.0f + E->space, 0.1f, 1.0f);
     f->to.in      = frz ? 0.0f : 1.0f;
-    f->to.shimmer = hd_clamp((s->fx.verb_shimmer * 0.75f + s->culmination_shimmer * 0.5f + (s->gen_ghost - 38.0f) * 0.4f + ((pf & PFX_SHIMMER) ? 40.0f : 0.0f)) / 127.0f, 0.0f, 0.70f) * (lay == LAY_BELLS ? 0.65f : (lay == LAY_SHADE ? 0.70f : 0.20f)) * (frz ? 0.0f : 1.0f);
-    f->to.dampc   = frz ? 0.0f : 0.26f + 0.42f * hd_clamp((s->fx.verb_damp - E->dark * 0.5f) / 127.0f, 0.2f, 1.0f);
+    f->to.shimmer = hd_clamp((s->fx.verb_shimmer * 0.75f * (1.0f - 0.65f * E->sad) + s->culmination_shimmer * 0.5f + (s->gen_ghost - 38.0f) * 0.4f + ((pf & PFX_SHIMMER) ? 40.0f : 0.0f)) / 127.0f, 0.0f, 0.70f) * (lay == LAY_BELLS ? 0.65f : (lay == LAY_SHADE ? 0.70f : 0.20f)) * (frz ? 0.0f : 1.0f);
+    f->to.dampc   = frz ? 0.0f : 0.26f + 0.12f * E->sad + 0.42f * hd_clamp((s->fx.verb_damp - E->dark * 0.5f) / 127.0f, 0.2f, 1.0f);
     f->to.wet     = hd_clamp(s->fx.verb_mix / 127.0f + E->space, 0.0f, 1.0f) * 0.62f;
     f->to.dfb     = hd_clamp((s->fx.dly_fb + s->evolve_dly_fb) / 170.0f, 0.05f, 0.58f);
-    f->to.wow     = (s->fx.tape_wow + s->moon_wow) * 0.35f;
-    f->to.send    = p->fx_send / 127.0f * (lay == LAY_DRONE ? 0.30f : (lay == LAY_ATMOS ? 0.25f : 0.72f));
+    f->to.wow     = (s->fx.tape_wow + s->moon_wow) * 0.35f * (1.0f + 0.5f * E->sad);
+    f->to.send    = p->fx_send / 127.0f * (lay == LAY_DRONE ? 0.30f : (lay == LAY_ATMOS ? 0.25f : 0.72f + (lay == LAY_BELLS ? 0.22f * E->sad : 0.0f)));
     f->dtime      = 4200.0f + s->fx.dly_time * 92.0f;
     f->chorus     = lay == LAY_SHADE ? 0.8f : (lay == LAY_BELLS ? 0.18f : 0.0f);
     float eg = s->evolve_gain[lay] ? s->evolve_gain[lay] : 100.0f;
@@ -513,10 +519,10 @@ static void hd_layer(hd_engine *E, synth_t *s, int lay, float *l1, float *r1, fl
     }
     /* each layer keeps to its own part of the spectrum */
     static const float HP[4] = { 34, 130, 170, 100 }, TOP[4] = { 2500, 2200, 1500, 3500 }, CUT[4] = { 0.2f, 0.30f, 0.50f, 0.45f };
-    const hd_co hp = hd_coef(HP[lay], 1.41f, HD_BASE), hs = hd_coef(TOP[lay], 1.41f, HD_BASE);
+    const hd_co hp = hd_coef(HP[lay], 1.41f, HD_BASE), hs = hd_coef(TOP[lay], 1.41f, HD_BASE); const float cut = CUT[lay] + (lay == LAY_DRONE ? 0.0f : 0.2f) * E->sad;
     for (i = 0; i < frames; i++) {
-        l1[i] = hd_shelf(&E->eq[lay][0][1], &hs, hd_hp(&E->eq[lay][0][0], &hp, l1[i]), CUT[lay]);
-        r1[i] = hd_shelf(&E->eq[lay][1][1], &hs, hd_hp(&E->eq[lay][1][0], &hp, r1[i]), CUT[lay]);
+        l1[i] = hd_shelf(&E->eq[lay][0][1], &hs, hd_hp(&E->eq[lay][0][0], &hp, l1[i]), cut);
+        r1[i] = hd_shelf(&E->eq[lay][1][1], &hs, hd_hp(&E->eq[lay][1][0], &hp, r1[i]), cut);
     }
     hd_fx_run(f, l1, r1, wl, wr, frames);
 }
@@ -554,7 +560,7 @@ static void hd_render(hd_engine *E, synth_t *s, float *outL, float *outR, int fr
         }
         if (dust > 0.0f) { E->dustlp += (hd_noise() - E->dustlp) * 0.35f; L += E->dustlp * dust; R -= E->dustlp * dust * 0.5f; }
         L = hd_hp(&E->dc[0], &dc, L); R = hd_hp(&E->dc[1], &dc, R);
-        L = hd_shelf(&E->air[0], &air, L, 0.22f); R = hd_shelf(&E->air[1], &air, R, 0.22f);
+        L = hd_shelf(&E->air[0], &air, L, 0.22f + 0.2f * E->sad); R = hd_shelf(&E->air[1], &air, R, 0.22f + 0.2f * E->sad);
         { float a, b, x; hd_svf_run(&E->mf[0], &mc, L, &a, &b); x = L - mc.k * b - a; L += (a - L) * lpm + (x - L) * hpm; hd_svf_run(&E->mf[1], &mc, R, &a, &b); x = R - mc.k * b - a; R += (a - R) * lpm + (x - R) * hpm; }
         L = hd_sat(L * E->drive) / E->drive * E->vol; R = hd_sat(R * E->drive) / E->drive * E->vol;
         /* look-ahead limiter: normally idle, it only guarantees that nothing passes -1 dBFS */

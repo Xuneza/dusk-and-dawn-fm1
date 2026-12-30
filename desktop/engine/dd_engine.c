@@ -87,6 +87,7 @@ void dd_set_phase(dd_engine *e, int phase, float position)
     e->journey = (phase + (double)position) * (CYCLE_PHASE_MS / 1000.0) * DD_RATE + 64.0;   /* just inside, clear of rounding */
 }
 void dd_set_speed(dd_engine *e, int speed) { e->speed = speed < 0 ? 0 : (speed > 4 ? 4 : speed); }
+void dd_set_sorrow(dd_engine *e, float amount) { e->snd.hd.sorrow = hd_clamp(amount, 0.0f, 1.0f); }
 void dd_solo(dd_engine *e, int layer) { e->solo = layer > 3 ? 3 : layer; }
 
 void dd_process(dd_engine *e, float *left, float *right, int frames)
