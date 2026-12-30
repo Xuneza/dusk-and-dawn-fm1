@@ -67,7 +67,7 @@ static void dd_journey(dd_engine *e, int frames)
     }
 }
 
-dd_engine *dd_create(void)
+static dd_engine *dd_new(void)
 {
     dd_engine *e = (dd_engine *)calloc(1, sizeof *e);
     if (!e) return NULL;
@@ -86,6 +86,46 @@ void dd_set_phase(dd_engine *e, int phase, float position)
     phase = phase < 0 ? 0 : (phase > 9 ? 9 : phase); position = position < 0.0f ? 0.0f : (position > 0.999f ? 0.999f : position);
     e->journey = (phase + (double)position) * (CYCLE_PHASE_MS / 1000.0) * DD_RATE + 64.0;   /* just inside, clear of rounding */
 }
+void dd_set_melody_octave(dd_engine *e, int octave) { e->snd.s.lay[LAY_BELLS].octave = (int8_t)clamp_i32(octave, -2, 2); }
+
+/* ---- Presets: the 12 worlds, the same worlds with the melody an octave down, and the 4 soundtrack recordings ---- */
+#define DD_NO_SEED 0xFFFFFFFFu
+typedef struct { const char *name; uint32_t seed; uint8_t world; int8_t octave, phase; uint8_t bpm, density, deja_vu, verb, shimmer, echo; } dd_preset;
+#define DD_WORLD(n, w)  { n, DD_NO_SEED, w, 0, -1, 0, 0, 0, 0, 0, 0 }
+#define DD_LOW(n, w)    { n " (LOW MELODY)", DD_NO_SEED, w, -1, -1, 0, 0, 0, 0, 0, 0 }
+static const dd_preset DD_PRESETS[] = {
+    DD_WORLD("ASHEN DAWN", 0),  DD_WORLD("HOLLOW ROAD", 1), DD_WORLD("LANTERN LOW", 2), DD_WORLD("MUD & REEDS", 3),
+    DD_WORLD("RAIN REQUIEM", 4), DD_WORLD("CINDER PEAK", 5), DD_WORLD("SUNK CHORUS", 6), DD_WORLD("EMBER VIGIL", 7),
+    DD_WORLD("WALTZ ASHES", 8), DD_WORLD("EMPTY GRAVE", 9), DD_WORLD("MOSS CRADLE", 10), DD_WORLD("FINAL VIGIL", 11),
+    DD_LOW("ASHEN DAWN", 0),    DD_LOW("HOLLOW ROAD", 1),   DD_LOW("LANTERN LOW", 2),   DD_LOW("MUD & REEDS", 3),
+    DD_LOW("RAIN REQUIEM", 4),   DD_LOW("CINDER PEAK", 5),   DD_LOW("SUNK CHORUS", 6),   DD_LOW("EMBER VIGIL", 7),
+    DD_LOW("WALTZ ASHES", 8),   DD_LOW("EMPTY GRAVE", 9),   DD_LOW("MOSS CRADLE", 10),  DD_LOW("FINAL VIGIL", 11),
+    { "SOUNDTRACK: MUD & REEDS",      167129u, 3, 0, 0, 45, 56, 79, 116, 61, 74 },
+    { "SOUNDTRACK: ASHEN DAWN",       561321u, 0, 0, 0, 47, 57, 79, 114, 52, 72 },
+    { "SOUNDTRACK: RAIN REQUIEM",     626738u, 4, 0, 6, 41, 51, 72, 115, 58, 76 },
+    { "SOUNDTRACK: FINAL HOUR ELEGY", 250921u, 9, 0, 9, 38, 54, 82, 123, 60, 80 },
+    { "ELEGY FROM DAWN",              250921u, 9, 0, 0, 38, 54, 82, 118, 50, 74 },   /* the elegy's music, from the first morning */
+};
+#define DD_OPENING 28
+int dd_preset_count(void) { return (int)(sizeof DD_PRESETS / sizeof DD_PRESETS[0]); }
+const char *dd_preset_name(int i) { return i >= 0 && i < dd_preset_count() ? DD_PRESETS[i].name : ""; }
+void dd_set_preset(dd_engine *e, int i)
+{
+    if (i < 0 || i >= dd_preset_count()) return;
+    const dd_preset *p = &DD_PRESETS[i]; gen_engine_t *g = &e->gen; synth_t *s = &e->snd.s;
+    dd_set_world(e, p->world);
+    dd_set_melody_octave(e, p->octave);
+    if (p->seed != DD_NO_SEED) {
+        dd_set_seed(e, p->seed);
+        g->bpm = p->bpm; g->density = p->density; g->deja_vu = p->deja_vu; gen_update_tempo(g);
+        s->fx.verb_size = p->verb; s->fx.verb_shimmer = p->shimmer; s->fx.dly_fb = p->echo;
+    }
+    if (p->phase >= 0) dd_set_phase(e, p->phase, 0.0f);
+}
+int dd_opening_preset(void) { return DD_OPENING; }
+
+dd_engine *dd_create(void) { dd_engine *e = dd_new(); if (e) dd_set_preset(e, DD_OPENING); return e; }
+
 void dd_set_speed(dd_engine *e, int speed) { e->speed = speed < 0 ? 0 : (speed > 4 ? 4 : speed); }
 void dd_set_sorrow(dd_engine *e, float amount) { e->snd.hd.sorrow = hd_clamp(amount, 0.0f, 1.0f); }
 void dd_solo(dd_engine *e, int layer) { e->solo = layer > 3 ? 3 : layer; }

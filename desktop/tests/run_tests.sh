@@ -9,7 +9,7 @@ FLAGS="-Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -Wno-unus
 $CC -O3 -ffast-math -fno-finite-math-only $FLAGS desktop/tests/test_engine.c -lm -o build/test_engine
 $CC -O2 -g -fsanitize=address,undefined $FLAGS desktop/tests/test_engine.c -lm -o build/test_engine_san
 pids=""
-for t in notes copies journey levels clicks; do ./build/test_engine $t & pids="$pids $!"; done
+for t in notes copies journey levels presets clicks; do ./build/test_engine $t & pids="$pids $!"; done
 ./build/test_engine_san copies & pids="$pids $!"
 bad=0
 for p in $pids; do wait "$p" || bad=1; done

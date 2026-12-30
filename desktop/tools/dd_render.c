@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Renders the desktop engine to a WAV file, or measures its voices.
  *   dd_render play <world> <phase> <out.wav> [seconds] [seed|-1] [layer|-1]
+ *   dd_render preset <number> <out.wav> [seconds]
  *   dd_render cal                        prints engine/dd_cal.inc (run it with that file zeroed)
  */
 #include <stdio.h>
@@ -10,12 +11,14 @@ static void put(FILE *f, uint32_t v, int n) { while (n--) { fputc((int)(v & 255u
 
 static int play(int argc, char **argv)
 {
-    if (argc < 5) return 2;
-    dd_engine *e = dd_create(); const int sec = argc > 5 ? atoi(argv[5]) : 60, seed = argc > 6 ? atoi(argv[6]) : -1; int n = sec * DD_RATE;
+    const int pre = !strcmp(argv[1], "preset");
+    if (argc < (pre ? 4 : 5)) return 2;
+    dd_engine *e = dd_create(); const int sec = pre ? (argc > 4 ? atoi(argv[4]) : 60) : (argc > 5 ? atoi(argv[5]) : 60), seed = !pre && argc > 6 ? atoi(argv[6]) : -1; int n = sec * DD_RATE;
     if (!e) return 1;
-    dd_set_world(e, atoi(argv[2])); if (seed >= 0) dd_set_seed(e, (uint32_t)seed);
-    dd_set_phase(e, atoi(argv[3]), 0.0f); dd_solo(e, argc > 7 ? atoi(argv[7]) : -1);
-    FILE *f = fopen(argv[4], "wb"); if (!f) return 1;
+    if (pre) dd_set_preset(e, atoi(argv[2]));
+    else { dd_set_world(e, atoi(argv[2])); if (seed >= 0) dd_set_seed(e, (uint32_t)seed);
+    dd_set_phase(e, atoi(argv[3]), 0.0f); dd_solo(e, argc > 7 ? atoi(argv[7]) : -1); }
+    FILE *f = fopen(argv[pre ? 3 : 4], "wb"); if (!f) return 1;
     fwrite("RIFF", 1, 4, f); put(f, 36u + (uint32_t)n * 8u, 4); fwrite("WAVEfmt ", 1, 8, f); put(f, 16, 4); put(f, 3, 2); put(f, 2, 2); put(f, DD_RATE, 4); put(f, DD_RATE * 8, 4); put(f, 8, 2); put(f, 32, 2); fwrite("data", 1, 4, f); put(f, (uint32_t)n * 8u, 4);
     float l[DD_BLOCK], r[DD_BLOCK], x[DD_BLOCK * 2];
     while (n > 0) { int k = n < DD_BLOCK ? n : DD_BLOCK; dd_process(e, l, r, k); for (int i = 0; i < k; i++) { x[i * 2] = l[i]; x[i * 2 + 1] = r[i]; } fwrite(x, 8, (size_t)k, f); n -= k; }
@@ -55,7 +58,7 @@ static int cal(void)
 
 int main(int argc, char **argv)
 {
-    int r = argc > 1 && !strcmp(argv[1], "cal") ? cal() : (argc > 1 && !strcmp(argv[1], "play") ? play(argc, argv) : 2);
+    int r = argc > 1 && !strcmp(argv[1], "cal") ? cal() : (argc > 1 && (!strcmp(argv[1], "play") || !strcmp(argv[1], "preset")) ? play(argc, argv) : 2);
     if (r == 2) fprintf(stderr, "usage: dd_render play <world> <phase> <out.wav> [seconds] [seed|-1] [layer|-1]\n       dd_render cal\n");
     return r;
 }

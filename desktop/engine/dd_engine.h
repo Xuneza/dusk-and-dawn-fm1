@@ -16,9 +16,14 @@ extern "C" {
 typedef struct dd_engine dd_engine;
 enum { DD_FROZEN = 0, DD_SLOW, DD_NORMAL, DD_SWIFT, DD_HASTE };
 
-dd_engine *dd_create(void);                       /* starts in world 0 at Dawn of the First Day */
+dd_engine *dd_create(void);                       /* opens with a sad preset, at Dawn of the First Day */
 void       dd_destroy(dd_engine *e);
 void       dd_set_world(dd_engine *e, int world); /* 0..11, with that world's own seed */
+int         dd_preset_count(void);
+const char *dd_preset_name(int preset);
+int         dd_opening_preset(void);         /* the one a new engine starts with */
+void        dd_set_preset(dd_engine *e, int preset); /* world, seed, melody register and, for some, where the journey starts */
+void       dd_set_melody_octave(dd_engine *e, int octave); /* -1 = the low, sadder melody, 0 = as written; choosing a world resets it */
 void       dd_set_seed(dd_engine *e, uint32_t seed);
 void       dd_set_phase(dd_engine *e, int phase, float position); /* 0..9, and 0..1 within the phase */
 void       dd_set_speed(dd_engine *e, int speed); /* DD_FROZEN .. DD_HASTE */

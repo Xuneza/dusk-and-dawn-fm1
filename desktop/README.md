@@ -14,10 +14,13 @@ The sound of the desktop version of Dusk & Dawn. The FM-1's own composer (`firmw
 ```sh
 sh desktop/tests/run_tests.sh
 cc -O3 -ffast-math desktop/tools/dd_render.c -lm -o build/dd_render
+./build/dd_render preset 28 opening.wav 60       # the preset a new engine opens with
 ./build/dd_render play 9 9 final_hour.wav 60     # world 9, phase 9 (the Final Hour), 60 seconds
 ```
 
 `dd_hd.h` grew out of the HD engine that recorded the Wallpaper Engine and Nexus soundtracks.
+
+There are 29 presets: the 12 worlds, the same 12 with the melody an octave lower, the 4 soundtrack recordings, and the elegy from the first dawn, which is what a new engine opens with.
 
 ## Not done yet
 

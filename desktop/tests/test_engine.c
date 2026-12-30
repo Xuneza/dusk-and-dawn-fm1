@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Tests for the desktop engine. Usage: test_engine <notes|copies|journey|levels|clicks> */
+ * Tests for the desktop engine. Usage: test_engine <notes|copies|journey|levels|presets|clicks> */
 #include <stdio.h>
 #include "../engine/dd_engine.c"
 
@@ -13,7 +13,7 @@ static void t_notes(void)
         { 167129u, 3, 45, 56, 79, 0,  0, 60, 0x29a6f77au }, { 561321u, 0, 47, 57, 79, 0,  0, 97, 0x6dc14669u },
         { 626738u, 4, 41, 51, 72, 6,  0, 43, 0x68ec5e5cu }, { 250921u, 9, 38, 54, 82, 9, 42, 71, 0x3c7f0abbu } };
     for (int i = 0; i < 4; i++) {
-        dd_engine *e = dd_create(); gen_engine_t *g = &e->gen; synth_t *s = &e->snd.s;
+        dd_engine *e = dd_new(); gen_engine_t *g = &e->gen; synth_t *s = &e->snd.s;
         g->intro_hold = 1u; gen_apply_realm(g, s, P[i].realm, NULL); gen_rebuild_from_seed(g, P[i].seed);
         g->bpm = P[i].bpm; g->density = P[i].density; g->deja_vu = P[i].deja_vu; g->intro_hold = 0u; g->cycle_phase = P[i].phase; g->culmination = P[i].culm;
         gen_update_tempo(g); dd_on(s, LAY_DRONE, (uint8_t)(48u + g->root % 12u), 90u, VOICE_OWNER_GEN);
@@ -80,6 +80,24 @@ static void t_levels(void)
     CHECK(pk < 0.003f, "effects still ring at %.4f after 25 s of silence", pk); dd_destroy(e);
 }
 
+/* Every preset plays, at about the same loudness; the low versions play the same notes, one octave down. */
+static void t_presets(void)
+{
+    double lo = 99.0, hi = -99.0; float pk = 0.0f; uint32_t hash[32]; const int n = dd_preset_count();
+    CHECK(n == 29, "%d presets", n);
+    for (int i = 0; i < n && i < 32; i++) {
+        dd_engine *e = dd_new(); dd_set_preset(e, i); double d = loud(e, 18, &pk); hash[i] = dd_note_hash(e);
+        if (d < lo) lo = d;
+        if (d > hi) hi = d;
+        CHECK(dd_preset_name(i)[0] && d > -40.0, "preset %d is silent or has no name", i);
+        if (i >= 12 && i < 24) CHECK(hash[i] == hash[i - 12] && e->snd.s.lay[LAY_BELLS].octave == -1, "%s does not match its world", dd_preset_name(i));
+        dd_set_world(e, 0); CHECK(e->snd.s.lay[LAY_BELLS].octave == 0, "the low melody leaked into the next world"); dd_destroy(e);
+    }
+    dd_engine *o = dd_create(); CHECK(dd_world(o) == 9 && dd_seed(o) == 250921u && dd_phase(o) == 0, "the opening preset is not loaded"); dd_destroy(o);
+    printf("  presets: %.1f to %.1f dB, highest peak %.2f\n", lo, hi, pk);
+    CHECK(hi - lo < 6.0, "presets differ by %.1f dB", hi - lo); CHECK(pk < 0.892f, "peak %.3f", pk);
+}
+
 /* A plain tone through the echo, reverb and shimmer must come out without ticks, also while settings jump. */
 static void t_clicks(void)
 {
@@ -99,7 +117,7 @@ int main(int argc, char **argv)
 {
     const char *t = argc > 1 ? argv[1] : "";
     if (!strcmp(t, "notes")) t_notes(); else if (!strcmp(t, "copies")) t_copies(); else if (!strcmp(t, "journey")) t_journey();
-    else if (!strcmp(t, "levels")) t_levels(); else if (!strcmp(t, "clicks")) t_clicks(); else { fprintf(stderr, "unknown test\n"); return 2; }
+    else if (!strcmp(t, "levels")) t_levels(); else if (!strcmp(t, "presets")) t_presets(); else if (!strcmp(t, "clicks")) t_clicks(); else { fprintf(stderr, "unknown test\n"); return 2; }
     printf("%s: %s\n", fails ? "FAIL" : "PASS", t);
     return fails != 0;
 }
